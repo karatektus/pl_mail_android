@@ -306,6 +306,10 @@
     <string name="accounts_attention_reconnect">This account needs reconnecting. Sign in again in plMail on the web — new mail will not arrive until you do.</string>
     <string name="accounts_attention_push">Push is not working for this account. Mail still arrives, but on the periodic check rather than immediately.</string>
     <string name="accounts_attention_generic">This account needs attention. Open plMail on the web to see what is wrong.</string>
+    <string name="accounts_fix_on_web">Fix on the web</string>
+    <string name="accounts_on_web">Settings on the web</string>
+    <string name="accounts_on_web_a11y">Settings for %1$s on the web, opens in the browser</string>
+    <string name="accounts_opens_in_browser">Opens in the browser</string>
 
     <string name="accounts_server_backfill_all">It has fetched all of it.</string>
     <plurals name="accounts_server_backfill_reached">

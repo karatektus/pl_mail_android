@@ -56,6 +56,8 @@ fun MailShell(
     onEncryption: () -> Unit = {},
     /** Settings → Templates (#116); null where the server has no templates. */
     onTemplates: (() -> Unit)? = null,
+    /** The web's Filters page (#121); null before pairing. */
+    onFilters: (() -> Unit)? = null,
     /** Contacts (#117); null where the server serves none. */
     onContacts: (() -> Unit)? = null,
     /** A message's sender in the contacts (#117); null where the server serves none. */
@@ -181,6 +183,13 @@ fun MailShell(
                 },
                 onTemplates =
                     onTemplates?.let { open ->
+                        {
+                            scope.launch { drawer.close() }
+                            open()
+                        }
+                    },
+                onFilters =
+                    onFilters?.let { open ->
                         {
                             scope.launch { drawer.close() }
                             open()

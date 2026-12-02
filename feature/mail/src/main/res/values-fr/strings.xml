@@ -8,6 +8,11 @@
     <string name="inbox_loading">Récupération de votre courrier…</string>
     <string name="account_unreachable">Impossible de joindre %1$s. Les autres comptes sont à jour.</string>
     <string name="retry">Réessayer</string>
+    <string name="account_attention_reconnect">%1$s doit être reconnecté. Les nouveaux messages n’arriveront pas tant que vous ne vous serez pas reconnecté sur le web.</string>
+    <string name="account_attention_generic">%1$s ne fonctionne plus. Ouvrez plMail sur le web pour voir ce qui ne va pas.</string>
+    <string name="fix_on_web">Corriger sur le web</string>
+    <string name="filters">Filtres</string>
+    <string name="opens_in_browser">S’ouvre dans le navigateur</string>
     <string name="reader_placeholder">Sélectionnez une conversation.</string>
     <string name="show_remote_images">Afficher les images</string>
     <string name="show_original">Afficher l’original</string>

@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Star
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Drafts
+import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.LocalOffer
@@ -177,6 +179,8 @@ fun LabelSidebar(
     onEncryption: () -> Unit = {},
     /** Settings → Templates (#116); null hides the row. */
     onTemplates: (() -> Unit)? = null,
+    /** The web's Filters page, in the browser (#121); null hides the row. */
+    onFilters: (() -> Unit)? = null,
     /** Contacts (#117); null hides the row, as for the calendar. */
     onContacts: (() -> Unit)? = null,
     /** The unified inboxes, one row each; empty for one inbox over every account. */
@@ -210,6 +214,7 @@ fun LabelSidebar(
             onAccounts = onAccounts,
             onEncryption = onEncryption,
             onTemplates = onTemplates,
+            onFilters = onFilters,
             onContacts = onContacts,
             modifier = modifier,
         )
@@ -238,6 +243,7 @@ private fun SidebarContent(
     onAccounts: () -> Unit,
     onEncryption: () -> Unit,
     onTemplates: (() -> Unit)?,
+    onFilters: (() -> Unit)?,
     onContacts: (() -> Unit)?,
     modifier: Modifier,
     inboxes: List<SidebarInbox>,
@@ -417,6 +423,28 @@ private fun SidebarContent(
                     onClick = open,
                     icon = Icons.AutoMirrored.Outlined.Article,
                     text = stringResource(R.string.templates),
+                )
+            }
+
+            // Beside templates: both are about what mail says and where it goes.
+            // It leaves the app, so the row says so to TalkBack as well as with
+            // its icon -- a row that opens a browser unannounced is a surprise.
+            onFilters?.let { open ->
+                val leaves = stringResource(R.string.opens_in_browser)
+
+                SidebarRow(
+                    selected = false,
+                    onClick = open,
+                    icon = Icons.Outlined.FilterAlt,
+                    text = stringResource(R.string.filters),
+                    trailing = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                            contentDescription = leaves,
+                            tint = PlMailTheme.colors.inkFaint,
+                            modifier = Modifier.size(PlMailTheme.values.density.sidebarIconSize),
+                        )
+                    },
                 )
             }
 

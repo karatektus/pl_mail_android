@@ -151,6 +151,10 @@
     <string name="accounts_attention_reconnect">Ce compte doit être reconnecté. Reconnectez-vous dans plMail sur le web : aucun nouveau message n’arrivera d’ici là.</string>
     <string name="accounts_attention_push">Le push ne fonctionne pas pour ce compte. Le courrier arrive quand même, mais lors de la vérification périodique plutôt qu’immédiatement.</string>
     <string name="accounts_attention_generic">Ce compte demande votre attention. Ouvrez plMail sur le web pour voir ce qui ne va pas.</string>
+    <string name="accounts_fix_on_web">Corriger sur le web</string>
+    <string name="accounts_on_web">Paramètres sur le web</string>
+    <string name="accounts_on_web_a11y">Paramètres de %1$s sur le web, s’ouvre dans le navigateur</string>
+    <string name="accounts_opens_in_browser">S’ouvre dans le navigateur</string>
     <string name="accounts_server_backfill_all">Il a tout récupéré.</string>
     <plurals name="accounts_server_backfill_reached">
         <item quantity="one">Il a récupéré %1$d message, le plus récent.</item>

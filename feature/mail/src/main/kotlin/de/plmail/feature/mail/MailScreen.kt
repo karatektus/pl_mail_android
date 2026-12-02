@@ -57,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -74,6 +75,7 @@ import de.plmail.core.data.Label
 import de.plmail.core.data.MailAction
 import de.plmail.core.data.MailView
 import de.plmail.core.data.SwipeActions
+import de.plmail.core.data.WebPages
 import de.plmail.core.data.messagesShown
 import de.plmail.core.data.receivedShown
 import de.plmail.core.data.rowLabels
@@ -159,6 +161,9 @@ fun MailScreen(
     val labels by viewModel.labels.collectAsStateWithLifecycle()
     val unreachable by viewModel.unreachable.collectAsStateWithLifecycle()
     val offline by viewModel.offline.collectAsStateWithLifecycle()
+    val attention by viewModel.attention.collectAsStateWithLifecycle()
+    val webAppBase by viewModel.webAppBase.collectAsStateWithLifecycle()
+    val uriHandler = LocalUriHandler.current
     val selection by viewModel.selection.collectAsStateWithLifecycle()
     val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
     // Empty on every list but Primary -- the ViewModel decides that, so this
@@ -403,6 +408,38 @@ fun MailScreen(
                         },
                     )
                 }
+
+            // An account the server says has stopped working (#121): reachable,
+            // answering, and receiving nothing. Without this the inbox simply goes
+            // quiet. The repair is an OAuth sign-in or a password form, both on the
+            // web, so the button goes there rather than to a screen of our own.
+            attention.forEach { account ->
+                PlMailBanner(
+                    text =
+                        when (account.kind) {
+                            "account_reconnect",
+                            "account_reconnect_weekly" ->
+                                stringResource(R.string.account_attention_reconnect, account.name)
+                            else -> stringResource(R.string.account_attention_generic, account.name)
+                        },
+                    tone = PaneTone.DANGER,
+                    modifier =
+                        Modifier.padding(
+                            horizontal = PlMailTheme.spacing.medium,
+                            vertical = PlMailTheme.spacing.small,
+                        ),
+                    action =
+                        webAppBase?.let { base ->
+                            {
+                                TextButton(
+                                    onClick = { uriHandler.openUri(base + WebPages.HEALTH) }
+                                ) {
+                                    Text(stringResource(R.string.fix_on_web))
+                                }
+                            }
+                        },
+                )
+            }
 
             PullToRefreshBox(
                 // Both phases, because the gesture is one gesture. The mediator's

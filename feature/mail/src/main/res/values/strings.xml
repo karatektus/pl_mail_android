@@ -14,6 +14,11 @@
     -->
     <string name="account_unreachable">Could not reach %1$s. The other accounts are still up to date.</string>
     <string name="retry">Try again</string>
+    <string name="account_attention_reconnect">%1$s needs reconnecting. New mail will not arrive until you sign in again on the web.</string>
+    <string name="account_attention_generic">%1$s has stopped working. Open plMail on the web to see what is wrong.</string>
+    <string name="fix_on_web">Fix on the web</string>
+    <string name="filters">Filters</string>
+    <string name="opens_in_browser">Opens in the browser</string>
 
     <string name="reader_placeholder">Select a conversation.</string>
     <string name="show_remote_images">Show pictures</string>
