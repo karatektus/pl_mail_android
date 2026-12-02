@@ -54,6 +54,8 @@ fun MailShell(
     onAccounts: () -> Unit,
     /** End-to-end encryption on this device (#9). */
     onEncryption: () -> Unit = {},
+    /** Settings → Templates (#116); null where the server has no templates. */
+    onTemplates: (() -> Unit)? = null,
     /** Null where this install has no calendar. See [LabelSidebar]. */
     onCalendar: (() -> Unit)?,
     onCompose: () -> Unit,
@@ -173,6 +175,13 @@ fun MailShell(
                     scope.launch { drawer.close() }
                     onEncryption()
                 },
+                onTemplates =
+                    onTemplates?.let { open ->
+                        {
+                            scope.launch { drawer.close() }
+                            open()
+                        }
+                    },
                 onCalendar =
                     onCalendar?.let { open ->
                         {

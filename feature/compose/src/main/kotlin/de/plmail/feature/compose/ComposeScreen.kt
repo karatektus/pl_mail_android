@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -72,6 +73,7 @@ import de.plmail.core.designsystem.PaneTone
 import de.plmail.core.designsystem.PlMailDivider
 import de.plmail.core.designsystem.PlMailPane
 import de.plmail.core.designsystem.PlMailTheme
+import de.plmail.feature.compose.templates.TemplatePickerSheet
 import de.plmail.jmap.mail.DraftComposer
 import java.time.Instant
 
@@ -140,6 +142,74 @@ fun ComposeScreen(
         }
     }
 
+    // A template the ViewModel rendered: into the editor at the caret. An empty
+    // message is replaced by it; a line with writing on it gets it below.
+    LaunchedEffect(state.pendingInsert) {
+        val edit = state.pendingInsert ?: return@LaunchedEffect
+
+        if (body.annotatedString.text.isBlank()) {
+            body.setHtml(edit.html)
+        } else {
+            body.insertHtmlAfterSelection("<p></p>" + edit.html)
+        }
+
+        viewModel.inserted(edit.serial)
+    }
+
+    // To gained somebody who can answer a template's open placeholders.
+    LaunchedEffect(state.pendingFill) {
+        val fill = state.pendingFill ?: return@LaunchedEffect
+
+        de.plmail.feature.compose.templates.TemplateMarkup.fill(body.toHtml(), fill.values)?.let {
+            body.setHtml(it)
+        }
+
+        viewModel.filled(fill.serial)
+    }
+
+    state.templatePicker?.let { picker ->
+        val untitled = stringResource(R.string.template_untitled)
+
+        TemplatePickerSheet(
+            picker = picker,
+            accountId =
+                picker.library
+                    ?.accounts
+                    ?.firstOrNull { it.accountKey == state.draft.accountKey }
+                    ?.accountId,
+            onPick = viewModel::insertTemplate,
+            onSaveMessage = { viewModel.saveAsTemplate(untitled) },
+            onDismiss = viewModel::closeTemplates,
+        )
+    }
+
+    state.confirmOpenPlaceholders?.let {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = viewModel::keepEditing,
+            title = { Text(stringResource(R.string.template_open_title)) },
+            text = { Text(stringResource(R.string.template_open_text)) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.sendAnyway(onClose) }) {
+                    Text(stringResource(R.string.template_open_send))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::keepEditing) {
+                    Text(stringResource(R.string.template_open_edit))
+                }
+            },
+        )
+    }
+
+    state.savedAsTemplate?.let { name ->
+        val message = stringResource(R.string.template_saved, name)
+
+        LaunchedEffect(name) {
+            snackbars.showMessage(message)
+            viewModel.dismissSavedAsTemplate()
+        }
+    }
+
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
             viewModel.attachPicked(uris)
@@ -202,6 +272,8 @@ fun ComposeScreen(
 
                     OverflowMenu(
                         canSchedule = state.canScheduleSend,
+                        hasTemplates = state.hasTemplates,
+                        onTemplates = viewModel::openTemplates,
                         onSendLater = { isChoosingWhen = true },
                         onDiscard = { viewModel.discard(onClose) },
                     )
@@ -367,7 +439,10 @@ fun ComposeScreen(
             // room they cost is the room the suggestions list wants.
             if (isWritingBody) {
                 PlMailDivider()
-                Formatting(body)
+                Formatting(
+                    state = body,
+                    onTemplates = viewModel::openTemplates.takeIf { state.hasTemplates },
+                )
             }
         }
     }
@@ -552,6 +627,8 @@ private fun SaveState(isSaved: Boolean, hasId: Boolean) {
 @Composable
 private fun OverflowMenu(
     canSchedule: Boolean,
+    hasTemplates: Boolean,
+    onTemplates: () -> Unit,
     onSendLater: () -> Unit,
     onDiscard: () -> Unit,
 ) {
@@ -565,6 +642,19 @@ private fun OverflowMenu(
     }
 
     DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+        if (hasTemplates) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.template_insert)) },
+                leadingIcon = {
+                    Icon(Icons.AutoMirrored.Outlined.Article, contentDescription = null)
+                },
+                onClick = {
+                    isOpen = false
+                    onTemplates()
+                },
+            )
+        }
+
         if (canSchedule) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.compose_send_later)) },
@@ -601,7 +691,10 @@ private fun OverflowMenu(
  * keys the two can never want the same pixels.
  */
 @Composable
-private fun Formatting(state: com.mohamedrejeb.richeditor.model.RichTextState) {
+private fun Formatting(
+    state: com.mohamedrejeb.richeditor.model.RichTextState,
+    onTemplates: (() -> Unit)? = null,
+) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = PlMailTheme.spacing.small),
         horizontalArrangement = Arrangement.spacedBy(PlMailTheme.spacing.tiny),
@@ -623,6 +716,13 @@ private fun Formatting(state: com.mohamedrejeb.richeditor.model.RichTextState) {
                 Icons.AutoMirrored.Filled.FormatListBulleted,
                 stringResource(R.string.compose_bullets),
             )
+        }
+
+        // Beside the formatting, where the caret is: a template goes in there.
+        onTemplates?.let {
+            IconButton(onClick = it) {
+                Icon(Icons.AutoMirrored.Outlined.Article, stringResource(R.string.template_insert))
+            }
         }
     }
 }
@@ -667,6 +767,8 @@ private fun ComposeError.text(): String =
         ComposeError.SealedOnWeb -> stringResource(R.string.compose_crypto_sealed_on_web)
         ComposeError.DraftNotDecrypted ->
             stringResource(R.string.compose_crypto_draft_not_decrypted)
+        is ComposeError.TemplateFailed -> stringResource(R.string.template_failed, message)
+        ComposeError.NothingToSaveAsTemplate -> stringResource(R.string.template_nothing_to_save)
     }
 
 /**

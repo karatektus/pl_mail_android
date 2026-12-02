@@ -21,13 +21,20 @@ import de.plmail.core.data.SealAs
 import de.plmail.core.data.SendIdentity
 import de.plmail.core.data.SendQueue
 import de.plmail.core.data.StagedAttachment
+import de.plmail.core.data.TemplateRepository
+import de.plmail.core.data.TemplateWrite
 import de.plmail.core.data.including
 import de.plmail.core.data.replySender
 import de.plmail.core.data.withDecrypted
+import de.plmail.feature.compose.templates.TemplateMarkup
 import de.plmail.jmap.mail.DraftComposer
 import de.plmail.jmap.mail.Email
 import de.plmail.jmap.mail.EmailAddress
 import de.plmail.jmap.mail.Signatures
+import de.plmail.jmap.methods.Template
+import de.plmail.jmap.methods.TemplateFields
+import de.plmail.jmap.methods.TemplatePlacement
+import de.plmail.jmap.methods.TemplateRecipient
 import java.time.Instant
 import javax.inject.Inject
 import kotlinx.coroutines.FlowPreview
@@ -73,6 +80,7 @@ constructor(
     private val contacts: ContactSuggestions,
     private val sendQueue: SendQueue,
     private val scheduled: ScheduledSends,
+    private val templates: TemplateRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ComposeUiState())
@@ -152,6 +160,7 @@ constructor(
             _state.update { it.copy(bodyLoads = it.bodyLoads + 1) }
 
             readSendWindow()
+            readTemplates()
             watchForAutosave()
             watchRecipientKeys()
         }
@@ -175,7 +184,32 @@ constructor(
 
     // ------------------------------------------------------------------ editing
 
-    fun setTo(addresses: List<EmailAddress>) = edit { it.copy(to = addresses) }
+    /**
+     * The To line. When it gains a first address and the message still has open recipient
+     * placeholders from a template, the ones that address can answer are filled — once, as text, as
+     * on the web: swapping the recipient afterwards does not rewrite them.
+     */
+    fun setTo(addresses: List<EmailAddress>) {
+        val before = _state.value.draft.to.firstOrNull()
+
+        edit { it.copy(to = addresses) }
+
+        val first = addresses.firstOrNull()?.takeIf { !it.email.isNullOrBlank() } ?: return
+        if (first == before) return
+
+        val state = _state.value
+        if (!TemplateMarkup.hasOpen(state.draft.bodyHtml, state.draft.subject)) return
+
+        val values = TemplateMarkup.valuesFor(first.name, first.email.orEmpty())
+
+        _state.update {
+            it.copy(
+                draft =
+                    it.draft.copy(subject = TemplateMarkup.fillSubject(it.draft.subject, values)),
+                pendingFill = PendingFill((it.pendingFill?.serial ?: 0) + 1, values),
+            )
+        }
+    }
 
     fun setCc(addresses: List<EmailAddress>) = edit { it.copy(cc = addresses) }
 
@@ -228,7 +262,9 @@ constructor(
                             savedAttachments = emptyList(),
                         )
                     },
-                signatureHtml = identity.htmlSignature,
+                // A signature a template named stays; see isSignaturePinned.
+                signatureHtml =
+                    if (state.isSignaturePinned) state.signatureHtml else identity.htmlSignature,
                 isSaved = false,
             )
         }
@@ -265,7 +301,172 @@ constructor(
     fun toggleQuote() = _state.update { it.copy(isQuoteExpanded = !it.isQuoteExpanded) }
 
     /** Sends this one message without a sign-off. The next one is signed again. */
-    fun removeSignature() = _state.update { it.copy(signatureHtml = "", isSaved = false) }
+    fun removeSignature() = _state.update {
+        it.copy(signatureHtml = "", isSignaturePinned = false, isSaved = false)
+    }
+
+    // ---------------------------------------------------------------- templates
+
+    /** Opens the picker and reads the templates afresh: nothing is pushed for them. */
+    fun openTemplates() {
+        _state.update { it.copy(templatePicker = TemplatePicker()) }
+
+        viewModelScope.launch {
+            val library = runCatching { templates.library() }.getOrNull()
+
+            _state.update { state ->
+                state.templatePicker?.let {
+                    state.copy(
+                        templatePicker = it.copy(library = library, isFailed = library == null)
+                    )
+                } ?: state
+            }
+        }
+    }
+
+    fun closeTemplates() = _state.update { it.copy(templatePicker = null) }
+
+    /**
+     * Inserts [template], rendered by the server for this message: its account, the address in
+     * From, and the first To recipient. Never from its stored body, which still holds `{{tokens}}`.
+     *
+     * The subject fills an empty subject line only, so a template dropped into a reply does not
+     * rename the conversation. A signature in it replaces the one the composer opened with rather
+     * than adding a second.
+     */
+    fun insertTemplate(template: Template) {
+        val start = _state.value
+        if (start.templatePicker?.isInserting == true) return
+
+        _state.update { it.copy(templatePicker = it.templatePicker?.copy(isInserting = true)) }
+
+        viewModelScope.launch {
+            val draft = _state.value.draft
+            val first = draft.to.firstOrNull()?.takeIf { !it.email.isNullOrBlank() }
+            val rendered = runCatching {
+                templates.render(
+                    templateId = template.id,
+                    accountKey = draft.accountKey,
+                    identityId = draft.identityId.ifBlank { null },
+                    recipient = first?.let { TemplateRecipient(it.name, it.email.orEmpty()) },
+                )
+            }
+                .getOrElse { failure ->
+                    _state.update {
+                        it.copy(
+                            templatePicker = it.templatePicker?.copy(isInserting = false),
+                            error = ComposeError.TemplateFailed(failure.message.orEmpty()),
+                        )
+                    }
+                    return@launch
+                }
+
+            val insertion = TemplateMarkup.insertion(rendered)
+
+            _state.update { state ->
+                state.copy(
+                    draft =
+                        if (state.draft.subject.isBlank() && !insertion.subject.isNullOrBlank()) {
+                            state.draft.copy(subject = insertion.subject.orEmpty())
+                        } else {
+                            state.draft
+                        },
+                    signatureHtml = insertion.signatureHtml ?: state.signatureHtml,
+                    isSignaturePinned =
+                        if (insertion.signatureHtml != null) insertion.isSignaturePinned
+                        else state.isSignaturePinned,
+                    pendingInsert =
+                        PendingEdit((state.pendingInsert?.serial ?: 0) + 1, insertion.bodyHtml),
+                    templatePicker = null,
+                    isSaved = false,
+                )
+            }
+        }
+    }
+
+    /** The editor has taken [serial]'s template. */
+    fun inserted(serial: Int) = _state.update {
+        if (it.pendingInsert?.serial == serial) it.copy(pendingInsert = null) else it
+    }
+
+    /** The editor has filled [serial]'s values. */
+    fun filled(serial: Int) = _state.update {
+        if (it.pendingFill?.serial == serial) it.copy(pendingFill = null) else it
+    }
+
+    /**
+     * Keeps what has been written as a template: named after the subject, filed under the account
+     * it is written from. The quote is left out — it is held beside the body — and the signature is
+     * kept as the `{{signature}}` variable rather than today's text.
+     */
+    fun saveAsTemplate(fallbackName: String) {
+        val state = _state.value
+        val name = state.draft.subject.trim().ifEmpty { fallbackName }
+
+        _state.update { it.copy(templatePicker = null) }
+
+        if (TemplateMarkup.isBlank(state.draft.bodyHtml)) {
+            _state.update { it.copy(error = ComposeError.NothingToSaveAsTemplate) }
+
+            return
+        }
+
+        viewModelScope.launch {
+            val write = runCatching {
+                templates.save(
+                    id = null,
+                    fields =
+                        TemplateFields(
+                            name = name,
+                            subject = state.draft.subject.trim(),
+                            htmlBody =
+                                TemplateMarkup.asTemplateBody(
+                                    state.draft.bodyHtml,
+                                    hasSignature = state.signatureHtml.isNotBlank(),
+                                ),
+                            placement =
+                                TemplatePlacement(
+                                    accountId = templates.accountIdOf(state.draft.accountKey)
+                                ),
+                        ),
+                )
+            }
+                .getOrElse {
+                    TemplateWrite.Refused(de.plmail.jmap.methods.SetError(description = it.message))
+                }
+
+            _state.update {
+                when (write) {
+                    is TemplateWrite.Saved -> it.copy(savedAsTemplate = name)
+                    is TemplateWrite.Refused ->
+                        it.copy(
+                            error =
+                                ComposeError.TemplateFailed(
+                                    write.error.description ?: write.error.type
+                                )
+                        )
+                }
+            }
+        }
+    }
+
+    fun dismissSavedAsTemplate() = _state.update { it.copy(savedAsTemplate = null) }
+
+    /** Sends past the open placeholders the user was asked about. */
+    fun sendAnyway(onHanded: () -> Unit) {
+        val asked = _state.value.confirmOpenPlaceholders ?: return
+
+        _state.update { it.copy(confirmOpenPlaceholders = null) }
+        hand(asked.at, onHanded, placeholdersConfirmed = true)
+    }
+
+    fun keepEditing() = _state.update { it.copy(confirmOpenPlaceholders = null) }
+
+    private suspend fun readTemplates() {
+        val available = runCatching { templates.capability() != null }.getOrDefault(false)
+
+        _state.update { it.copy(hasTemplates = available) }
+    }
 
     /**
      * The lock in the app bar (#9): from the automatic choice to the opposite of what it would do,
@@ -322,11 +523,19 @@ constructor(
      * the message has actually been handed to the queue. A message that is to be encrypted and
      * cannot be stays open with the reason.
      */
-    private fun hand(at: Instant?, onHanded: () -> Unit) {
+    private fun hand(at: Instant?, onHanded: () -> Unit, placeholdersConfirmed: Boolean = false) {
         if (handing || _state.value.isUnopenable) return
 
         if (!_state.value.draft.hasRecipients) {
             _state.update { it.copy(error = ComposeError.NoRecipients) }
+            return
+        }
+
+        // A template's recipient placeholder still open: the message would go out
+        // reading "Hi First name,". Asked, as the web asks, never silently sent.
+        val draft = _state.value.draft
+        if (!placeholdersConfirmed && TemplateMarkup.hasOpen(draft.bodyHtml, draft.subject)) {
+            _state.update { it.copy(confirmOpenPlaceholders = OpenPlaceholders(at)) }
             return
         }
 
@@ -1102,7 +1311,11 @@ internal fun ComposeDraft.withQuote(quotedHtml: String): ComposeDraft =
  * block of its own is re-signed rather than signed twice.
  */
 internal fun ComposeDraft.outgoing(signatureHtml: String, quotedHtml: String): ComposeDraft =
-    copy(bodyHtml = Signatures.replaceSignature(bodyHtml, signatureHtml)).withQuote(quotedHtml)
+    copy(
+            bodyHtml =
+                Signatures.replaceSignature(TemplateMarkup.withoutChips(bodyHtml), signatureHtml)
+        )
+        .withQuote(quotedHtml)
 
 private fun List<de.plmail.jmap.mail.EmailBodyPart>.toStagedAttachments(): List<StagedAttachment> =
     filterNot {

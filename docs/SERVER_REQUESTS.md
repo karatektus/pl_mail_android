@@ -46,6 +46,30 @@ it has been seen working against a deployed server. The seven before it were bui
 2026-08-06 — each in its own worktree branch, all merged into plMail `main` in one push (`cbd27e0`)
 — and are under "Landed" below.
 
+### Naming a signature in a template, and identity ids that collide — filed 2026-12-02
+
+- **What the client wants to do.** Let somebody editing a template on the phone choose which
+  signature `{{signature}}` stands for ("always sign as the office address"), as the web's editor
+  does. The web lists the choices from `TemplateEditorViewData::signatureChoices()`, which only the
+  Twig page receives.
+- **What it can do today.** Offer "Automatic" (`{{signature}}`) and keep a named signature a
+  template already has, drawn as "Signature (named)". A template that names one keeps working;
+  the phone just cannot make one. The composer honours `data-pl-signature-pinned` either way.
+- **What was checked.** The templates capability (`session-templates.json`) lists the variables and
+  date formats but no signatures. Building the list from `Identity/get` does not work: an alias's
+  identity id is the alias's database id and an account's fallback identity is the account's id
+  (`IdentityResolver`, lines 256 and 283), so on the test stack alias 1 and account 1 are both
+  identity `"1"` — and `{{signature|account=1}}` and `{{signature|alias=1}}` are different
+  signatures. Also seen there: `Identity/set update` on the account's primary identity answers
+  `notFound`, and once an alias exists the primary identity drops out of `Identity/get` while the
+  alias takes id `"1"`.
+- **The smallest server change.** A `signatures` list in the templates capability, each
+  `{argument: "account=12" | "alias=7", label}` — exactly what `signatureChoices()` already builds.
+  Separately, identity ids that cannot collide (a prefix per kind would do).
+- **Client-side workaround.** None worth having: guessing `alias=` versus `account=` from an
+  identity id would name the wrong signature whenever the two id spaces overlap, which on a small
+  install is always.
+
 ### "Move to" over JMAP — merged into plMail `main` (`3fae4495`), not yet seen on a deployed server
 
 - **What the client wanted.** File a conversation the way the web's "Move to" does (plMail
