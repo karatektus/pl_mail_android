@@ -190,6 +190,7 @@ fun Email.toEntity(accountKey: String): EmailEntity {
         signatureState = signatureState,
         signer = signer,
         decryptedOnServer = decryptedOnServer,
+        senderPicture = senderPicture,
     )
 }
 
@@ -293,6 +294,9 @@ fun MailThread.toEntity(
         // of. The address rather than the display name: hashing the name
         // recolours the same person whenever they reconfigure their client.
         participantsAddress = newest?.fromAddress?.lowercase(),
+        // Of the same message as the address: the picture is of whoever the
+        // avatar's colour and letter are of.
+        senderPicture = newest?.senderPicture,
         snippet = newest?.preview.orEmpty(),
         messageCount = maxOf(messageCount, messages.size),
         // Unread if *any* message is, which is what makes a thread bold again

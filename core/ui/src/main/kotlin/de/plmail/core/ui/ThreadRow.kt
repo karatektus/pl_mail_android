@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import de.plmail.core.database.ThreadEntity
 import de.plmail.core.designsystem.LocalPlMailTheme
-import de.plmail.core.designsystem.PlMailAvatar
 import de.plmail.core.designsystem.PlMailLabelChip
 import de.plmail.core.designsystem.PlMailLabelColor
 import de.plmail.core.designsystem.PlMailSurface
@@ -318,7 +317,12 @@ private fun ThreadRowContent(
         // 40dp hole that says nothing -- and somebody who turned avatars off did
         // it to get the width back for the subject.
         if (list.avatars) {
-            PlMailAvatar(seed = seed, label = avatarLetter(seed))
+            SenderAvatar(
+                seed = seed,
+                label = avatarLetter(seed),
+                accountKey = thread.accountKey,
+                picture = thread.senderPicture,
+            )
         }
 
         Column(

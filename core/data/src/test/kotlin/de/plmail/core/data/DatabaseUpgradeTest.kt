@@ -83,7 +83,7 @@ class DatabaseUpgradeTest {
      */
     /** Version 13 adds the unified inboxes (pl_mail#265) and keeps everything else. */
     @Test
-    fun `the unified inboxes arrive without paging anything again`() = runTest {
+    fun `the unified inboxes arrive with the account kept`() = runTest {
         seed(version = 12) {
             execSQL(
                 """
@@ -96,8 +96,31 @@ class DatabaseUpgradeTest {
 
         val database = PlMailDatabase.create(context).also { opened = it }
 
-        assertEquals("e5", database.accounts().byUid("a1")?.emailState)
+        // The cursors are cleared on the way, by the step to 14, not by this one.
+        assertEquals("Me", database.accounts().byUid("a1")?.name)
         assertEquals(emptyList(), database.unifiedInboxes().forServer("s"))
+    }
+
+    /** Version 14 adds the sender pictures (#118) and pages the lists again to fill them in. */
+    @Test
+    fun `the lists are paged again for the sender pictures`() = runTest {
+        seed(version = 13) {
+            execSQL(
+                """
+                INSERT INTO accounts (uid, serverId, accountId, name, isPersonal, isReadOnly,
+                  sortIndex, wantsInboxTabs, emailState, threadState)
+                VALUES ('a1', 's', '13', 'Me', 1, 0, 0, 0, 'e5', 't5')
+                """
+            )
+            execSQL("INSERT INTO email_bodies (uid, textBody, fetchedAt) VALUES ('e1', 'Hello', 1)")
+        }
+
+        val database = PlMailDatabase.create(context).also { opened = it }
+
+        val account = database.accounts().byUid("a1")
+        assertNull(account?.emailState)
+        assertNull(account?.threadState)
+        assertEquals("Hello", database.emails().body("e1")?.textBody)
     }
 
     @Test
@@ -167,6 +190,6 @@ class DatabaseUpgradeTest {
         val SCHEMAS = File("../database/schemas/de.plmail.core.database.PlMailDatabase")
 
         /** The version the app opens at, which `PlMailDatabase` declares. */
-        const val CURRENT = 13
+        const val CURRENT = 14
     }
 }

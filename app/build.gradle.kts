@@ -161,6 +161,10 @@ dependencies {
     // on by Play, which is every F-Droid and GitHub install.
     implementation(libs.androidx.profileinstaller)
     implementation(projects.core.data)
+    // The one image loader (#118): sender pictures through :core:data's fetcher, and SVG for
+    // the BIMI logos among them.
+    implementation(libs.coil)
+    implementation(libs.coil.svg)
     implementation(projects.core.datastore)
     implementation(projects.core.designsystem)
     // :app is the only module that knows which activity a notification tap

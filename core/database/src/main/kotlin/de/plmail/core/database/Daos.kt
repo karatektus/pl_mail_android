@@ -166,6 +166,12 @@ interface MailboxDao {
 interface ThreadDao {
     @Query("SELECT * FROM threads WHERE uid = :uid") suspend fun byUid(uid: String): ThreadEntity?
 
+    /** Moves every row that showed [path] to [picture]; see `SenderPictures`. */
+    @Query(
+        "UPDATE threads SET senderPicture = :picture WHERE accountKey = :accountKey AND senderPicture = :path"
+    )
+    suspend fun replacePicture(accountKey: String, path: String, picture: String?)
+
     @Query("SELECT * FROM threads WHERE uid = :uid") fun observe(uid: String): Flow<ThreadEntity?>
 
     @Upsert suspend fun upsert(threads: List<ThreadEntity>)
@@ -302,6 +308,20 @@ interface ThreadDao {
 @Dao
 interface EmailDao {
     @Query("SELECT * FROM emails WHERE uid = :uid") suspend fun byUid(uid: String): EmailEntity?
+
+    /** The emails whose sender picture is [path]: the ones to ask again when it is replaced. */
+    @Query("SELECT emailId FROM emails WHERE accountKey = :accountKey AND senderPicture = :path")
+    suspend fun idsWithPicture(accountKey: String, path: String): List<String>
+
+    @Query(
+        "UPDATE emails SET senderPicture = :picture WHERE accountKey = :accountKey AND emailId = :emailId"
+    )
+    suspend fun setPicture(accountKey: String, emailId: String, picture: String?)
+
+    @Query(
+        "UPDATE emails SET senderPicture = :picture WHERE accountKey = :accountKey AND senderPicture = :path"
+    )
+    suspend fun replacePicture(accountKey: String, path: String, picture: String?)
 
     @Query(
         "SELECT * FROM emails WHERE threadId = :threadId AND accountKey = :accountKey ORDER BY receivedAt"
