@@ -121,7 +121,26 @@ Established live and encoded as code rather than as JSON, because each is about 
 - **`{"excluded": true}` in an override round-trips**, and is the only way to cancel one occurrence
   of a series — there is no id for a single occurrence.
 
-### What this seed CANNOT cover for calendars
+### Templates (`urn:plmail:params:jmap:templates`)
+
+Captured on 2026-12-02 against a `milestone/v0.5.0` stack seeded with `app:test:seed-demo`, which
+files six templates and one folder under the first account. Read by `TemplateMethodsTest`.
+
+| File | Pins down |
+|---|---|
+| `session-templates.json` | The capability object: the variables with `group` and `filledBy`, the named date formats, the offset units and `maxNameLength`. |
+| `template-get.json` | `Template/get` and `TemplateFolder/get` with `ids: null` and **no `accountId` argument**. Stored bodies keep `{{tokens}}`, with `=` and `+` inside them escaped as `&#61;` and `&#43;`. |
+| `template-render.json` | `Template/render` with a recipient who has a name: everything filled, `openVariables` empty. |
+| `template-render-open.json` | A recipient with no name: `recipient.first_name` comes back as `<span data-pl-var="…">First name</span>` in `htmlBody`, as `{{…}}` in `subject`, and is listed in `openVariables`. |
+| `template-render-no-recipient.json` | No recipient at all: every recipient variable open. |
+| `template-render-signature.json` | `{{signature}}` rendered as `<div class="pl-signature" data-pl-signature>`. |
+| `template-render-pinned.json` | A template whose `{{signature|…}}` names one: the same block plus `data-pl-signature-pinned`, which the composer keeps when From changes. |
+| `template-set-create.json` | A create echoes `id`, the stored `htmlBody` and the `accountId` it was filed under; a second create without a name is `invalidProperties` with the server's own words. |
+| `template-set-update.json` | An update whose `updated` entry is `null`: nothing the server changed, so nothing echoed. |
+| `template-set-destroy.json` | A destroy. |
+| `template-folder-set-create.json` | Two folders in one create: one under an account, and a child (`parentId` by creation reference) that takes its parent's `accountId`. |
+
+## What this seed CANNOT cover for calendars
 
 - **No read-only calendar.** Every calendar reports `mayAddItems: true`, so the `forbidden` a
   destroy on a read-only one raises is unexercised.

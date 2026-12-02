@@ -83,6 +83,13 @@ object Capability {
      */
     const val UNIFIED_INBOXES = "urn:plmail:params:jmap:unifiedinboxes"
 
+    /**
+     * Templates (pl_mail#26): `Template/get|set|render` and `TemplateFolder/get|set`. Per user at
+     * the top level, with the variable vocabulary. Its absence is a server older than the
+     * extension, and the app then offers no templates at all.
+     */
+    const val TEMPLATES = "urn:plmail:params:jmap:templates"
+
     /** The usual declaration for a mail request. */
     val USING_MAIL = listOf(CORE, MAIL)
 
@@ -116,6 +123,9 @@ object Capability {
 
     /** For `NotificationSettings/get` and `/set`. Per user, like appearance. */
     val USING_NOTIFICATIONS = listOf(CORE, NOTIFICATIONS)
+
+    /** For the template methods. Per user, so no mail capability is involved. */
+    val USING_TEMPLATES = listOf(CORE, TEMPLATES)
 
     /** For `UnifiedInbox/get`. Only ever sent to an account that advertises [UNIFIED_INBOXES]. */
     val USING_UNIFIED_INBOXES = listOf(CORE, MAIL, UNIFIED_INBOXES)

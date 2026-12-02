@@ -38,6 +38,7 @@ import de.plmail.feature.compose.ScheduledSendsBar
 import de.plmail.feature.compose.SendStatusHost
 import de.plmail.feature.compose.ShareIntake
 import de.plmail.feature.compose.SharedMessage
+import de.plmail.feature.compose.templates.TemplatesScreen
 import de.plmail.feature.mail.MailShell
 import de.plmail.feature.mail.ThreadTarget
 import de.plmail.feature.onboarding.OnboardingScreen
@@ -218,6 +219,7 @@ private fun PlMailApp(
 ) {
     val connection by viewModel.connection.collectAsStateWithLifecycle()
     val hasCalendar by viewModel.hasCalendar.collectAsStateWithLifecycle()
+    val hasTemplates by viewModel.hasTemplates.collectAsStateWithLifecycle()
 
     // Search and compose live here rather than inside the mail shell because
     // they are their own feature modules: :feature:mail depending on either
@@ -235,6 +237,7 @@ private fun PlMailApp(
     var isSettingGestures by rememberSaveable { mutableStateOf(false) }
     var isManagingAccounts by rememberSaveable { mutableStateOf(false) }
     var isManagingEncryption by rememberSaveable { mutableStateOf(false) }
+    var isManagingTemplates by rememberSaveable { mutableStateOf(false) }
     var isCalendaring by rememberSaveable { mutableStateOf(false) }
     var composing by rememberSaveable(stateSaver = ComposeRequestSaver) { mutableStateOf(null) }
 
@@ -362,6 +365,7 @@ private fun PlMailApp(
                                 openThread != null -> Screen.MAIL
                                 isManagingAccounts -> Screen.ACCOUNTS
                                 isManagingEncryption -> Screen.ENCRYPTION
+                                isManagingTemplates -> Screen.TEMPLATES
                                 isCalendaring -> Screen.CALENDAR
                                 isAdjustingAppearance -> Screen.APPEARANCE
                                 isSettingGestures -> Screen.GESTURES
@@ -383,6 +387,7 @@ private fun PlMailApp(
                             when (screen) {
                                 Screen.ACCOUNTS -> isManagingAccounts = false
                                 Screen.ENCRYPTION -> isManagingEncryption = false
+                                Screen.TEMPLATES -> isManagingTemplates = false
                                 Screen.CALENDAR -> isCalendaring = false
                                 Screen.APPEARANCE -> isAdjustingAppearance = false
                                 Screen.GESTURES -> isSettingGestures = false
@@ -403,6 +408,8 @@ private fun PlMailApp(
                             AccountsScreen(onBack = { isManagingAccounts = false })
                         } else if (screen == Screen.ENCRYPTION) {
                             EncryptionScreen(onBack = { isManagingEncryption = false })
+                        } else if (screen == Screen.TEMPLATES) {
+                            TemplatesScreen(onBack = { isManagingTemplates = false })
                         } else if (screen == Screen.CALENDAR) {
                             // The calendar owns its own detail and editor and its
                             // own back between them; what :app decides is only
@@ -449,6 +456,10 @@ private fun PlMailApp(
                                 onGestures = { isSettingGestures = true },
                                 onAccounts = { isManagingAccounts = true },
                                 onEncryption = { isManagingEncryption = true },
+                                // Null hides the row, as for the calendar: a server
+                                // without templates has nothing for it to open.
+                                onTemplates =
+                                    if (hasTemplates) ({ isManagingTemplates = true }) else null,
                                 // Null hides the drawer entry outright, which is
                                 // what an instance publishing no calendars
                                 // capability has to look like: a product without a
@@ -551,6 +562,7 @@ private enum class Screen {
     GESTURES,
     ACCOUNTS,
     ENCRYPTION,
+    TEMPLATES,
 }
 
 /** The key the screens behind the composer keep their state under. */

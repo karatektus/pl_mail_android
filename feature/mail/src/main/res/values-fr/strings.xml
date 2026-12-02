@@ -76,6 +76,7 @@
     <string name="notifications">Notifications</string>
     <string name="diagnostics">Diagnostic</string>
     <string name="accounts">Comptes</string>
+    <string name="templates">Modèles</string>
     <string name="encryption">Chiffrement</string>
     <string name="label_new_title">Nouveau libellé</string>
     <string name="label_edit">Modifier le libellé</string>

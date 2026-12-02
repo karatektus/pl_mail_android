@@ -83,6 +83,26 @@ data class ComposeUiState(
      * with an empty message.
      */
     val isUnopenable: Boolean = false,
+    /** Whether the server has templates (pl_mail#26). Without them nothing about them is shown. */
+    val hasTemplates: Boolean = false,
+    /** The template picker while it is open, null while it is not. */
+    val templatePicker: TemplatePicker? = null,
+    /**
+     * Whether the signature came from a template that named it (`{{signature|account=…}}`). Such a
+     * signature stays when From changes; the web keeps it for the same reason.
+     */
+    val isSignaturePinned: Boolean = false,
+    /** A rendered template waiting for the editor to put it at the caret. */
+    val pendingInsert: PendingEdit? = null,
+    /** Values for the open recipient chips, waiting for the editor to fill them. */
+    val pendingFill: PendingFill? = null,
+    /**
+     * Send was tapped while a recipient placeholder is still open; the question is on screen. [at]
+     * is the release time of a "send later", null for now.
+     */
+    val confirmOpenPlaceholders: OpenPlaceholders? = null,
+    /** The name a message was just saved under as a template, for the confirmation. */
+    val savedAsTemplate: String? = null,
 ) {
     val encryption: EncryptionPlan
         get() =
@@ -152,6 +172,22 @@ data class ComposeUiState(
     fun latestSendAt(now: Instant): Instant = now.plus(submission.longestHold)
 }
 
+/** The template picker: its list once it has one, and the name being searched for. */
+data class TemplatePicker(
+    val library: de.plmail.core.data.TemplateLibrary? = null,
+    val isFailed: Boolean = false,
+    val isInserting: Boolean = false,
+)
+
+/** HTML for the editor to insert, numbered so the same template inserted twice is two edits. */
+data class PendingEdit(val serial: Int, val html: String)
+
+/** Recipient values for the editor to fill its open chips with. */
+data class PendingFill(val serial: Int, val values: Map<String, String>)
+
+/** A send that waits on the user, because a recipient placeholder is still open. */
+data class OpenPlaceholders(val at: Instant?)
+
 /** What went wrong, in terms the screen can turn into a sentence. */
 sealed interface ComposeError {
 
@@ -171,6 +207,9 @@ sealed interface ComposeError {
     data object OriginalUnavailable : ComposeError
 
     data class SaveFailed(val message: String) : ComposeError
+
+    /** "Save this message as a template" with no text to save. */
+    data object NothingToSaveAsTemplate : ComposeError
 
     /** A schedule could not be called back — the server refused, or nothing answered. */
     data class CancelFailed(val message: String) : ComposeError
@@ -205,6 +244,9 @@ sealed interface ComposeError {
 
     /** An encrypted draft whose keys are not on this device. */
     data object DraftNotDecrypted : ComposeError
+
+    /** A template could not be rendered or saved; [message] is the server's or the network's. */
+    data class TemplateFailed(val message: String) : ComposeError
 }
 
 /** What a recipient's chip shows about their key. */

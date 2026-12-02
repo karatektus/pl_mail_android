@@ -183,6 +183,13 @@ data class Session(
         get() = capabilities.containsKey(Capability.NOTIFICATIONS)
 
     /**
+     * The template vocabulary (pl_mail#26), or null on a server without templates — where the
+     * composer offers none and Settings has no Templates screen.
+     */
+    val templates: TemplatesCapability?
+        get() = capabilities[Capability.TEMPLATES]?.let(TemplatesCapability::from)
+
+    /**
      * What the server already knows about how this user wants the app to look.
      *
      * Null means the instance has no appearance extension, which is a supported instance rather
