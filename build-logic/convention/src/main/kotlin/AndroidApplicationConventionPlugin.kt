@@ -154,15 +154,7 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
                     isReturnDefaultValues = true
                 }
 
-                packaging.resources.excludes +=
-                    setOf(
-                        "/META-INF/{AL2.0,LGPL2.1}",
-                        "/META-INF/LICENSE*",
-                        // Build metadata both mime4j jars carry (#9); nothing reads
-                        // it at runtime, and two copies of it fail the merge.
-                        "/META-INF/DEPENDENCIES",
-                        "/META-INF/NOTICE*",
-                    )
+                packaging.resources.excludes += DUPLICATE_JAR_METADATA
             }
 
             // findByType, not configure: an Android module may or may not have

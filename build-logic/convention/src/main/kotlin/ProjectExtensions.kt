@@ -35,6 +35,20 @@ internal fun Project.catalogVersionInt(name: String): Int = catalogVersion(name)
  */
 internal val JAVA_TARGET = JavaVersion.VERSION_17
 
+/**
+ * Metadata files several dependency jars carry under the same path. Nothing reads them at
+ * runtime, and two copies of one fail the resource merge of any APK, the app's and every
+ * module's instrumented-test APK alike.
+ */
+internal val DUPLICATE_JAR_METADATA =
+    setOf(
+        "/META-INF/{AL2.0,LGPL2.1}",
+        "/META-INF/LICENSE*",
+        // Build metadata both mime4j jars carry (#9).
+        "/META-INF/DEPENDENCIES",
+        "/META-INF/NOTICE*",
+    )
+
 internal fun Project.javaToolchainVersion(): JavaLanguageVersion =
     JavaLanguageVersion.of(catalogVersionInt("jdk"))
 
