@@ -161,6 +161,8 @@ data class ThreadEntity(
      * they changed how their client spells it.
      */
     val participantsAddress: String? = null,
+    /** The newest sender's picture, the one the row's avatar shows; see `EmailEntity`. */
+    val senderPicture: String? = null,
     val snippet: String = "",
     val messageCount: Int = 1,
     /**
@@ -323,6 +325,12 @@ data class EmailEntity(
     val signatureState: String? = null,
     val signer: String? = null,
     val decryptedOnServer: Boolean = false,
+    /**
+     * The sender's picture as a path on the server (pl_mail#639), or null for initials. Kept as the
+     * server's path, never as bytes: the image loader caches those by this path, which changes
+     * whenever the picture does.
+     */
+    val senderPicture: String? = null,
 ) {
     /**
      * Whether the text has to be decrypted on this device: encrypted, and no readable copy kept.

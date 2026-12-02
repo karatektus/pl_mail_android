@@ -52,12 +52,13 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             InboxTabEntity::class,
             UnifiedInboxEntity::class,
         ],
-    version = 13,
+    version = 14,
     exportSchema = true,
     autoMigrations =
         [
             AutoMigration(from = 11, to = 12, spec = PlMailDatabase.FromV11::class),
             AutoMigration(from = 12, to = 13),
+            AutoMigration(from = 13, to = 14, spec = PlMailDatabase.FromV13::class),
         ],
 )
 abstract class PlMailDatabase : RoomDatabase() {
@@ -109,6 +110,20 @@ abstract class PlMailDatabase : RoomDatabase() {
      * the drop used to do, without throwing away the bodies already downloaded.
      */
     class FromV11 : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) {
+            db.execSQL("UPDATE accounts SET emailState = NULL, threadState = NULL")
+        }
+    }
+
+    /**
+     * From v0.4.4's schema: the sender pictures (#118), and the cursors cleared.
+     *
+     * The two columns arrive null, which reads as "initials" — right for a server without pictures
+     * and wrong for one with them, until something rewrites each row. Clearing the cursors makes
+     * the next sync page the lists again, as [FromV11] does, so the pictures appear on the mail
+     * already here rather than only on what arrives next.
+     */
+    class FromV13 : AutoMigrationSpec {
         override fun onPostMigrate(db: SupportSQLiteDatabase) {
             db.execSQL("UPDATE accounts SET emailState = NULL, threadState = NULL")
         }

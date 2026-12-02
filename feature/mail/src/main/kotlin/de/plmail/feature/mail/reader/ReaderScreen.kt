@@ -72,12 +72,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.plmail.core.data.Label
 import de.plmail.core.data.MailAction
 import de.plmail.core.database.AttachmentEntity
-import de.plmail.core.designsystem.PlMailAvatar
 import de.plmail.core.designsystem.PlMailDivider
 import de.plmail.core.designsystem.PlMailSurface
 import de.plmail.core.designsystem.PlMailSurfaceKind
 import de.plmail.core.designsystem.PlMailTheme
 import de.plmail.core.ui.R as UiR
+import de.plmail.core.ui.SenderAvatar
 import de.plmail.core.ui.asListDate
 import de.plmail.feature.mail.R
 import de.plmail.feature.mail.SnoozeMenu
@@ -680,9 +680,11 @@ private fun Message(
         ) {
             val seed = message.email.fromAddress ?: message.email.fromName.orEmpty()
 
-            PlMailAvatar(
+            SenderAvatar(
                 seed = seed,
                 label = avatarInitial(message.email.fromName, message.email.fromAddress),
+                accountKey = message.email.accountKey,
+                picture = message.email.senderPicture,
             )
 
             Column(modifier = Modifier.weight(1f)) {
