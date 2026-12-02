@@ -15,7 +15,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** What the accounts screen is showing. */
-data class AccountsState(val accounts: List<AccountSummary> = emptyList())
+data class AccountsState(
+    val accounts: List<AccountSummary> = emptyList(),
+    /** Where the web app lives, for the settings only it has (#121). Null before pairing. */
+    val webAppBase: String? = null,
+)
 
 @HiltViewModel
 class AccountsViewModel @Inject constructor(private val accounts: AccountsRepository) :
@@ -40,8 +44,11 @@ class AccountsViewModel @Inject constructor(private val accounts: AccountsReposi
     }
 
     val state: StateFlow<AccountsState> =
-        combine(accounts.summaries, windows) { summaries, server ->
-                AccountsState(summaries.map { it.copy(serverWindow = server[it.accountKey]) })
+        combine(accounts.summaries, windows, accounts.webAppBase) { summaries, server, base ->
+                AccountsState(
+                    accounts = summaries.map { it.copy(serverWindow = server[it.accountKey]) },
+                    webAppBase = base,
+                )
             }
             .stateIn(
                 scope = viewModelScope,

@@ -24,11 +24,13 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import de.plmail.core.data.AppLocaleOverride
 import de.plmail.core.data.DeviceUnlock
+import de.plmail.core.data.WebPages
 import de.plmail.core.designsystem.PlMailTheme
 import de.plmail.feature.calendar.CalendarScreen
 import de.plmail.feature.compose.ComposeHost
@@ -220,6 +222,8 @@ private fun PlMailApp(
     val connection by viewModel.connection.collectAsStateWithLifecycle()
     val hasCalendar by viewModel.hasCalendar.collectAsStateWithLifecycle()
     val hasTemplates by viewModel.hasTemplates.collectAsStateWithLifecycle()
+    val webAppBase by viewModel.webAppBase.collectAsStateWithLifecycle()
+    val uriHandler = LocalUriHandler.current
 
     // Search and compose live here rather than inside the mail shell because
     // they are their own feature modules: :feature:mail depending on either
@@ -460,6 +464,13 @@ private fun PlMailApp(
                                 // without templates has nothing for it to open.
                                 onTemplates =
                                     if (hasTemplates) ({ isManagingTemplates = true }) else null,
+                                // The web's page, in the browser: filters have no
+                                // JMAP methods, so there is nothing to show here
+                                // that could be saved (#121).
+                                onFilters =
+                                    webAppBase?.let { base ->
+                                        { uriHandler.openUri(base + WebPages.FILTERS) }
+                                    },
                                 // Null hides the drawer entry outright, which is
                                 // what an instance publishing no calendars
                                 // capability has to look like: a product without a

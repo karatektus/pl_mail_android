@@ -178,6 +178,10 @@
     <string name="accounts_attention_reconnect">Dieses Konto muss neu verbunden werden. Melden Sie sich in plMail im Web erneut an — bis dahin kommt keine neue Post an.</string>
     <string name="accounts_attention_push">Push funktioniert für dieses Konto nicht. Post kommt weiterhin an, aber erst bei der regelmäßigen Prüfung statt sofort.</string>
     <string name="accounts_attention_generic">Dieses Konto braucht Aufmerksamkeit. Öffnen Sie plMail im Web, um zu sehen, was nicht stimmt.</string>
+    <string name="accounts_fix_on_web">Im Web beheben</string>
+    <string name="accounts_on_web">Einstellungen im Web</string>
+    <string name="accounts_on_web_a11y">Einstellungen für %1$s im Web, öffnet sich im Browser</string>
+    <string name="accounts_opens_in_browser">Öffnet sich im Browser</string>
 
     <string name="accounts_server_backfill_all">Er hat alles davon geholt.</string>
     <plurals name="accounts_server_backfill_reached">

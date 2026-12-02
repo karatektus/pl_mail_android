@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import dagger.hilt.android.lifecycle.HiltViewModel
+import de.plmail.core.data.AccountAttention
 import de.plmail.core.data.AccountsRepository
 import de.plmail.core.data.ActionTarget
 import de.plmail.core.data.CategoryArrivals
@@ -114,7 +115,7 @@ constructor(
     swipeActions: SwipeActionsRepository,
     private val connectivity: Connectivity,
     outbox: Outbox,
-    accounts: AccountsRepository,
+    private val accounts: AccountsRepository,
     unifiedInboxes: UnifiedInboxRepository,
 ) : ViewModel() {
 
@@ -134,6 +135,35 @@ constructor(
         unifiedInboxes.inboxes
             .map { all -> all.associate { it.id to it.accountKeys } }
             .distinctUntilChanged()
+
+    private val _attention = MutableStateFlow<List<AccountAttention>>(emptyList())
+
+    /**
+     * The accounts that have stopped working badly enough to say so over the list (#121): no new
+     * mail until they are fixed on the web. Read when the list opens and again on every pull.
+     */
+    val attention: StateFlow<List<AccountAttention>> = _attention.asStateFlow()
+
+    /** Where the web app lives, for the banner's link to the health page. Null before pairing. */
+    val webAppBase: StateFlow<String?> =
+        accounts.webAppBase.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = null,
+        )
+
+    init {
+        checkAttention()
+    }
+
+    private fun checkAttention() {
+        viewModelScope.launch {
+            // A failed read keeps what was shown: a banner about a broken
+            // account should not vanish because one session fetch did.
+            runCatching { accounts.attention() }
+                .onSuccess { found -> _attention.value = found.filter { it.interrupts } }
+        }
+    }
 
     private val _isSyncing = MutableStateFlow(false)
 
@@ -166,6 +196,8 @@ constructor(
         if (_isSyncing.value) return
 
         _isSyncing.value = true
+
+        checkAttention()
 
         viewModelScope.launch {
             try {

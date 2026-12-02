@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import de.plmail.core.data.AccountsRepository
 import de.plmail.core.data.CalendarRepository
 import de.plmail.core.data.PushTransportManager
 import de.plmail.core.data.SyncWorker
@@ -43,6 +44,7 @@ constructor(
     credentials: CredentialStore,
     calendar: CalendarRepository,
     templates: TemplateRepository,
+    accounts: AccountsRepository,
     private val pushTransports: PushTransportManager,
     private val keys: KeyVault,
     private val shared: SharedAttachmentStore,
@@ -88,6 +90,16 @@ constructor(
                 started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
                 initialValue = false,
             )
+
+    /**
+     * Where the web app lives, for the settings that are only there (#121). Null before pairing.
+     */
+    val webAppBase: StateFlow<String?> =
+        accounts.webAppBase.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = null,
+        )
 
     val connection: StateFlow<ConnectionState> =
         credentials.connection

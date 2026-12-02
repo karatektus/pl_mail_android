@@ -56,6 +56,8 @@ fun MailShell(
     onEncryption: () -> Unit = {},
     /** Settings → Templates (#116); null where the server has no templates. */
     onTemplates: (() -> Unit)? = null,
+    /** The web's Filters page (#121); null before pairing. */
+    onFilters: (() -> Unit)? = null,
     /** Null where this install has no calendar. See [LabelSidebar]. */
     onCalendar: (() -> Unit)?,
     onCompose: () -> Unit,
@@ -177,6 +179,13 @@ fun MailShell(
                 },
                 onTemplates =
                     onTemplates?.let { open ->
+                        {
+                            scope.launch { drawer.close() }
+                            open()
+                        }
+                    },
+                onFilters =
+                    onFilters?.let { open ->
                         {
                             scope.launch { drawer.close() }
                             open()
