@@ -1,7 +1,6 @@
 package de.plmail.jmap.methods
 
 import de.plmail.jmap.calendar.Calendar
-import de.plmail.jmap.calendar.CalendarDialect
 import de.plmail.jmap.calendar.CalendarEvent
 import de.plmail.jmap.calendar.CalendarEventFilter
 import de.plmail.jmap.protocol.AccountId
@@ -13,7 +12,6 @@ import de.plmail.jmap.protocol.StateToken
 import de.plmail.jmap.protocol.backReference
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
@@ -167,26 +165,24 @@ data class CalendarEventQueryResult(
  * answers the series with its override merged in, plus `baseEventId`, `recurrenceId` and the
  * occurrence's own `start`/`duration`; `recurrenceRule` and `recurrenceOverrides` come back null.
  *
- * The id ceiling is [de.plmail.jmap.protocol.CalendarsCapability.maxEventsInGet]: core's
- * `maxObjectsInGet` under the IETF URN, which gives a client no calendar limit of its own, and
- * plMail's own **100** under the vendor one. Expanded, that ceiling counts occurrences, which a
- * busy month reaches far sooner than it reaches as many series.
+ * The id ceiling is [de.plmail.jmap.protocol.CalendarsCapability.maxEventsInGet], which is core's
+ * `maxObjectsInGet`: the draft gives a client no calendar limit of its own. Expanded, that ceiling
+ * counts occurrences, which a busy month reaches far sooner than it reaches as many series.
  *
- * [properties] and the answer are in the draft's names whatever [dialect] the request declares; see
- * [CalendarDialect].
+ * Where [properties] asks for the rule, whether the event recurs is asked for beside it: the
+ * server's answer to that is better than the rule's — see [CalendarEvent.isRecurring].
  */
 class CalendarEventGet(
     private val accountId: AccountId,
     private val ids: List<CalendarEventId>? = null,
     private val idsReference: ResultReference? = null,
     private val properties: List<String>? = null,
-    private val dialect: CalendarDialect = CalendarDialect.IETF,
 ) : JmapMethod<CalendarEventGetResult> {
 
     init {
         require(ids == null || ids.size <= MAX_EVENTS_IN_GET) {
-            "CalendarEvent/get takes at most $MAX_EVENTS_IN_GET ids per call — the account's " +
-                "maxEventsInGet, which is a fifth of core's maxObjectsInGet. Chunk the ids."
+            "CalendarEvent/get takes at most $MAX_EVENTS_IN_GET ids per call without a session " +
+                "to read the account's maxEventsInGet from. Chunk the ids."
         }
     }
 
@@ -201,28 +197,17 @@ class CalendarEventGet(
         }
 
         properties?.let {
-            put("properties", buildJsonArray { dialect.properties(it).forEach { p -> add(p) } })
+            put("properties", buildJsonArray { withRecurring(it).forEach { p -> add(p) } })
         }
     }
 
-    override fun decode(json: Json, arguments: JsonObject): CalendarEventGetResult {
-        val list = arguments["list"] as? JsonArray
-        val read =
-            if (list == null) arguments
-            else
-                JsonObject(
-                    arguments +
-                        ("list" to
-                            JsonArray(list.map { (it as? JsonObject)?.let(dialect::read) ?: it }))
-                )
-
-        return json.decodeFromJsonElement(CalendarEventGetResult.serializer(), read)
-    }
+    override fun decode(json: Json, arguments: JsonObject): CalendarEventGetResult =
+        json.decodeFromJsonElement(CalendarEventGetResult.serializer(), arguments)
 
     companion object {
         /**
-         * The vendor account capability's value, as a floor to chunk by when no session is to hand
-         * — the lowest ceiling any plMail has published.
+         * A floor to chunk by when no session is to hand — the lowest ceiling any plMail has
+         * published.
          *
          * Read `Session.calendars(id).maxEventsInGet` where one is available — an instance
          * configured for more should not be second-guessed by its own client.
@@ -257,14 +242,23 @@ class CalendarEventGet(
             accountId: AccountId,
             queryReference: ResultReference,
             properties: List<String>? = null,
-            dialect: CalendarDialect = CalendarDialect.IETF,
         ) =
             CalendarEventGet(
                 accountId = accountId,
                 idsReference = queryReference,
                 properties = properties,
-                dialect = dialect,
             )
+
+        private const val RECURRENCE_RULE = "recurrenceRule"
+
+        /**
+         * [names], with [CalendarEvent.IS_RECURRING] beside the rule wherever the rule is asked
+         * for.
+         */
+        internal fun withRecurring(names: List<String>): List<String> =
+            if (RECURRENCE_RULE in names && CalendarEvent.IS_RECURRING !in names)
+                names + CalendarEvent.IS_RECURRING
+            else names
     }
 }
 
