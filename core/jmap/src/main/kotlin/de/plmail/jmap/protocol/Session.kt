@@ -1,6 +1,5 @@
 package de.plmail.jmap.protocol
 
-import de.plmail.jmap.calendar.CalendarDialect
 import java.time.Duration
 import java.util.Locale
 import kotlinx.serialization.Serializable
@@ -79,20 +78,10 @@ data class Session(
      *
      * Read from `primaryAccounts` under the calendars URN rather than reused from
      * [primaryMailAccount]. The two agree on this server, which is exactly what would let a wrong
-     * assumption go unnoticed until an instance disagreed. The URN is [calendarDialect]'s, so the
-     * account is the one the request will be declared against.
+     * assumption go unnoticed until an instance disagreed.
      */
     val primaryCalendarAccount: AccountId?
-        get() = calendarDialect?.let { primaryAccounts[it.capability] }?.let(::AccountId)
-
-    /**
-     * Which calendars URN this server is read through, or null when it serves no calendars.
-     *
-     * The IETF one wherever it is advertised; plMail's vendor one only from a server released
-     * before the IETF one. See [CalendarDialect].
-     */
-    val calendarDialect: CalendarDialect?
-        get() = CalendarDialect.of(capabilities.keys)
+        get() = primaryAccounts[Capability.CALENDARS]?.let(::AccountId)
 
     /**
      * The calendar limits for one account, or null when that account serves no calendars.
@@ -100,15 +89,10 @@ data class Session(
      * Absence is the signal — the second account in a multi-mailbox login publishes no calendars
      * capability at all — so this doubles as the check for whether calendars may be asked of it.
      */
-    fun calendars(id: AccountId): CalendarsCapability? {
-        val dialect = calendarDialect ?: return null
-        val json = account(id)?.accountCapabilities?.get(dialect.capability) ?: return null
-
-        return when (dialect) {
-            CalendarDialect.IETF -> CalendarsCapability.fromIetf(json, core)
-            CalendarDialect.PLMAIL -> CalendarsCapability.from(json)
+    fun calendars(id: AccountId): CalendarsCapability? =
+        account(id)?.accountCapabilities?.get(Capability.CALENDARS)?.let {
+            CalendarsCapability.from(it, core)
         }
-    }
 
     /**
      * Whether `Email/set` on this account stores the `identityId` a draft names.
@@ -141,9 +125,9 @@ data class Session(
     fun supportsUnifiedInboxes(id: AccountId): Boolean =
         account(id)?.accountCapabilities?.containsKey(Capability.UNIFIED_INBOXES) == true
 
-    /** Whether this server exposes calendars at all, under either URN. */
+    /** Whether this server exposes calendars at all. */
     val supportsCalendars: Boolean
-        get() = calendarDialect != null
+        get() = Capability.CALENDARS in capabilities
 
     /**
      * What this account will accept on an `EmailSubmission/set`, scheduling included.
@@ -359,16 +343,13 @@ data class SubmissionCapability(
 }
 
 /**
- * The per-account calendar limits, from whichever calendars URN the session is read through.
+ * The per-account calendar limits, from the draft's account capability (draft-ietf-jmap-calendars
+ * §1.5).
  *
- * Under plMail's vendor URN, [maxEventsInGet] is **not** core's `maxObjectsInGet`, and the gap is
- * the point: that server allows 500 objects in a general get and 100 events, because expanding a
- * recurring series is far more work than reading a row. A client that chunked its hydration by the
- * core limit would have every calendar request refused there.
- *
- * Under the IETF URN the draft gives a client no calendar limit to obey, so the server holds its
- * calendar gets to core's `maxObjectsInGet` and that is what [fromIetf] reads. Nor does the draft
- * publish a [materialisedHorizon]; it is left empty, which the app already treats as "unknown".
+ * The draft gives a client no calendar limit to obey, so the server holds its calendar gets to
+ * core's `maxObjectsInGet` and that is what [from] reads. [materialisedHorizon] is a plMail key in
+ * the draft's object; a server that publishes none leaves it empty, which the app already treats as
+ * "unknown".
  */
 data class CalendarsCapability(
     val maxEventsInGet: Int = 100,
@@ -378,40 +359,23 @@ data class CalendarsCapability(
     val materialisedHorizon: MaterialisedHorizon = MaterialisedHorizon(),
 ) {
     companion object {
-        fun from(json: JsonObject): CalendarsCapability {
-            val defaults = CalendarsCapability()
-
-            fun int(key: String, fallback: Int) =
-                (json[key] as? JsonPrimitive)?.content?.toIntOrNull() ?: fallback
-
+        fun from(json: JsonObject, core: CoreCapability): CalendarsCapability {
+            val defaults = MaterialisedHorizon()
             val horizon = json["materialisedHorizon"] as? JsonObject
 
             return CalendarsCapability(
-                maxEventsInGet = int("maxEventsInGet", defaults.maxEventsInGet),
-                maxEventsInSet = int("maxEventsInSet", defaults.maxEventsInSet),
-                mayCreateCalendar =
-                    (json["mayCreateCalendar"] as? JsonPrimitive)?.content?.toBoolean()
-                        ?: defaults.mayCreateCalendar,
-                materialisedHorizon =
-                    MaterialisedHorizon(
-                        past =
-                            (horizon?.get("past") as? JsonPrimitive)?.content
-                                ?: defaults.materialisedHorizon.past,
-                        future =
-                            (horizon?.get("future") as? JsonPrimitive)?.content
-                                ?: defaults.materialisedHorizon.future,
-                    ),
-            )
-        }
-
-        /** The draft's account capability (draft-ietf-jmap-calendars §1.5), and core's limits. */
-        fun fromIetf(json: JsonObject, core: CoreCapability): CalendarsCapability =
-            CalendarsCapability(
                 maxEventsInGet = core.maxObjectsInGet,
                 maxEventsInSet = core.maxObjectsInSet,
                 mayCreateCalendar =
                     (json["mayCreateCalendar"] as? JsonPrimitive)?.booleanOrNull ?: false,
+                materialisedHorizon =
+                    MaterialisedHorizon(
+                        past = (horizon?.get("past") as? JsonPrimitive)?.content ?: defaults.past,
+                        future =
+                            (horizon?.get("future") as? JsonPrimitive)?.content ?: defaults.future,
+                    ),
             )
+        }
     }
 }
 

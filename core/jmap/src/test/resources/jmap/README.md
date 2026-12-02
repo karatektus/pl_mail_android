@@ -80,21 +80,20 @@ surface, neither of which produces a fixture:
 - **Cancelling an already-cancelled submission is accepted again**, not refused — so a cancel is
   safe to retry and safe to race with another device doing the same thing.
 
-## Calendars (`urn:plmail:params:jmap:calendars`)
+## Calendars (`urn:ietf:params:jmap:calendars`)
 
 Captured on 2026-08-05 against the same stack, after seeding four events onto the calendars the
 mail seed had already created.
 
-**These are vendor-shaped answers**, from before the server spoke `urn:ietf:params:jmap:calendars`
-(pl_mail#409). The app reads that URN wherever it is advertised and these only from an older
-server, so the suites decode them through `CalendarDialect.PLMAIL`, which reads `calendarId`,
-`recurrenceRules` and `seriesId` into the draft's `calendarIds`, `recurrenceRule` and
-`baseEventId`. The IETF shape has no captures yet; `CalendarDialectTest` writes its answers out,
-following the server's `IetfCalendarShape`. Capture a set once a seeded stack speaks it.
+**Captured in plMail's old vendor shape and converted** to the draft's (pl_mail#879): `calendarId`,
+`recurrenceRules`, `seriesId` and `isRecurring` became `calendarIds`, `recurrenceRule`,
+`baseEventId` and `plmail.org:isRecurring`, and `kind`, `source` and `recurrenceIdTimeZone` went,
+exactly as the server's `IetfCalendarShape` does it. The session files had their calendars URN
+renamed. Recapture from a seeded stack when one is to hand.
 
 | File | Pins down |
 |---|---|
-| `session-calendars.json` | The vendor calendar capability, at session level *and* per account — and that a **two-account** login carries it on one account only. `primaryAccounts` has its own key for the calendars URN; it happens to equal the mail primary, which is what would let a client reusing `primaryMailAccount` go unnoticed. Note the VAPID key differs from `session.json`: this is a later seed, and that is why it is a second file rather than a replacement. |
+| `session-calendars.json` | The calendar capability, at session level *and* per account — and that a **two-account** login carries it on one account only. `primaryAccounts` has its own key for the calendars URN; it happens to equal the mail primary, which is what would let a client reusing `primaryMailAccount` go unnoticed. Note the VAPID key differs from `session.json`: this is a later seed, and that is why it is a second file rather than a replacement. |
 | `calendar-get.json` | Calendar as the whole surface — there is no query, changes or set. `state: "fixed"`, a **hex** `color` (not the label token vocabulary), plMail's `role` (`default`, `account`) and `isSynced` extensions, and `myRights` with its own shape (`mayUpdateAll`, no keyword rights). No calendar may be deleted. |
 | `event-query-get.json` | A query paired with a back-referenced get. Ids are **series** ids ordered by first occurrence in the window, not by id. Also the all-day event: `showWithoutTime: true` and **no `timeZone` key at all**. |
 | `event-overrides.json` | `recurrenceOverrides` keyed by the occurrence's original start, with a `start` inside that moved it. `isRecurring` is true beside a rule the client did not derive it from. |
