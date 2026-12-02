@@ -9,6 +9,8 @@ import coil3.SingletonImageLoader
 import coil3.svg.SvgDecoder
 import dagger.hilt.android.HiltAndroidApp
 import de.plmail.core.data.AppLocaleOverride
+import de.plmail.core.data.ContactPhotoFetcher
+import de.plmail.core.data.ContactsRepository
 import de.plmail.core.data.SenderPictureFetcher
 import de.plmail.core.data.SenderPictures
 import javax.inject.Inject
@@ -47,8 +49,10 @@ class PlMailApplication : Application(), SingletonImageLoader.Factory {
 
     @Inject lateinit var senderPictures: SenderPictures
 
+    @Inject lateinit var contacts: ContactsRepository
+
     /**
-     * The app's one image loader, which today draws sender pictures (#118) and nothing else.
+     * The app's one image loader, which draws sender pictures (#118) and contact photos (#117).
      *
      * Asked for lazily, on the first avatar with a picture — after [onCreate], so the injected
      * fields are set. The pictures come through [SenderPictureFetcher] rather than the loader's own
@@ -58,6 +62,7 @@ class PlMailApplication : Application(), SingletonImageLoader.Factory {
         ImageLoader.Builder(context)
             .components {
                 add(SenderPictureFetcher.Factory(senderPictures))
+                add(ContactPhotoFetcher.Factory(contacts))
                 add(SvgDecoder.Factory())
             }
             .build()

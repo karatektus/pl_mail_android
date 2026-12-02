@@ -114,6 +114,7 @@
     <string name="diagnostics">Diagnostics</string>
     <string name="accounts">Accounts</string>
     <string name="templates">Templates</string>
+    <string name="contacts">Contacts</string>
     <string name="encryption">Encryption</string>
     <string name="label_new_title">New label</string>
     <string name="label_edit">Edit label</string>
@@ -208,6 +209,7 @@
 
     <!-- "Source" rather than "original": the reader already has a "show original" for rendering. -->
     <string name="source_show">View source</string>
+    <string name="sender_contact">Sender in contacts</string>
     <string name="source_close">Close</string>
     <string name="source_share">Share</string>
     <string name="source_failed">Could not download the message source.</string>

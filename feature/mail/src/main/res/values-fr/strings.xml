@@ -82,6 +82,7 @@
     <string name="diagnostics">Diagnostic</string>
     <string name="accounts">Comptes</string>
     <string name="templates">Modèles</string>
+    <string name="contacts">Contacts</string>
     <string name="encryption">Chiffrement</string>
     <string name="label_new_title">Nouveau libellé</string>
     <string name="label_edit">Modifier le libellé</string>
@@ -168,6 +169,7 @@
     <string name="attachment_download_failed">Impossible de télécharger cette pièce jointe.</string>
     <string name="attachment_save_failed">Impossible d’enregistrer cette pièce jointe.</string>
     <string name="source_show">Afficher la source</string>
+    <string name="sender_contact">Expéditeur dans les contacts</string>
     <string name="source_close">Fermer</string>
     <string name="source_share">Partager</string>
     <string name="source_failed">Impossible de télécharger la source du message.</string>

@@ -41,6 +41,8 @@ import de.plmail.feature.compose.SendStatusHost
 import de.plmail.feature.compose.ShareIntake
 import de.plmail.feature.compose.SharedMessage
 import de.plmail.feature.compose.templates.TemplatesScreen
+import de.plmail.feature.contacts.ContactOpening
+import de.plmail.feature.contacts.ContactsScreen
 import de.plmail.feature.mail.MailShell
 import de.plmail.feature.mail.ThreadTarget
 import de.plmail.feature.onboarding.OnboardingScreen
@@ -224,6 +226,7 @@ private fun PlMailApp(
     val hasTemplates by viewModel.hasTemplates.collectAsStateWithLifecycle()
     val webAppBase by viewModel.webAppBase.collectAsStateWithLifecycle()
     val uriHandler = LocalUriHandler.current
+    val hasContacts by viewModel.hasContacts.collectAsStateWithLifecycle()
 
     // Search and compose live here rather than inside the mail shell because
     // they are their own feature modules: :feature:mail depending on either
@@ -243,6 +246,10 @@ private fun PlMailApp(
     var isManagingEncryption by rememberSaveable { mutableStateOf(false) }
     var isManagingTemplates by rememberSaveable { mutableStateOf(false) }
     var isCalendaring by rememberSaveable { mutableStateOf(false) }
+    var isInContacts by rememberSaveable { mutableStateOf(false) }
+    // The sender the reader asked for, as name and address; empty for the
+    // list. Strings, so it survives a rotation like the flags beside it.
+    var contactOpening by rememberSaveable { mutableStateOf(listOf<String>()) }
     var composing by rememberSaveable(stateSaver = ComposeRequestSaver) { mutableStateOf(null) }
 
     // A conversation picked from a search result. It goes through the same
@@ -371,6 +378,7 @@ private fun PlMailApp(
                                 isManagingEncryption -> Screen.ENCRYPTION
                                 isManagingTemplates -> Screen.TEMPLATES
                                 isCalendaring -> Screen.CALENDAR
+                                isInContacts -> Screen.CONTACTS
                                 isAdjustingAppearance -> Screen.APPEARANCE
                                 isSettingGestures -> Screen.GESTURES
                                 isReadingPushLog -> Screen.PUSH_LOG
@@ -393,6 +401,9 @@ private fun PlMailApp(
                                 Screen.ENCRYPTION -> isManagingEncryption = false
                                 Screen.TEMPLATES -> isManagingTemplates = false
                                 Screen.CALENDAR -> isCalendaring = false
+                                // The contacts handle back between their own pages
+                                // and call onBack from the list.
+                                Screen.CONTACTS -> isInContacts = false
                                 Screen.APPEARANCE -> isAdjustingAppearance = false
                                 Screen.GESTURES -> isSettingGestures = false
                                 // The log closes back onto the push screen it was
@@ -420,6 +431,22 @@ private fun PlMailApp(
                             // whether the calendar or the mail is on screen, the
                             // same way it does for every other swapped screen here.
                             CalendarScreen(onBack = { isCalendaring = false })
+                        } else if (screen == Screen.CONTACTS) {
+                            ContactsScreen(
+                                onBack = {
+                                    isInContacts = false
+                                    contactOpening = emptyList()
+                                },
+                                onWrite = { address ->
+                                    composing = ComposeRequest.Share(to = listOf(address))
+                                },
+                                opening =
+                                    contactOpening
+                                        .takeIf { it.size == 2 }
+                                        ?.let { (name, address) ->
+                                            ContactOpening(name.ifEmpty { null }, address)
+                                        },
+                            )
                         } else if (screen == Screen.APPEARANCE) {
                             AppearanceScreen(onBack = { isAdjustingAppearance = false })
                         } else if (screen == Screen.GESTURES) {
@@ -477,6 +504,24 @@ private fun PlMailApp(
                                 // calendar, rather than a control that opens an
                                 // empty one.
                                 onCalendar = if (hasCalendar) ({ isCalendaring = true }) else null,
+                                onContacts =
+                                    if (hasContacts) {
+                                        {
+                                            contactOpening = emptyList()
+                                            isInContacts = true
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                onSenderContact =
+                                    if (hasContacts) {
+                                        { name, address ->
+                                            contactOpening = listOf(name.orEmpty(), address)
+                                            isInContacts = true
+                                        }
+                                    } else {
+                                        null
+                                    },
                                 onCompose = { composing = ComposeRequest.New },
                                 onReply = { accountKey, emailId, all ->
                                     composing = ComposeRequest.Reply(accountKey, emailId, all)
@@ -574,6 +619,7 @@ private enum class Screen {
     ACCOUNTS,
     ENCRYPTION,
     TEMPLATES,
+    CONTACTS,
 }
 
 /** The key the screens behind the composer keep their state under. */

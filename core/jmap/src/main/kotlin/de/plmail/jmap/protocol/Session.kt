@@ -171,6 +171,19 @@ data class Session(
     val primaryContactsAccount: AccountId?
         get() = primaryAccounts[Capability.CONTACTS]?.let(::AccountId) ?: primaryMailAccount
 
+    /**
+     * The account the contacts screen asks (#117), or null on a server without RFC 9610 — where the
+     * app has no contacts screen.
+     *
+     * Not [primaryContactsAccount]: the RFC methods answer on **one** account only, the one that
+     * holds the user's own things, and refuse every other with `accountNotSupportedByMethod`.
+     */
+    val primaryContactCardsAccount: AccountId?
+        get() =
+            primaryAccounts[Capability.IETF_CONTACTS]
+                ?.takeIf { capabilities.containsKey(Capability.IETF_CONTACTS) }
+                ?.let(::AccountId)
+
     /** The advertised autocomplete limits, or null on an instance without the extension. */
     val contacts: ContactsCapability?
         get() = capabilities[Capability.CONTACTS]?.let(ContactsCapability::from)

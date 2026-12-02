@@ -1,0 +1,366 @@
+package de.plmail.core.data
+
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import de.plmail.core.database.PlMailDatabase
+import de.plmail.core.datastore.CredentialStore
+import de.plmail.jmap.client.JmapClient
+import de.plmail.jmap.contacts.AddressBook
+import de.plmail.jmap.contacts.CardPhoto
+import de.plmail.jmap.contacts.ContactCard
+import de.plmail.jmap.contacts.ContactDraft
+import de.plmail.jmap.methods.AddressBookGet
+import de.plmail.jmap.methods.ContactCardGet
+import de.plmail.jmap.methods.ContactCardQuery
+import de.plmail.jmap.methods.ContactCardSet
+import de.plmail.jmap.methods.ContactDuplicates
+import de.plmail.jmap.methods.ContactMerge
+import de.plmail.jmap.methods.ContactMergeUndo
+import de.plmail.jmap.methods.ContactReferenceEmails
+import de.plmail.jmap.methods.DuplicatePair
+import de.plmail.jmap.methods.ReferenceEmail
+import de.plmail.jmap.methods.SetError
+import de.plmail.jmap.protocol.AccountId
+import de.plmail.jmap.protocol.Capability
+import de.plmail.jmap.protocol.ContactId
+import de.plmail.jmap.protocol.JmapError
+import de.plmail.jmap.protocol.RequestBuilder
+import java.io.File
+import java.security.MessageDigest
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/**
+ * The user's address book as the contacts screen draws it: the books, and every card in them.
+ *
+ * [cards] are in name order, the order the web's list uses.
+ */
+data class ContactBook(val books: List<AddressBook>, val cards: List<ContactCard>) {
+
+    val sorted: List<ContactCard> =
+        cards.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.displayName })
+
+    fun book(id: String?): AddressBook? = books.firstOrNull { it.id == id }
+
+    /** Whether [card] may be changed: a card in a read-only book is shown and never written. */
+    fun mayWrite(card: ContactCard): Boolean = book(card.addressBookId)?.mayWrite == true
+
+    /** The books a new contact can go in, the default first. */
+    val writable: List<AddressBook>
+        get() =
+            books.filter { it.mayWrite }.sortedWith(compareBy({ !it.isDefault }, { it.sortOrder }))
+
+    fun card(id: ContactId): ContactCard? = cards.firstOrNull { it.id == id }
+
+    /** The contact with [address] among their emails — the reader's "open the sender" — if any. */
+    fun byAddress(address: String): ContactCard? = sorted.firstOrNull { it.hasAddress(address) }
+
+    fun search(query: String): List<ContactCard> = sorted.filter { it.matches(query) }
+}
+
+/** What a write came back with. */
+sealed interface ContactWrite {
+    data class Saved(val id: ContactId) : ContactWrite
+
+    /** Refused, with the server's own words when it gave some. */
+    data class Refused(val error: SetError) : ContactWrite
+}
+
+/**
+ * Contacts over JMAP (#117): RFC 9610's address books and cards, and plMail's own duplicates, merge
+ * and the mail exchanged with somebody.
+ *
+ * **Kept in memory, not in Room.** An address book is a few hundred cards without their photos, a
+ * few hundred kilobytes, and one `ContactCard/get` per screen opening keeps it as fresh as the web
+ * without a change log to follow; a contact typed in on the web a minute ago is there the next time
+ * the screen opens. Search runs over the cards here, because `ContactCard/query` on plMail filters
+ * by book and nothing else.
+ *
+ * **Photos** are not in the list's answer — each is a `data:` URI inside its card — and are fetched
+ * per card as the list draws them, batched into one request per screenful by [photo], and kept on
+ * disk by card id and `updated`, which moves whenever the card does.
+ */
+@Singleton
+class ContactsRepository
+@Inject
+constructor(
+    @param:ApplicationContext private val context: Context,
+    private val database: PlMailDatabase,
+    private val clients: AccountClients,
+    private val credentials: CredentialStore,
+    @param:ApplicationScope private val scope: CoroutineScope,
+) {
+
+    private val _book = MutableStateFlow<ContactBook?>(null)
+
+    /** The book as last read, or null before the first read. */
+    val book: StateFlow<ContactBook?> = _book.asStateFlow()
+
+    private val loading = Mutex()
+
+    /**
+     * Whether the server serves contacts as RFC 9610, which decides whether the drawer has a
+     * Contacts row and the reader offers the sender as one. Asked again when the connection or the
+     * accounts change, as for templates.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun isAvailable(): Flow<Boolean> =
+        combine(credentials.connection, database.accounts().observeAll()) { connection, accounts ->
+                connection?.address?.discoveryUrl to accounts.map { it.uid }
+            }
+            .distinctUntilChanged()
+            .transformLatest {
+                emit(
+                    runCatching { clients.current()?.session()?.primaryContactCardsAccount != null }
+                        .getOrDefault(false)
+                )
+            }
+            .onStart { emit(false) }
+            .distinctUntilChanged()
+
+    /** Reads the whole book again and publishes it in [book]. */
+    suspend fun refresh(): ContactBook = loading.withLock {
+        val (client, account) = connection()
+        val max = client.session().core.maxObjectsInGet.coerceAtLeast(1)
+        val first = request(client)
+        val books = first.add(AddressBookGet(account))
+        val query = first.add(ContactCardQuery(account))
+        val answered = client.send(first)
+        val ids = answered.result(query).ids
+        val cards = mutableListOf<ContactCard>()
+
+        // ContactCard/get refuses more than maxObjectsInGet ids rather than answering a part,
+        // so a large book is read in that many at a time.
+        ids.chunked(max)
+            .chunked(client.session().core.maxCallsInRequest.coerceAtLeast(1))
+            .forEach { chunks ->
+                val request = request(client)
+                val gets = chunks.map {
+                    request.add(ContactCardGet(account, it, ContactCard.LIST_PROPERTIES))
+                }
+                val results = client.send(request)
+                gets.forEach { cards += results.result(it).list }
+            }
+
+        ContactBook(answered.result(books).list, cards).also { _book.value = it }
+    }
+
+    /** One card with everything in it, the photo included, or null when it is gone. */
+    suspend fun full(id: ContactId): ContactCard? {
+        val (client, account) = connection()
+        val request = request(client)
+        val get = request.add(ContactCardGet(account, listOf(id)))
+
+        return client.send(request).result(get).list.firstOrNull()
+    }
+
+    /** Creates a contact in [addressBookId]. */
+    suspend fun create(draft: ContactDraft, addressBookId: String): ContactWrite =
+        write { account ->
+            ContactCardSet(account, create = mapOf(NEW to draft.toCreate(addressBookId)))
+        }
+
+    /** Changes [original] into [draft], sending only what changed. */
+    suspend fun update(original: ContactCard, draft: ContactDraft): ContactWrite {
+        val patch = draft.toUpdate(original)
+        if (patch.isEmpty()) return ContactWrite.Saved(original.id)
+
+        return write { account -> ContactCardSet(account, update = mapOf(original.id to patch)) }
+            .also { if (it is ContactWrite.Saved) forgetPhoto(original.id) }
+    }
+
+    /** Moves the contact to the bin, as deleting one on the web does. */
+    suspend fun delete(id: ContactId): ContactWrite = write { account ->
+        ContactCardSet(account, destroy = listOf(id))
+    }
+
+    private suspend fun write(method: (AccountId) -> ContactCardSet): ContactWrite {
+        val (client, account) = connection()
+        val request = request(client)
+        val set = request.add(method(account))
+        val result = client.send(request).result(set)
+
+        result.refusal?.let {
+            return ContactWrite.Refused(it)
+        }
+
+        val id = result.created[NEW]?.id
+        refreshQuietly()
+
+        return ContactWrite.Saved(id ?: ContactId(""))
+    }
+
+    /** The mail exchanged with [id], newest first. */
+    suspend fun referenceEmails(id: ContactId): List<ReferenceEmail> {
+        val (client, account) = connection()
+        val request = request(client)
+        val call = request.add(ContactReferenceEmails(account, id))
+
+        return client.send(request).result(call).list
+    }
+
+    /** The pairs the server takes for one person. */
+    suspend fun duplicates(): List<DuplicatePair> {
+        val (client, account) = connection()
+        val request = request(client)
+        val call = request.add(ContactDuplicates(account))
+
+        return client.send(request).result(call).pairs
+    }
+
+    /** Folds [mergeIds] into [keepId]; the answer is what [undoMerge] takes. */
+    suspend fun merge(keepId: ContactId, mergeIds: List<ContactId>): String {
+        val (client, account) = connection()
+        val request = request(client)
+        val call = request.add(ContactMerge(account, keepId, mergeIds))
+        val record = client.send(request).result(call).mergeRecordId
+
+        forgetPhoto(keepId)
+        refreshQuietly()
+
+        return record
+    }
+
+    /** Puts back what a merge folded away. The merged contacts come back under new ids. */
+    suspend fun undoMerge(mergeRecordId: String) {
+        val (client, account) = connection()
+        val request = request(client)
+        request.add(ContactMergeUndo(account, mergeRecordId)).let {
+            client.send(request).result(it)
+        }
+        refreshQuietly()
+    }
+
+    // ── Photos ────────────────────────────────────────────────────────────
+
+    private val photoDirectory by lazy { File(context.cacheDir, PHOTO_DIRECTORY) }
+    private val pending = mutableMapOf<ContactId, CompletableDeferred<CardPhoto?>>()
+    private val pendingLock = Mutex()
+
+    /**
+     * [id]'s photo as of [updated], or null when it has none.
+     *
+     * From disk when this version was fetched before. Otherwise the ids asked for within a moment
+     * of each other — a screenful of list rows — go to the server as one `ContactCard/get` for
+     * their `media`.
+     */
+    suspend fun photo(id: ContactId, updated: String?): CardPhoto? =
+        withContext(Dispatchers.IO) {
+            val file = File(photoDirectory, photoName(id, updated))
+            val none = File(photoDirectory, photoName(id, updated) + ".none")
+
+            if (none.isFile) return@withContext null
+            if (file.isFile) {
+                val type = File(file.path + ".type").takeIf { it.isFile }?.readText()
+                return@withContext CardPhoto(file.readBytes(), type ?: "image/jpeg")
+            }
+
+            val photo = batched(id)
+
+            photoDirectory.mkdirs()
+            if (photo == null) {
+                none.writeText("")
+            } else {
+                val partial = File(file.path + ".partial")
+                partial.writeBytes(photo.bytes)
+                File(file.path + ".type").writeText(photo.mediaType)
+                partial.renameTo(file)
+            }
+
+            photo
+        }
+
+    private suspend fun batched(id: ContactId): CardPhoto? {
+        val (deferred, first) =
+            pendingLock.withLock {
+                pending[id]?.let { it to false }
+                    ?: CompletableDeferred<CardPhoto?>()
+                        .also { pending[id] = it }
+                        .let { it to (pending.size == 1) }
+            }
+
+        if (first) {
+            scope.launch {
+                delay(PHOTO_BATCH_WINDOW_MILLIS)
+                val batch = pendingLock.withLock { pending.toMap().also { pending.clear() } }
+
+                runCatching {
+                    val (client, account) = connection()
+                    batch.keys.chunked(PHOTO_BATCH_SIZE).forEach { ids ->
+                        val request = request(client)
+                        val get = request.add(ContactCardGet(account, ids, listOf("media")))
+                        val found = client.send(request).result(get).list.associateBy { it.id }
+                        ids.forEach { batch[it]?.complete(found[it]?.photo) }
+                    }
+                }
+                    .onFailure { error -> batch.values.forEach { it.completeExceptionally(error) } }
+            }
+        }
+
+        return deferred.await()
+    }
+
+    private fun forgetPhoto(id: ContactId) {
+        val prefix = photoPrefix(id)
+        photoDirectory.listFiles()?.filter { it.name.startsWith(prefix) }?.forEach { it.delete() }
+    }
+
+    private fun photoPrefix(id: ContactId): String = hash(id.value).take(16) + "-"
+
+    private fun photoName(id: ContactId, updated: String?): String =
+        photoPrefix(id) + hash(updated.orEmpty()).take(16)
+
+    private fun hash(text: String): String =
+        MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") {
+            "%02x".format(it)
+        }
+
+    // ── Plumbing ──────────────────────────────────────────────────────────
+
+    /**
+     * Reads the book again before a write is reported done, so the page that opens on a contact
+     * just made finds it. A failed read keeps the book as it was; the next screen opening reads it.
+     */
+    private suspend fun refreshQuietly() {
+        runCatching { refresh() }
+    }
+
+    private suspend fun connection(): Pair<JmapClient, AccountId> {
+        val client = clients.current() ?: throw JmapError.NotAuthenticated("Not connected.")
+        val account =
+            client.session().primaryContactCardsAccount
+                ?: throw JmapError.MalformedResponse("This server does not serve contacts.")
+
+        return client to account
+    }
+
+    private suspend fun request(client: JmapClient) =
+        RequestBuilder(
+            using = Capability.USING_CONTACT_CARDS,
+            maxCallsInRequest = client.session().core.maxCallsInRequest,
+        )
+
+    private companion object {
+        const val NEW = "new"
+        const val PHOTO_DIRECTORY = "contact-photos"
+        const val PHOTO_BATCH_WINDOW_MILLIS = 60L
+        const val PHOTO_BATCH_SIZE = 50
+    }
+}

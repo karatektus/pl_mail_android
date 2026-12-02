@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Campaign
+import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Drafts
 import androidx.compose.material.icons.outlined.FilterAlt
@@ -180,6 +181,8 @@ fun LabelSidebar(
     onTemplates: (() -> Unit)? = null,
     /** The web's Filters page, in the browser (#121); null hides the row. */
     onFilters: (() -> Unit)? = null,
+    /** Contacts (#117); null hides the row, as for the calendar. */
+    onContacts: (() -> Unit)? = null,
     /** The unified inboxes, one row each; empty for one inbox over every account. */
     inboxes: List<SidebarInbox> = emptyList(),
 ) {
@@ -212,6 +215,7 @@ fun LabelSidebar(
             onEncryption = onEncryption,
             onTemplates = onTemplates,
             onFilters = onFilters,
+            onContacts = onContacts,
             modifier = modifier,
         )
     }
@@ -240,6 +244,7 @@ private fun SidebarContent(
     onEncryption: () -> Unit,
     onTemplates: (() -> Unit)?,
     onFilters: (() -> Unit)?,
+    onContacts: (() -> Unit)?,
     modifier: Modifier,
     inboxes: List<SidebarInbox>,
 ) {
@@ -385,6 +390,16 @@ private fun SidebarContent(
                     onClick = open,
                     icon = Icons.Outlined.CalendarMonth,
                     text = stringResource(R.string.calendar),
+                )
+            }
+
+            // A place too, the calendar's neighbour: the people the mail is with.
+            onContacts?.let { open ->
+                SidebarRow(
+                    selected = false,
+                    onClick = open,
+                    icon = Icons.Outlined.Contacts,
+                    text = stringResource(R.string.contacts),
                 )
             }
 

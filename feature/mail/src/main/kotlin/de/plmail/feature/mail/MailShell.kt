@@ -58,6 +58,10 @@ fun MailShell(
     onTemplates: (() -> Unit)? = null,
     /** The web's Filters page (#121); null before pairing. */
     onFilters: (() -> Unit)? = null,
+    /** Contacts (#117); null where the server serves none. */
+    onContacts: (() -> Unit)? = null,
+    /** A message's sender in the contacts (#117); null where the server serves none. */
+    onSenderContact: ((name: String?, address: String) -> Unit)? = null,
     /** Null where this install has no calendar. See [LabelSidebar]. */
     onCalendar: (() -> Unit)?,
     onCompose: () -> Unit,
@@ -198,6 +202,13 @@ fun MailShell(
                             open()
                         }
                     },
+                onContacts =
+                    onContacts?.let { open ->
+                        {
+                            scope.launch { drawer.close() }
+                            open()
+                        }
+                    },
             )
         }
 
@@ -241,6 +252,7 @@ fun MailShell(
                 onEditDraft = onEditDraft,
                 openThread = openThread,
                 onThreadOpened = onThreadOpened,
+                onSenderContact = onSenderContact,
             )
         }
 

@@ -18,10 +18,10 @@ import kotlinx.serialization.json.put
  * server's own `uniq_contact_user_email` is what makes that true.
  *
  * The server does serve contacts with ids — RFC 9610's address books and cards, under
- * `urn:ietf:params:jmap:contacts` — but that is a different surface for a different job. A contact
- * list or editor, should the app grow one, reads those `ContactCard` methods; plMail's vendor
- * `Contact/get`, `/query` and `/set`, which overlap them, are on their way out (pl_mail#409) and
- * nothing here calls them.
+ * `urn:ietf:params:jmap:contacts` — but that is a different surface for a different job. The
+ * contacts screen (#117) reads those `ContactCard` methods (see `ContactCardMethods.kt`); plMail's
+ * vendor `Contact/get`, `/query` and `/set`, which overlap them, are on their way out (pl_mail#409)
+ * and nothing here calls them.
  *
  * The ranking is the server's, deliberately. It is `frequency DESC, lastSeenAt DESC` over the
  * *whole* harvested address book, which is exactly the thing a phone cannot do for itself: a client
