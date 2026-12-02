@@ -1,45 +1,51 @@
 package de.plmail.feature.contacts
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -57,28 +64,38 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.scale
+import de.plmail.core.designsystem.PlMailAvatar
 import de.plmail.core.designsystem.PlMailTheme
 import de.plmail.jmap.contacts.AddressBook
 import de.plmail.jmap.contacts.CardAddress
+import de.plmail.jmap.contacts.CardDate
 import de.plmail.jmap.contacts.CardEmail
+import de.plmail.jmap.contacts.CardIm
+import de.plmail.jmap.contacts.CardLink
 import de.plmail.jmap.contacts.CardPhone
+import de.plmail.jmap.contacts.CardRelation
 import de.plmail.jmap.contacts.ContactCard
 import de.plmail.jmap.contacts.ContactDraft
 import de.plmail.jmap.contacts.ContactLabel
+import de.plmail.jmap.contacts.CustomField
+import de.plmail.jmap.contacts.DateLabel
 import de.plmail.jmap.contacts.PhotoChange
-import java.io.ByteArrayOutputStream
+import kotlin.reflect.KProperty
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * The editor, for a new contact ([original] null) or one that exists.
+ * The editor, for a new contact ([original] null) or one that exists — the web's, on a phone.
  *
- * Holds a [ContactDraft], and a save sends only what changed — see there. A new contact goes in the
- * default book unless the user picks another one they may write to. Back with changes asks first.
+ * One name field, its parts on request. Email and phone end in a row to type into. Every other kind
+ * of detail shows only when the contact has one, and the chips at the bottom bring the rest, so a
+ * contact with an address and a number is a short form. Where the window is wide the kinds are
+ * named in a column on the left, as on the web.
+ *
+ * Holds a [ContactDraft], and a save sends only what changed. Back with changes asks first.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun ContactEditorScreen(
     original: ContactCard?,
@@ -87,6 +104,9 @@ internal fun ContactEditorScreen(
     books: List<AddressBook>,
     isSaving: Boolean,
     snackbars: SnackbarHostState,
+    /** What was typed before the screen was built again, a rotation ago. */
+    kept: ContactDraft?,
+    onDraft: (ContactDraft) -> Unit,
     onClose: () -> Unit,
     onSave: (ContactDraft, String?) -> Unit,
 ) {
@@ -97,14 +117,22 @@ internal fun ContactEditorScreen(
         remember(original?.id) {
             original?.let(ContactDraft::of) ?: prefilled(prefillName, prefillAddress)
         }
-    var draft by remember(original?.id) { mutableStateOf(start) }
+    val holder: Kept<ContactDraft> =
+        remember(original?.id) { Kept(mutableStateOf(kept ?: start), onDraft) }
+    var draft: ContactDraft by holder
     var bookId by rememberSaveable { mutableStateOf(books.firstOrNull()?.id) }
-    var preview by remember { mutableStateOf<Bitmap?>(null) }
+    var hasStoredPhoto by remember(original?.id) { mutableStateOf(false) }
     var askDiscard by remember { mutableStateOf(false) }
     var showErrors by remember { mutableStateOf(false) }
+    var showParts by rememberSaveable { mutableStateOf(false) }
+    var added by rememberSaveable { mutableStateOf(listOf<String>()) }
 
-    val changed = draft != start
-    val close = { if (changed) askDiscard = true else onClose() }
+    // From the draft, so the picked photo is still there after a rotation.
+    val picked = (draft.photo as? PhotoChange.New)?.bytes
+    val preview = remember(picked) { picked?.let { BitmapFactory.decodeByteArray(it, 0, it.size) } }
+
+    val shown = Section.entries.filter { it.name in added || it.has(start) }
+    val close = { if (draft != start) askDiscard = true else onClose() }
 
     BackHandler(onBack = close)
 
@@ -114,12 +142,16 @@ internal fun ContactEditorScreen(
                 scope.launch {
                     val shrunk = withContext(Dispatchers.IO) { shrink(context, uri) }
                     if (shrunk != null) {
-                        preview = shrunk.first
                         draft = draft.copy(photo = PhotoChange.New(shrunk.second, "image/jpeg"))
                     }
                 }
             }
         }
+
+    fun add(section: Section) {
+        added = added + section.name
+        draft = section.start(draft)
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -159,150 +191,131 @@ internal fun ContactEditorScreen(
             )
         },
     ) { insets ->
-        Column(
-            modifier =
-                Modifier.fillMaxSize()
-                    .padding(insets)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = theme.spacing.gutter)
-                    .padding(bottom = theme.spacing.xxLarge),
-            verticalArrangement = Arrangement.spacedBy(theme.spacing.small),
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize().padding(insets),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            PhotoRow(
-                original = original,
-                draft = draft,
-                preview = preview,
-                onPick = {
-                    picker.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                    )
-                },
-                onRemove = {
-                    preview = null
-                    draft =
-                        draft.copy(
-                            photo =
-                                if (original == null) PhotoChange.Unchanged else PhotoChange.Removed
+            val wide = maxWidth >= WIDE
+
+            Column(
+                modifier =
+                    Modifier.widthIn(max = MAX_FORM_WIDTH)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = theme.spacing.gutter)
+                        .padding(bottom = theme.spacing.xxLarge),
+                verticalArrangement = Arrangement.spacedBy(theme.spacing.small),
+            ) {
+                NameHeader(
+                    original = original,
+                    draft = draft,
+                    preview = preview,
+                    hasStoredPhoto = hasStoredPhoto,
+                    showParts = showParts,
+                    showErrors = showErrors,
+                    wide = wide,
+                    onDraft = { draft = it },
+                    onToggleParts = { showParts = !showParts },
+                    onPick = {
+                        picker.launch(
+                            PickVisualMediaRequest(
+                                ActivityResultContracts.PickVisualMedia.ImageOnly
+                            )
                         )
-                },
-            )
-
-            if (original == null && books.size > 1) {
-                BookChoice(books, bookId) { bookId = it }
-            }
-
-            if (showErrors && !draft.hasName) {
-                Text(
-                    stringResource(R.string.contacts_needs_name),
-                    color = theme.colors.danger,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-
-            Field(R.string.contacts_given_name, draft.givenName, words = true) {
-                draft = draft.withName(given = it, surname = draft.surname)
-            }
-            Field(R.string.contacts_surname, draft.surname, words = true) {
-                draft = draft.withName(given = draft.givenName, surname = it)
-            }
-            Field(R.string.contacts_display_name, draft.displayName, words = true) {
-                draft = draft.copy(displayName = it)
-            }
-            Field(R.string.contacts_nickname, draft.nickname, words = true) {
-                draft = draft.copy(nickname = it)
-            }
-            Field(R.string.contacts_company, draft.company, words = true) {
-                draft = draft.copy(company = it)
-            }
-            Field(R.string.contacts_department, draft.department, words = true) {
-                draft = draft.copy(department = it)
-            }
-            Field(R.string.contacts_job_title, draft.jobTitle, words = true) {
-                draft = draft.copy(jobTitle = it)
-            }
-
-            Section(R.string.contacts_emails)
-            draft.emails.forEachIndexed { index, email ->
-                Entry(
-                    value = email.address,
-                    label = email.label,
-                    labels = ENTRY_LABELS,
-                    keyboard = KeyboardType.Email,
-                    hint = R.string.contacts_email,
-                    onValue = {
+                    },
+                    onRemovePhoto = {
                         draft =
                             draft.copy(
-                                emails = draft.emails.replace(index, email.copy(address = it))
+                                photo =
+                                    if (original == null) PhotoChange.Unchanged
+                                    else PhotoChange.Removed
                             )
                     },
-                    onLabel = {
-                        draft =
-                            draft.copy(emails = draft.emails.replace(index, email.copy(label = it)))
-                    },
-                    onRemove = { draft = draft.copy(emails = draft.emails.without(index)) },
+                    onStoredPhoto = { hasStoredPhoto = true },
                 )
-            }
-            AddButton(R.string.contacts_add_email) {
-                draft = draft.copy(emails = draft.emails + CardEmail(""))
-            }
 
-            Section(R.string.contacts_phones)
-            draft.phones.forEachIndexed { index, phone ->
-                Entry(
-                    value = phone.number,
-                    label = phone.label,
-                    labels = PHONE_LABELS,
-                    keyboard = KeyboardType.Phone,
-                    hint = R.string.contacts_phone,
-                    onValue = {
-                        draft =
-                            draft.copy(
-                                phones = draft.phones.replace(index, phone.copy(number = it))
+                if (original == null && books.size > 1) {
+                    BookChoice(books, bookId) { bookId = it }
+                }
+
+                EditorRow(stringResource(R.string.contacts_emails), wide) {
+                    GrowingRows(
+                        items = draft.emails,
+                        blank = CardEmail(""),
+                        onChange = { draft = draft.copy(emails = it) },
+                    ) { email, isBlank, change, remove ->
+                        EntryRow(
+                            value = email.address,
+                            onValue = { change(email.copy(address = it)) },
+                            placeholder =
+                                stringResource(
+                                    if (isBlank) R.string.contacts_add_email
+                                    else R.string.contacts_email
+                                ),
+                            keyboard = KeyboardType.Email,
+                            label = email.label,
+                            labels = ENTRY_LABELS,
+                            onLabel = { change(email.copy(label = it)) },
+                            showLabel = !isBlank,
+                            onRemove = remove,
+                        )
+                    }
+                }
+
+                EditorRow(stringResource(R.string.contacts_phones), wide) {
+                    GrowingRows(
+                        items = draft.phones,
+                        blank = CardPhone("", ContactLabel.MOBILE),
+                        onChange = { draft = draft.copy(phones = it) },
+                    ) { phone, isBlank, change, remove ->
+                        EntryRow(
+                            value = phone.number,
+                            onValue = { change(phone.copy(number = it)) },
+                            placeholder =
+                                stringResource(
+                                    if (isBlank) R.string.contacts_add_phone
+                                    else R.string.contacts_phone
+                                ),
+                            keyboard = KeyboardType.Phone,
+                            label = phone.label,
+                            labels = PHONE_LABELS,
+                            onLabel = { change(phone.copy(label = it)) },
+                            showLabel = !isBlank,
+                            onRemove = remove,
+                        )
+                    }
+                }
+
+                shown.forEach { section ->
+                    EditorRow(stringResource(section.title), wide) {
+                        SectionFields(section, draft, showErrors) { draft = it }
+                    }
+                }
+
+                val chips = Section.entries.filterNot { it in shown }
+                if (chips.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.contacts_add_more),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = theme.colors.inkMuted,
+                        modifier = Modifier.padding(top = theme.spacing.medium),
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(theme.spacing.small)) {
+                        chips.forEach { section ->
+                            AssistChip(
+                                onClick = { add(section) },
+                                label = { Text(stringResource(section.title)) },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Filled.Add,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
                             )
-                    },
-                    onLabel = {
-                        draft =
-                            draft.copy(phones = draft.phones.replace(index, phone.copy(label = it)))
-                    },
-                    onRemove = { draft = draft.copy(phones = draft.phones.without(index)) },
-                )
-            }
-            AddButton(R.string.contacts_add_phone) {
-                draft = draft.copy(phones = draft.phones + CardPhone("", ContactLabel.MOBILE))
-            }
-
-            Section(R.string.contacts_addresses)
-            draft.addresses.forEachIndexed { index, address ->
-                AddressEntry(
-                    address = address,
-                    onChange = {
-                        draft = draft.copy(addresses = draft.addresses.replace(index, it))
-                    },
-                    onRemove = { draft = draft.copy(addresses = draft.addresses.without(index)) },
-                )
-            }
-            AddButton(R.string.contacts_add_address) {
-                draft = draft.copy(addresses = draft.addresses + CardAddress(ContactLabel.HOME))
-            }
-
-            Section(R.string.contacts_more_section)
-            Field(
-                R.string.contacts_birthday,
-                draft.birthday,
-                hint = stringResource(R.string.contacts_birthday_hint),
-                isError = showErrors && !draft.isBirthdayValid,
-            ) {
-                draft = draft.copy(birthday = it)
-            }
-            Field(
-                R.string.contacts_tags,
-                draft.tags.joinToString(", "),
-                hint = stringResource(R.string.contacts_tags_hint),
-            ) {
-                draft = draft.copy(tags = it.split(',').map(String::trimStart))
-            }
-            Field(R.string.contacts_notes, draft.notes, singleLine = false, sentences = true) {
-                draft = draft.copy(notes = it)
+                        }
+                    }
+                }
             }
         }
     }
@@ -330,310 +343,624 @@ internal fun ContactEditorScreen(
     }
 }
 
-/**
- * The draft with a new given name and surname, and the display name following them while it is
- * still the two of them — as it is when nobody has typed one of their own.
- */
-internal fun ContactDraft.withName(given: String, surname: String): ContactDraft {
-    val was = listOf(givenName, this.surname).filter { it.isNotBlank() }.joinToString(" ")
-    val follows = displayName.isBlank() || displayName.trim() == was
-    val now = listOf(given, surname).map(String::trim).filter { it.isNotEmpty() }.joinToString(" ")
+/** A draft that hands every change to [keep] as well, so it outlives the screen. */
+private class Kept<T>(private val state: MutableState<T>, private val keep: (T) -> Unit) {
+    operator fun getValue(owner: Any?, property: KProperty<*>): T = state.value
 
-    return copy(
-        givenName = given,
-        surname = surname,
-        displayName = if (follows) now else displayName,
-    )
-}
-
-/** A new contact for somebody a message came from: their name split in two, and the address. */
-internal fun prefilled(name: String?, address: String?): ContactDraft {
-    val words =
-        name
-            ?.trim()
-            ?.takeUnless { "@" in it }
-            ?.split(Regex("\\s+"))
-            ?.filter { it.isNotEmpty() }
-            .orEmpty()
-    val draft =
-        ContactDraft(
-            emails =
-                address?.trim()?.takeIf { it.isNotEmpty() }?.let { listOf(CardEmail(it)) }.orEmpty()
-        )
-
-    return when (words.size) {
-        0 -> draft
-        1 -> draft.withName(given = words[0], surname = "")
-        else -> draft.withName(given = words.dropLast(1).joinToString(" "), surname = words.last())
+    operator fun setValue(owner: Any?, property: KProperty<*>, value: T) {
+        state.value = value
+        keep(value)
     }
 }
 
+/**
+ * The kinds of detail that show only when filled in or asked for, in the web's order — which is
+ * also the order of the chips.
+ */
+internal enum class Section(val title: Int) {
+    WORK(R.string.contacts_section_work),
+    DATES(R.string.contacts_section_dates),
+    ADDRESSES(R.string.contacts_section_address),
+    LINKS(R.string.contacts_section_links),
+    PEOPLE(R.string.contacts_section_people),
+    IMS(R.string.contacts_section_ims),
+    NICKNAME(R.string.contacts_nickname),
+    NOTES(R.string.contacts_notes),
+    TAGS(R.string.contacts_tags),
+    CUSTOM(R.string.contacts_section_custom);
+
+    /** Whether [draft] has something in this section, which shows it from the start. */
+    fun has(draft: ContactDraft): Boolean =
+        when (this) {
+            WORK ->
+                listOf(
+                        draft.company,
+                        draft.jobTitle,
+                        draft.department,
+                        draft.officeLocation,
+                        draft.phoneticCompany,
+                    )
+                    .any { it.isNotBlank() }
+            DATES -> draft.birthday.isNotBlank() || draft.dates.isNotEmpty()
+            ADDRESSES -> draft.addresses.isNotEmpty()
+            LINKS -> draft.links.isNotEmpty()
+            PEOPLE -> draft.related.isNotEmpty()
+            IMS -> draft.ims.isNotEmpty()
+            NICKNAME -> draft.nickname.isNotBlank()
+            NOTES -> draft.notes.isNotBlank()
+            TAGS -> draft.tags.isNotEmpty()
+            CUSTOM -> draft.customFields.isNotEmpty()
+        }
+
+    /** [draft] with a first, empty row of this section to type into, for a list. */
+    fun start(draft: ContactDraft): ContactDraft =
+        when (this) {
+            ADDRESSES ->
+                if (draft.addresses.isEmpty())
+                    draft.copy(addresses = listOf(CardAddress(ContactLabel.HOME)))
+                else draft
+            LINKS -> if (draft.links.isEmpty()) draft.copy(links = listOf(CardLink(""))) else draft
+            PEOPLE ->
+                if (draft.related.isEmpty()) draft.copy(related = listOf(CardRelation("")))
+                else draft
+            IMS -> if (draft.ims.isEmpty()) draft.copy(ims = listOf(CardIm(user = ""))) else draft
+            CUSTOM ->
+                if (draft.customFields.isEmpty())
+                    draft.copy(customFields = listOf(CustomField("", "")))
+                else draft
+            else -> draft
+        }
+}
+
 @Composable
-private fun PhotoRow(
+private fun SectionFields(
+    section: Section,
+    draft: ContactDraft,
+    showErrors: Boolean,
+    onDraft: (ContactDraft) -> Unit,
+) {
+    val words = KeyboardCapitalization.Words
+
+    when (section) {
+        Section.WORK -> {
+            Pair(
+                { m ->
+                    Field(
+                        draft.company,
+                        { onDraft(draft.copy(company = it)) },
+                        stringResource(R.string.contacts_company),
+                        m,
+                        capitalization = words,
+                    )
+                },
+                { m ->
+                    Field(
+                        draft.jobTitle,
+                        { onDraft(draft.copy(jobTitle = it)) },
+                        stringResource(R.string.contacts_job_title),
+                        m,
+                        capitalization = words,
+                    )
+                },
+            )
+            Pair(
+                { m ->
+                    Field(
+                        draft.department,
+                        { onDraft(draft.copy(department = it)) },
+                        stringResource(R.string.contacts_department),
+                        m,
+                        capitalization = words,
+                    )
+                },
+                { m ->
+                    Field(
+                        draft.officeLocation,
+                        { onDraft(draft.copy(officeLocation = it)) },
+                        stringResource(R.string.contacts_office),
+                        m,
+                        capitalization = words,
+                    )
+                },
+            )
+            Field(
+                draft.phoneticCompany,
+                { onDraft(draft.copy(phoneticCompany = it)) },
+                stringResource(R.string.contacts_phonetic_company),
+            )
+        }
+        Section.DATES -> {
+            Text(
+                stringResource(R.string.contacts_birthday),
+                style = MaterialTheme.typography.bodySmall,
+                color = PlMailTheme.colors.inkMuted,
+            )
+            DateFields(
+                value = draft.birthday,
+                onChange = { onDraft(draft.copy(birthday = it)) },
+                isError = showErrors && !draft.isBirthdayValid && draft.birthday.isNotBlank(),
+            )
+            AddedRows(draft.dates, { onDraft(draft.copy(dates = it)) }) { date, change, remove ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ChoiceButton(date.label, DateLabel.entries, { dateLabelName(it) }) {
+                        change(date.copy(label = it))
+                    }
+                    DateFields(
+                        date.date,
+                        { change(date.copy(date = it)) },
+                        isError = showErrors && !draft.isBirthdayValid,
+                        modifier = Modifier.weight(1f),
+                    )
+                    RemoveButton(remove)
+                }
+            }
+            AddAnother(R.string.contacts_add_date) {
+                onDraft(draft.copy(dates = draft.dates + CardDate("", DateLabel.ANNIVERSARY)))
+            }
+        }
+        Section.ADDRESSES -> {
+            AddedRows(draft.addresses, { onDraft(draft.copy(addresses = it)) }) {
+                address,
+                change,
+                remove ->
+                AddressFields(address, change, remove)
+            }
+            AddAnother(R.string.contacts_add_address) {
+                onDraft(draft.copy(addresses = draft.addresses + CardAddress(ContactLabel.HOME)))
+            }
+        }
+        Section.LINKS -> {
+            AddedRows(draft.links, { onDraft(draft.copy(links = it)) }) { link, change, remove ->
+                EntryRow(
+                    value = link.url,
+                    onValue = { change(link.copy(url = it)) },
+                    placeholder = stringResource(R.string.contacts_link),
+                    keyboard = KeyboardType.Uri,
+                    label = link.label,
+                    labels = ENTRY_LABELS,
+                    onLabel = { change(link.copy(label = it)) },
+                    onRemove = remove,
+                )
+            }
+            AddAnother(R.string.contacts_add_link) {
+                onDraft(draft.copy(links = draft.links + CardLink("")))
+            }
+        }
+        Section.PEOPLE -> {
+            AddedRows(draft.related, { onDraft(draft.copy(related = it)) }) { person, change, remove
+                ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Field(
+                        person.name,
+                        { change(person.copy(name = it)) },
+                        stringResource(R.string.contacts_person_name),
+                        capitalization = words,
+                        modifier = Modifier.weight(1f),
+                    )
+                    ChoiceButton(person.relation, CardRelation.RELATIONS, { relationName(it) }) {
+                        change(person.copy(relation = it))
+                    }
+                    RemoveButton(remove)
+                }
+            }
+            AddAnother(R.string.contacts_add_person) {
+                onDraft(draft.copy(related = draft.related + CardRelation("")))
+            }
+        }
+        Section.IMS -> {
+            AddedRows(draft.ims, { onDraft(draft.copy(ims = it)) }) { im, change, remove ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ChoiceButton(im.service, CardIm.SERVICES, { serviceName(it) }) {
+                        change(im.copy(service = it))
+                    }
+                    Field(
+                        im.user,
+                        { change(im.copy(user = it)) },
+                        stringResource(R.string.contacts_im_user),
+                        modifier = Modifier.weight(1f),
+                    )
+                    RemoveButton(remove)
+                }
+            }
+            AddAnother(R.string.contacts_add_im) {
+                onDraft(draft.copy(ims = draft.ims + CardIm(user = "")))
+            }
+        }
+        Section.NICKNAME ->
+            Field(
+                draft.nickname,
+                { onDraft(draft.copy(nickname = it)) },
+                stringResource(R.string.contacts_nickname),
+                capitalization = words,
+            )
+        Section.NOTES ->
+            Field(
+                draft.notes,
+                { onDraft(draft.copy(notes = it)) },
+                stringResource(R.string.contacts_notes),
+                capitalization = KeyboardCapitalization.Sentences,
+                singleLine = false,
+            )
+        Section.TAGS ->
+            Field(
+                draft.tags.joinToString(", "),
+                { onDraft(draft.copy(tags = it.split(',').map(String::trimStart))) },
+                stringResource(R.string.contacts_tags_hint),
+            )
+        Section.CUSTOM -> {
+            AddedRows(draft.customFields, { onDraft(draft.copy(customFields = it)) }) {
+                field,
+                change,
+                remove ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(PlMailTheme.spacing.small),
+                ) {
+                    Field(
+                        field.label,
+                        { change(field.copy(label = it)) },
+                        stringResource(R.string.contacts_custom_label),
+                        capitalization = KeyboardCapitalization.Sentences,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Field(
+                        field.value,
+                        { change(field.copy(value = it)) },
+                        stringResource(R.string.contacts_custom_value),
+                        modifier = Modifier.weight(1.4f),
+                    )
+                    RemoveButton(remove)
+                }
+            }
+            AddAnother(R.string.contacts_add_custom) {
+                onDraft(draft.copy(customFields = draft.customFields + CustomField("", "")))
+            }
+        }
+    }
+}
+
+/** The photo, the one name field, and its parts on request. */
+@Composable
+private fun NameHeader(
     original: ContactCard?,
     draft: ContactDraft,
     preview: Bitmap?,
+    hasStoredPhoto: Boolean,
+    showParts: Boolean,
+    showErrors: Boolean,
+    wide: Boolean,
+    onDraft: (ContactDraft) -> Unit,
+    onToggleParts: () -> Unit,
     onPick: () -> Unit,
-    onRemove: () -> Unit,
+    onRemovePhoto: () -> Unit,
+    onStoredPhoto: () -> Unit,
 ) {
     val theme = PlMailTheme.values
-    // Whether the card has a photo is known once the avatar has loaded one.
-    var hasStored by remember(original?.id) { mutableStateOf(false) }
-    val hasPhoto = preview != null || (hasStored && draft.photo == PhotoChange.Unchanged)
+    val hasPhoto = preview != null || (hasStoredPhoto && draft.photo == PhotoChange.Unchanged)
 
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = theme.spacing.medium),
-        horizontalArrangement = Arrangement.spacedBy(theme.spacing.medium),
-        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(top = theme.spacing.medium),
+        horizontalArrangement = Arrangement.spacedBy(theme.spacing.large),
+        verticalAlignment = Alignment.Top,
     ) {
-        Box(modifier = Modifier.size(72.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            val avatar = Modifier.size(AVATAR).clip(CircleShape).clickable(onClick = onPick)
             when {
                 preview != null ->
                     Image(
                         bitmap = preview.asImageBitmap(),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.contacts_photo_pick),
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(72.dp).clip(CircleShape),
+                        modifier = avatar,
                     )
                 original != null && draft.photo == PhotoChange.Unchanged ->
-                    ContactAvatar(original, size = 72.dp, onPhoto = { hasStored = true })
+                    ContactAvatar(
+                        original,
+                        modifier = avatar,
+                        size = AVATAR,
+                        onPhoto = onStoredPhoto,
+                    )
                 else ->
-                    de.plmail.core.designsystem.PlMailAvatar(
+                    PlMailAvatar(
                         seed = draft.emails.firstOrNull()?.address ?: draft.displayName,
                         label = draft.displayName.take(1).uppercase().ifEmpty { "?" },
-                        modifier = Modifier.size(72.dp),
+                        modifier = avatar,
                     )
             }
+            TextButton(onClick = if (hasPhoto) onRemovePhoto else onPick) {
+                Text(
+                    stringResource(
+                        if (hasPhoto) R.string.contacts_photo_remove
+                        else R.string.contacts_photo_pick
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
         }
-        TextButton(onClick = onPick) { Text(stringResource(R.string.contacts_photo_pick)) }
-        if (hasPhoto) {
-            TextButton(onClick = onRemove) { Text(stringResource(R.string.contacts_photo_remove)) }
+
+        Column(modifier = Modifier.weight(1f)) {
+            BasicTextField(
+                value = draft.displayName,
+                onValueChange = { onDraft(draft.withDisplayName(it)) },
+                textStyle =
+                    MaterialTheme.typography.headlineSmall.copy(
+                        color = theme.colors.ink,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                cursorBrush = SolidColor(theme.colors.accent),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                modifier = Modifier.fillMaxWidth().padding(vertical = theme.spacing.small),
+                decorationBox = { field ->
+                    if (draft.displayName.isEmpty()) {
+                        Text(
+                            stringResource(R.string.contacts_name),
+                            style = MaterialTheme.typography.headlineSmall,
+                            color =
+                                if (showErrors && !draft.hasName) theme.colors.danger
+                                else theme.colors.inkFaint,
+                        )
+                    }
+                    field()
+                },
+            )
+            val parts =
+                listOf(
+                        draft.namePrefix,
+                        draft.givenName,
+                        draft.middleName,
+                        draft.surname,
+                        draft.nameSuffix,
+                    )
+                    .filter { it.isNotBlank() }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (parts.isNotEmpty() && !showParts) {
+                    Text(
+                        parts.joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = theme.colors.inkMuted,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
+                TextButton(onClick = onToggleParts) {
+                    Text(
+                        stringResource(
+                            if (showParts) R.string.contacts_name_parts_hide
+                            else R.string.contacts_name_parts
+                        )
+                    )
+                }
+            }
+            if (showErrors && !draft.hasName) {
+                Text(
+                    stringResource(R.string.contacts_needs_name),
+                    color = theme.colors.danger,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
         }
     }
+
+    if (showParts) NameParts(draft, wide, onDraft)
 }
 
+/** Prefix, first, middle and last name, suffix, and how the three names are said. */
 @Composable
-private fun BookChoice(books: List<AddressBook>, chosen: String?, onChoose: (String) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    val name = books.firstOrNull { it.id == chosen }?.name ?: books.first().name
-
-    Box {
-        OutlinedTextField(
-            value = name,
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(stringResource(R.string.contacts_save_to)) },
-            modifier = Modifier.fillMaxWidth(),
-            trailingIcon = {
-                TextButton(onClick = { open = true }) {
-                    Text(stringResource(R.string.contacts_change))
-                }
+private fun NameParts(draft: ContactDraft, wide: Boolean, onDraft: (ContactDraft) -> Unit) {
+    val theme = PlMailTheme.values
+    val words = KeyboardCapitalization.Words
+    val fields: List<@Composable (Modifier) -> Unit> =
+        listOf(
+            { m ->
+                Field(
+                    draft.namePrefix,
+                    { onDraft(draft.copy(namePrefix = it)) },
+                    stringResource(R.string.contacts_prefix),
+                    m,
+                    capitalization = words,
+                )
+            },
+            { m ->
+                Field(
+                    draft.givenName,
+                    { onDraft(draft.withName(it, draft.surname)) },
+                    stringResource(R.string.contacts_given_name),
+                    m,
+                    capitalization = words,
+                )
+            },
+            { m ->
+                Field(
+                    draft.middleName,
+                    { onDraft(draft.copy(middleName = it)) },
+                    stringResource(R.string.contacts_middle_name),
+                    m,
+                    capitalization = words,
+                )
+            },
+            { m ->
+                Field(
+                    draft.surname,
+                    { onDraft(draft.withName(draft.givenName, it)) },
+                    stringResource(R.string.contacts_surname),
+                    m,
+                    capitalization = words,
+                )
+            },
+            { m ->
+                Field(
+                    draft.nameSuffix,
+                    { onDraft(draft.copy(nameSuffix = it)) },
+                    stringResource(R.string.contacts_suffix),
+                    m,
+                )
+            },
+            { m ->
+                Field(
+                    draft.phoneticGivenName,
+                    { onDraft(draft.copy(phoneticGivenName = it)) },
+                    stringResource(R.string.contacts_phonetic_given),
+                    m,
+                )
+            },
+            { m ->
+                Field(
+                    draft.phoneticMiddleName,
+                    { onDraft(draft.copy(phoneticMiddleName = it)) },
+                    stringResource(R.string.contacts_phonetic_middle),
+                    m,
+                )
+            },
+            { m ->
+                Field(
+                    draft.phoneticSurname,
+                    { onDraft(draft.copy(phoneticSurname = it)) },
+                    stringResource(R.string.contacts_phonetic_surname),
+                    m,
+                )
             },
         )
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            books.forEach { book ->
-                DropdownMenuItem(
-                    text = { Text(book.name) },
-                    onClick = {
-                        open = false
-                        onChoose(book.id)
-                    },
-                )
+
+    // Two to a line on a phone too, every part being a word or two; three where it is wide.
+    val perLine = if (wide) 3 else 2
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(bottom = theme.spacing.small),
+        verticalArrangement = Arrangement.spacedBy(theme.spacing.small),
+    ) {
+        fields.chunked(perLine).forEach { line ->
+            Row(horizontalArrangement = Arrangement.spacedBy(theme.spacing.small)) {
+                line.forEach { field -> field(Modifier.weight(1f)) }
+                repeat(perLine - line.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
 }
 
+/** Two short fields side by side. */
 @Composable
-private fun Field(
-    label: Int,
-    value: String,
-    hint: String? = null,
-    words: Boolean = false,
-    sentences: Boolean = false,
-    singleLine: Boolean = true,
-    isError: Boolean = false,
-    onChange: (String) -> Unit,
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
-        label = { Text(stringResource(label)) },
-        placeholder = hint?.let { { Text(it) } },
-        singleLine = singleLine,
-        minLines = if (singleLine) 1 else 3,
-        isError = isError,
-        keyboardOptions =
-            KeyboardOptions(
-                capitalization =
-                    when {
-                        words -> KeyboardCapitalization.Words
-                        sentences -> KeyboardCapitalization.Sentences
-                        else -> KeyboardCapitalization.None
-                    }
-            ),
-        modifier = Modifier.fillMaxWidth(),
-    )
+private fun Pair(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(PlMailTheme.values.spacing.small)) {
+        first(Modifier.weight(1f))
+        second(Modifier.weight(1f))
+    }
 }
 
+/** An email, a number or a website: the value, what it is, and a way to remove it. */
 @Composable
-private fun Section(title: Int) {
-    val theme = PlMailTheme.values
-
-    Text(
-        stringResource(title),
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.SemiBold,
-        color = theme.colors.inkSoft,
-        modifier = Modifier.padding(top = theme.spacing.medium),
-    )
-}
-
-@Composable
-private fun Entry(
+private fun EntryRow(
     value: String,
+    onValue: (String) -> Unit,
+    placeholder: String,
+    keyboard: KeyboardType,
     label: ContactLabel,
     labels: List<ContactLabel>,
-    keyboard: KeyboardType,
-    hint: Int,
-    onValue: (String) -> Unit,
     onLabel: (ContactLabel) -> Unit,
-    onRemove: () -> Unit,
+    onRemove: (() -> Unit)?,
+    showLabel: Boolean = true,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValue,
-            label = { Text(stringResource(hint)) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboard),
-            modifier = Modifier.weight(1f),
-        )
-        LabelChoice(label, labels, onLabel)
-        IconButton(onClick = onRemove) {
-            Icon(Icons.Filled.Close, stringResource(R.string.contacts_remove))
-        }
+        Field(value, onValue, placeholder, keyboard = keyboard, modifier = Modifier.weight(1f))
+        if (showLabel) ChoiceButton(label, labels, { labelName(it) }, onLabel)
+        if (onRemove != null) RemoveButton(onRemove)
     }
 }
 
 @Composable
-private fun LabelChoice(
-    label: ContactLabel,
-    labels: List<ContactLabel>,
-    onLabel: (ContactLabel) -> Unit,
-) {
-    var open by remember { mutableStateOf(false) }
-
-    Box {
-        TextButton(onClick = { open = true }) { Text(labelName(label)) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            labels.forEach {
-                DropdownMenuItem(
-                    text = { Text(labelName(it)) },
-                    onClick = {
-                        open = false
-                        onLabel(it)
-                    },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AddressEntry(
+private fun AddressFields(
     address: CardAddress,
     onChange: (CardAddress) -> Unit,
     onRemove: () -> Unit,
 ) {
     val theme = PlMailTheme.values
+    val words = KeyboardCapitalization.Words
 
-    Column(verticalArrangement = Arrangement.spacedBy(theme.spacing.tiny)) {
+    Column(verticalArrangement = Arrangement.spacedBy(theme.spacing.small)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            LabelChoice(address.label, ENTRY_LABELS) { onChange(address.copy(label = it)) }
-            Box(Modifier.weight(1f))
-            IconButton(onClick = onRemove) {
-                Icon(Icons.Filled.Close, stringResource(R.string.contacts_remove))
+            Field(
+                address.street.orEmpty(),
+                { onChange(address.copy(street = it)) },
+                stringResource(R.string.contacts_street),
+                capitalization = words,
+                modifier = Modifier.weight(1f),
+            )
+            ChoiceButton(address.label, ENTRY_LABELS, { labelName(it) }) {
+                onChange(address.copy(label = it))
             }
-        }
-        Field(R.string.contacts_street, address.street.orEmpty(), words = true) {
-            onChange(address.copy(street = it))
+            RemoveButton(onRemove)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(theme.spacing.small)) {
-            Box(Modifier.weight(1f)) {
-                Field(R.string.contacts_postcode, address.postcode.orEmpty()) {
-                    onChange(address.copy(postcode = it))
-                }
-            }
-            Box(Modifier.weight(2f)) {
-                Field(R.string.contacts_city, address.locality.orEmpty(), words = true) {
-                    onChange(address.copy(locality = it))
-                }
-            }
+            Field(
+                address.postcode.orEmpty(),
+                { onChange(address.copy(postcode = it)) },
+                stringResource(R.string.contacts_postcode),
+                modifier = Modifier.weight(1f),
+            )
+            Field(
+                address.locality.orEmpty(),
+                { onChange(address.copy(locality = it)) },
+                stringResource(R.string.contacts_city),
+                capitalization = words,
+                modifier = Modifier.weight(2f),
+            )
         }
-        Field(R.string.contacts_region, address.region.orEmpty(), words = true) {
-            onChange(address.copy(region = it))
-        }
-        Field(R.string.contacts_country, address.country.orEmpty(), words = true) {
-            onChange(address.copy(country = it))
+        Row(horizontalArrangement = Arrangement.spacedBy(theme.spacing.small)) {
+            Field(
+                address.region.orEmpty(),
+                { onChange(address.copy(region = it)) },
+                stringResource(R.string.contacts_region),
+                capitalization = words,
+                modifier = Modifier.weight(1f),
+            )
+            Field(
+                address.country.orEmpty(),
+                { onChange(address.copy(country = it)) },
+                stringResource(R.string.contacts_country),
+                capitalization = words,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
 
 @Composable
-private fun AddButton(text: Int, onClick: () -> Unit) {
+private fun AddAnother(text: Int, onClick: () -> Unit) {
     TextButton(onClick = onClick) {
-        Icon(Icons.Filled.Add, contentDescription = null)
+        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
         Text(stringResource(text))
     }
 }
 
-private fun <T> List<T>.replace(index: Int, item: T): List<T> =
-    toMutableList().also { it[index] = item }
+/** Where a new contact goes: the books as segments up to four, as on the web, a menu past that. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BookChoice(books: List<AddressBook>, chosen: String?, onChoose: (String) -> Unit) {
+    val current = chosen ?: books.first().id
 
-private fun <T> List<T>.without(index: Int): List<T> = filterIndexed { i, _ -> i != index }
+    EditorRow(stringResource(R.string.contacts_save_to), wide = false) {
+        if (books.size <= MAX_SEGMENTS) {
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                books.forEachIndexed { index, book ->
+                    SegmentedButton(
+                        selected = book.id == current,
+                        onClick = { onChoose(book.id) },
+                        shape = SegmentedButtonDefaults.itemShape(index, books.size),
+                    ) {
+                        Text(book.name, maxLines = 1)
+                    }
+                }
+            }
+        } else {
+            ChoiceButton(books.first { it.id == current }, books, { it.name }) { onChoose(it.id) }
+        }
+    }
+}
 
 private val ENTRY_LABELS = listOf(ContactLabel.HOME, ContactLabel.WORK, ContactLabel.OTHER)
 private val PHONE_LABELS =
     listOf(ContactLabel.MOBILE, ContactLabel.HOME, ContactLabel.WORK, ContactLabel.OTHER)
 
-/**
- * The picked picture at most [PHOTO_EDGE] pixels on its longer side, as a JPEG: what goes in the
- * card, and a preview. The server keeps a photo as it is given, and a phone camera's twelve
- * megapixels would travel inside every card read after it.
- */
-private fun shrink(context: Context, uri: Uri): Pair<Bitmap, ByteArray>? = runCatching {
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    context.contentResolver.openInputStream(uri)?.use {
-        BitmapFactory.decodeStream(it, null, bounds)
-    }
-
-    var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= PHOTO_EDGE) sample *= 2
-
-    val decoded =
-        context.contentResolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(
-                it,
-                null,
-                BitmapFactory.Options().apply { inSampleSize = sample },
-            )
-        } ?: return null
-    val scale = PHOTO_EDGE.toFloat() / maxOf(decoded.width, decoded.height)
-    val bitmap =
-        if (scale < 1f) {
-            decoded.scale((decoded.width * scale).toInt(), (decoded.height * scale).toInt())
-        } else {
-            decoded
-        }
-    val bytes =
-        ByteArrayOutputStream().use {
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it)
-            it.toByteArray()
-        }
-
-    bitmap to bytes
-}
-    .getOrNull()
-
-private const val PHOTO_EDGE = 512
+private val AVATAR = 72.dp
+private val WIDE = 600.dp
+private val MAX_FORM_WIDTH = 760.dp
+private const val MAX_SEGMENTS = 4

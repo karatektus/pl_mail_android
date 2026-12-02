@@ -13,15 +13,15 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
-/** What the editor sends (#117): only what changed, and nothing of the card lost on the way. */
+/** What the editor sends (#117): only what changed, and every field the web has, both ways. */
 class ContactDraftTest {
 
     private fun card(id: String): ContactCard =
@@ -29,6 +29,9 @@ class ContactDraftTest {
             .result(MethodHandle(ContactCardGet(AccountId("1"), emptyList()), "c2"))
             .list
             .single { it.id == ContactId(id) }
+
+    private fun created(draft: ContactDraft) =
+        ContactCard(JsonObject(draft.toCreate("plmail") + ("id" to JsonPrimitive("x"))))
 
     @Test
     fun `a card opened and saved unchanged sends nothing`() {
@@ -46,7 +49,7 @@ class ContactDraftTest {
         assertEquals(setOf("notes"), patch.keys)
         assertEquals(
             "Call first",
-            patch["notes"]!!.jsonObject["n"]!!.jsonObject["note"]!!.jsonPrimitive.content,
+            patch["notes"]!!.jsonObject["n"]!!.jsonObject.text("note"),
         )
     }
 
@@ -62,7 +65,7 @@ class ContactDraftTest {
     }
 
     @Test
-    fun `a renamed card keeps the name parts the editor does not show`() {
+    fun `every part of a name and its spellings make the round trip`() {
         val raw = buildJsonObject {
             put("id", "5")
             putJsonObject("name") {
@@ -73,66 +76,82 @@ class ContactDraftTest {
                         add(component("given", "Ada", phonetic = "A-da"))
                         add(component("given2", "King"))
                         add(component("surname", "Lovelace", phonetic = "Lav-lace"))
+                        add(component("credential", "FRS"))
                     },
                 )
                 put("full", "Dr. Ada King Lovelace")
             }
         }
         val card = ContactCard(raw)
-        val patch = ContactDraft.of(card).copy(surname = "Byron").toUpdate(card)
+        val draft = ContactDraft.of(card)
+
+        assertEquals("Dr.", draft.namePrefix)
+        assertEquals("King", draft.middleName)
+        assertEquals("FRS", draft.nameSuffix)
+        assertEquals("Lav-lace", draft.phoneticSurname)
+        assertEquals(JsonObject(emptyMap()), draft.toUpdate(card))
+
+        val patch = draft.copy(surname = "Byron", phoneticSurname = "").toUpdate(card)
         val components = patch["name"]!!.jsonObject["components"]!!.jsonArray.map { it.jsonObject }
 
+        assertEquals(setOf("name"), patch.keys)
         assertEquals(
-            listOf("title" to "Dr.", "given" to "Ada", "given2" to "King", "surname" to "Byron"),
+            listOf(
+                "title" to "Dr.",
+                "given" to "Ada",
+                "given2" to "King",
+                "surname" to "Byron",
+                "credential" to "FRS",
+            ),
             components.map { it.text("kind") to it.text("value") },
         )
-        assertEquals("A-da", components[1].text("phonetic"), "the given name did not change")
-        assertNull(components[3].text("phonetic"), "a new surname drops the old spelling")
+        assertEquals("A-da", components[1].text("phonetic"))
+        assertNull(components[3].text("phonetic"))
     }
 
     @Test
-    fun `a birthday change keeps the other anniversaries`() {
-        val raw = buildJsonObject {
-            put("id", "5")
-            putJsonObject("anniversaries") {
-                putJsonObject("birth") {
-                    put("kind", "birth")
-                    put("date", "1990-01-02")
-                }
-                putJsonObject("w") {
-                    put("kind", "wedding")
-                    put("date", "2020-06-01")
-                }
-            }
-        }
-        val card = ContactCard(raw)
-        val patch = ContactDraft.of(card).copy(birthday = "--05-17").toUpdate(card)
-        val anniversaries = patch["anniversaries"]!!.jsonObject
+    fun `dates, links, messengers, relations and plMail's own fields make the round trip`() {
+        val draft =
+            ContactDraft(
+                displayName = "Dora Bee",
+                birthday = "1990-01-02",
+                dates = listOf(CardDate("2020-06-01", DateLabel.ANNIVERSARY), CardDate("--03-04")),
+                links = listOf(CardLink("https://bee.example", ContactLabel.WORK)),
+                ims = listOf(CardIm("matrix", "@dora:bee.example", ContactLabel.HOME)),
+                related = listOf(CardRelation("Max Bee", "spouse")),
+                officeLocation = "Room 4",
+                phoneticCompany = "Bii",
+                customFields = listOf(CustomField("Shoe size", "44")),
+            )
+        val card = created(draft)
 
-        assertEquals(setOf("w", "birth"), anniversaries.keys)
-        val date = anniversaries["birth"]!!.jsonObject["date"]!!.jsonObject
-        assertNull(date["year"], "no year")
-        assertEquals(5, date["month"]!!.jsonPrimitive.content.toInt())
-        assertEquals(listOf("wedding" to "2020-06-01"), card.otherDates)
+        assertEquals(draft, ContactDraft.of(card))
+        assertEquals("Room 4", card.officeLocation)
+        assertEquals(listOf(CustomField("Shoe size", "44")), card.customFields)
+        assertEquals(JsonObject(emptyMap()), ContactDraft.of(card).toUpdate(card))
+
+        val cleared = ContactDraft.of(card).copy(officeLocation = "", customFields = emptyList())
+        assertEquals<Map<String, Any>>(
+            mapOf(ContactCard.OFFICE_LOCATION to JsonNull, ContactCard.CUSTOM_FIELDS to JsonNull),
+            cleared.toUpdate(card),
+        )
     }
 
     @Test
     fun `a new card names its book and labels its entries as plMail reads them`() {
-        val card =
+        val draft =
             ContactDraft(
-                    displayName = "Dora Bee",
-                    emails = listOf(CardEmail("dora@example.test", ContactLabel.WORK)),
-                    phones =
-                        listOf(
-                            CardPhone("+49 89 1", ContactLabel.MOBILE),
-                            CardPhone("", ContactLabel.HOME),
-                        ),
-                    addresses = listOf(CardAddress(ContactLabel.HOME, locality = "Bern")),
-                    tags = listOf("Family", " Family ", ""),
-                )
-                .toCreate("plmail")
-        val read =
-            ContactCard(JsonObject(card + ("id" to kotlinx.serialization.json.JsonPrimitive("x"))))
+                displayName = "Dora Bee",
+                emails = listOf(CardEmail("dora@example.test", ContactLabel.WORK)),
+                phones =
+                    listOf(
+                        CardPhone("+49 89 1", ContactLabel.MOBILE),
+                        CardPhone("", ContactLabel.HOME),
+                    ),
+                addresses = listOf(CardAddress(ContactLabel.HOME, locality = "Bern")),
+                tags = listOf("Family", " Family ", ""),
+            )
+        val read = created(draft)
 
         assertEquals("plmail", read.addressBookId)
         assertEquals(listOf(CardEmail("dora@example.test", ContactLabel.WORK)), read.emails)
@@ -144,7 +163,10 @@ class ContactDraftTest {
         assertEquals("Bern", read.addresses.single().locality)
         assertEquals(ContactLabel.HOME, read.addresses.single().label)
         assertEquals(listOf("Family"), read.keywords)
-        assertFalse("notes" in card, "an empty property is left out of a create")
+        assertFalse(
+            "notes" in draft.toCreate("plmail"),
+            "an empty property is left out of a create",
+        )
     }
 
     @Test
@@ -163,12 +185,13 @@ class ContactDraftTest {
     }
 
     @Test
-    fun `a birthday is a full date or a day without a year`() {
+    fun `a date is a full date or a day without a year`() {
         assertTrue(ContactDraft(birthday = "1986-03-14").isBirthdayValid)
         assertTrue(ContactDraft(birthday = "--03-14").isBirthdayValid)
         assertTrue(ContactDraft(birthday = "").isBirthdayValid)
         assertFalse(ContactDraft(birthday = "14.03.1986").isBirthdayValid)
         assertFalse(ContactDraft(birthday = "1986-13-01").isBirthdayValid)
+        assertFalse(ContactDraft(dates = listOf(CardDate("June"))).isBirthdayValid)
     }
 
     private fun component(kind: String, value: String, phonetic: String? = null) = buildJsonObject {

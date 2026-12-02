@@ -41,4 +41,32 @@ class ContactNamesTest {
         assertEquals("", draft.displayName)
         assertEquals(listOf(CardEmail("ada@example.org")), draft.emails)
     }
+
+    @Test
+    fun `the parts follow the name while nobody has typed one`() {
+        val draft = ContactDraft().withDisplayName("Ada").withDisplayName("Ada Lovelace")
+
+        assertEquals("Ada", draft.givenName)
+        assertEquals("Lovelace", draft.surname)
+    }
+
+    @Test
+    fun `parts that are not the name's split stop following it`() {
+        // "King Lovelace" is one surname; the name split would make "King" a first name.
+        val draft =
+            ContactDraft().withName("Ada", "King Lovelace").withDisplayName("Countess Lovelace")
+
+        assertEquals("Ada", draft.givenName, "kept")
+        assertEquals("King Lovelace", draft.surname, "kept")
+        assertEquals("Countess Lovelace", draft.displayName)
+    }
+
+    @Test
+    fun `a date is typed as day, month and year`() {
+        assertEquals("1986-03-04", joinDate("1986", "3", "4"))
+        assertEquals("--12-24", joinDate("", "12", "24"))
+        assertEquals("", joinDate("", "", ""))
+        assertEquals(Triple("1986", "3", "4"), dateParts("1986-03-04"))
+        assertEquals(Triple("", "12", "24"), dateParts("--12-24"))
+    }
 }

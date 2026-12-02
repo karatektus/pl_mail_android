@@ -15,8 +15,10 @@ import coil3.compose.AsyncImage
 import de.plmail.core.data.ContactPhotoUri
 import de.plmail.core.designsystem.PlMailAvatar
 import de.plmail.core.designsystem.PlMailTheme
+import de.plmail.jmap.contacts.CardRelation
 import de.plmail.jmap.contacts.ContactCard
 import de.plmail.jmap.contacts.ContactLabel
+import de.plmail.jmap.contacts.DateLabel
 
 /**
  * A contact's avatar: the coloured initials, with the photo laid over them when there is one — so a
@@ -60,6 +62,56 @@ internal fun labelName(label: ContactLabel): String =
             ContactLabel.MOBILE -> R.string.contacts_label_mobile
             ContactLabel.OTHER -> R.string.contacts_label_other
         }
+    )
+
+@Composable
+internal fun dateLabelName(label: DateLabel): String =
+    stringResource(
+        when (label) {
+            DateLabel.ANNIVERSARY -> R.string.contacts_anniversary
+            DateLabel.OTHER -> R.string.contacts_date_other
+        }
+    )
+
+/**
+ * A relation kind from [CardRelation.RELATIONS], in the reader's language; one we do not know as
+ * sent.
+ */
+@Composable
+internal fun relationName(relation: String): String =
+    RELATION_NAMES[relation]?.let { stringResource(it) } ?: relation
+
+/** A messenger by its own name, which is not translated; "other" is. */
+@Composable
+internal fun serviceName(service: String): String =
+    when (service) {
+        "other" -> stringResource(R.string.contacts_label_other)
+        "sip" -> "SIP"
+        "xmpp" -> "XMPP"
+        "aim" -> "AIM"
+        "msn" -> "MSN"
+        "icq" -> "ICQ"
+        "qq" -> "QQ"
+        "googleTalk" -> "Google Talk"
+        else -> service.replaceFirstChar { it.uppercase() }
+    }
+
+private val RELATION_NAMES =
+    mapOf(
+        "spouse" to R.string.contacts_relation_spouse,
+        "partner" to R.string.contacts_relation_partner,
+        "child" to R.string.contacts_relation_child,
+        "parent" to R.string.contacts_relation_parent,
+        "mother" to R.string.contacts_relation_mother,
+        "father" to R.string.contacts_relation_father,
+        "sibling" to R.string.contacts_relation_sibling,
+        "brother" to R.string.contacts_relation_brother,
+        "sister" to R.string.contacts_relation_sister,
+        "friend" to R.string.contacts_relation_friend,
+        "relative" to R.string.contacts_relation_relative,
+        "manager" to R.string.contacts_relation_manager,
+        "assistant" to R.string.contacts_relation_assistant,
+        "other" to R.string.contacts_label_other,
     )
 
 @OptIn(ExperimentalMaterial3Api::class)

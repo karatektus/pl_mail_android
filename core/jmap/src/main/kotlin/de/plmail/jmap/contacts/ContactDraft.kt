@@ -6,35 +6,50 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
 /**
- * A contact as the editor holds it: the fields the phone lets the user change.
+ * A contact as the editor holds it: every field the web's editor has.
  *
- * A card carries more than this — phonetic names, a middle name, links, relations — and none of it
- * is lost by an edit here: [toUpdate] sends only the properties whose value changed, and builds
- * each from the card it came from, so a name's other components and a card's other anniversaries go
- * back as they were. `ContactCard/set` replaces a property whole and leaves every property it is
- * not sent alone.
+ * [toUpdate] sends only the properties whose value changed, so a property the card carries in a
+ * shape this does not read — another client's own — goes back as it was unless the user changed
+ * what it holds. `ContactCard/set` replaces a property whole and leaves every property it is not
+ * sent alone.
  */
 data class ContactDraft(
     val displayName: String = "",
+    /** "Dr." */
+    val namePrefix: String = "",
     val givenName: String = "",
+    val middleName: String = "",
     val surname: String = "",
+    /** "Jr." */
+    val nameSuffix: String = "",
+    val phoneticGivenName: String = "",
+    val phoneticMiddleName: String = "",
+    val phoneticSurname: String = "",
     val nickname: String = "",
     val company: String = "",
+    val phoneticCompany: String = "",
     val department: String = "",
     val jobTitle: String = "",
+    val officeLocation: String = "",
     /** `YYYY-MM-DD`, `--MM-DD` without a year, or blank for none. See [isBirthdayValid]. */
     val birthday: String = "",
+    val dates: List<CardDate> = emptyList(),
     val notes: String = "",
     val tags: List<String> = emptyList(),
     val emails: List<CardEmail> = emptyList(),
     val phones: List<CardPhone> = emptyList(),
     val addresses: List<CardAddress> = emptyList(),
+    val links: List<CardLink> = emptyList(),
+    val ims: List<CardIm> = emptyList(),
+    val related: List<CardRelation> = emptyList(),
+    val customFields: List<CustomField> = emptyList(),
     val photo: PhotoChange = PhotoChange.Unchanged,
 ) {
     /** Whether the draft names somebody: the server would otherwise call them "Unnamed contact". */
@@ -43,15 +58,18 @@ data class ContactDraft(
             listOf(displayName, givenName, surname, company).any { it.isNotBlank() } ||
                 emails.any { it.address.isNotBlank() }
 
+    /** The birthday and every other date are a full date or a day without a year. */
     val isBirthdayValid: Boolean
-        get() = birthday.isBlank() || birthdayDate(birthday.trim()) != null
+        get() =
+            (birthday.isBlank() || dateOf(birthday.trim()) != null) &&
+                dates.all { it.date.isBlank() || dateOf(it.date.trim()) != null }
 
     /** The properties of a new card in [addressBookId]. */
     fun toCreate(addressBookId: String): JsonObject = buildJsonObject {
         put("@type", "Card")
         put("version", "1.0")
         putJsonObject("addressBookIds") { put(addressBookId, true) }
-        properties(base = null).forEach { (key, value) -> if (value != JsonNull) put(key, value) }
+        properties().forEach { (key, value) -> if (value != JsonNull) put(key, value) }
     }
 
     /**
@@ -59,22 +77,17 @@ data class ContactDraft(
      * emptied. Empty when nothing changed.
      */
     fun toUpdate(original: ContactCard): JsonObject {
-        val before = of(original)
-        val now = properties(base = original)
-        val was = before.properties(base = original)
+        val now = properties()
+        val was = of(original).properties()
 
         return JsonObject(now.filter { (key, value) -> value != was[key] })
     }
 
-    /**
-     * Every property the editor owns, built over [base]'s own where the card holds more than the
-     * editor shows. A value of [JsonNull] means "none".
-     */
-    private fun properties(base: ContactCard?): Map<String, JsonElement> {
-        val raw = base?.raw
+    /** Every property the editor owns. A value of [JsonNull] means "none". */
+    private fun properties(): Map<String, JsonElement> {
         val map = linkedMapOf<String, JsonElement>()
 
-        map["name"] = name(raw?.obj("name"))
+        map["name"] = name()
         map["nicknames"] =
             nickname.trimmedOrNull()?.let {
                 buildJsonObject { putJsonObject("n") { put("name", it) } }
@@ -140,7 +153,18 @@ data class ContactDraft(
                 )
                 contexts(address.label)
             }
-        map["anniversaries"] = anniversaries(raw?.obj("anniversaries"))
+        map["onlineServices"] =
+            entries(ims.filter { it.user.isNotBlank() }, "s") { im ->
+                put("service", im.service)
+                put("user", im.user.trim())
+                contexts(im.label)
+            }
+        map["links"] =
+            entries(links.filter { it.url.isNotBlank() }, "l") { link ->
+                put("uri", link.url.trim())
+                contexts(link.label)
+            }
+        map["anniversaries"] = anniversaries()
         map["notes"] =
             notes.trimmedOrNull()?.let {
                 buildJsonObject { putJsonObject("n") { put("note", it) } }
@@ -151,6 +175,37 @@ data class ContactDraft(
                 .distinct()
                 .takeIf { it.isNotEmpty() }
                 ?.let { list -> buildJsonObject { list.forEach { put(it, true) } } } ?: JsonNull
+        map["relatedTo"] =
+            related
+                .filter { it.name.isNotBlank() }
+                .takeIf { it.isNotEmpty() }
+                ?.let { list ->
+                    buildJsonObject {
+                        list.forEach {
+                            putJsonObject(it.name.trim()) {
+                                putJsonObject("relation") { put(it.relation, true) }
+                            }
+                        }
+                    }
+                } ?: JsonNull
+        map[ContactCard.OFFICE_LOCATION] = text(officeLocation)
+        map[ContactCard.PHONETIC_COMPANY] = text(phoneticCompany)
+        map[ContactCard.CUSTOM_FIELDS] =
+            customFields
+                .filter { it.value.isNotBlank() }
+                .takeIf { it.isNotEmpty() }
+                ?.let { list ->
+                    buildJsonArray {
+                        list.forEach {
+                            add(
+                                buildJsonObject {
+                                    put("label", it.label.trim())
+                                    put("value", it.value.trim())
+                                }
+                            )
+                        }
+                    }
+                } ?: JsonNull
 
         when (val change = photo) {
             PhotoChange.Unchanged -> Unit
@@ -173,53 +228,53 @@ data class ContactDraft(
     }
 
     /**
-     * The name, over [before]'s: its other components (a title, a middle name, a suffix) stay, and
-     * so does a given name's or surname's phonetic spelling — unless that name was changed, when
-     * the spelling no longer belongs to it.
+     * The name as plMail writes it: title, given, given2, surname, credential, and the full name.
      */
-    private fun name(before: JsonObject?): JsonElement {
-        val old = before?.array("components").objects()
-        val order = listOf("title", "given", "given2", "surname", "credential", "generation")
-
-        fun edited(kind: String, value: String): JsonObject? {
-            val text = value.trimmedOrNull() ?: return null
-            val previous = old.firstOrNull { it.text("kind") == kind }
-            val phonetic = previous?.text("phonetic")?.takeIf { previous.text("value") == text }
-
-            return buildJsonObject {
-                put("kind", kind)
-                put("value", text)
-                phonetic?.let { put("phonetic", it) }
-            }
-        }
-
+    private fun name(): JsonElement {
         val components =
-            old.filter { it.text("kind") !in setOf("given", "surname") } +
-                listOfNotNull(edited("given", givenName), edited("surname", surname))
-        val sorted = components.sortedBy { component ->
-            order.indexOf(component.text("kind")).let { if (it < 0) order.size else it }
-        }
+            listOf(
+                    Triple("title", namePrefix, ""),
+                    Triple("given", givenName, phoneticGivenName),
+                    Triple("given2", middleName, phoneticMiddleName),
+                    Triple("surname", surname, phoneticSurname),
+                    Triple("credential", nameSuffix, ""),
+                )
+                .mapNotNull { (kind, value, phonetic) ->
+                    val text = value.trimmedOrNull() ?: return@mapNotNull null
+                    buildJsonObject {
+                        put("kind", kind)
+                        put("value", text)
+                        phonetic.trimmedOrNull()?.let { put("phonetic", it) }
+                    }
+                }
         val full = displayName.trimmedOrNull()
 
-        if (sorted.isEmpty() && full == null) return JsonNull
+        if (components.isEmpty() && full == null) return JsonNull
 
         return buildJsonObject {
-            if (sorted.isNotEmpty()) put("components", JsonArray(sorted))
+            if (components.isNotEmpty()) put("components", JsonArray(components))
             full?.let { put("full", it) }
         }
     }
 
-    /** [before]'s anniversaries with the birthday replaced by this draft's. */
-    private fun anniversaries(before: JsonObject?): JsonElement {
-        val kept = before?.filterValues { (it as? JsonObject)?.text("kind") != "birth" }.orEmpty()
-        val birth =
-            birthdayDate(birthday.trim())?.let {
-                buildJsonObject {
-                    put("kind", "birth")
+    /** The birthday under `birth`, the other dates after it. */
+    private fun anniversaries(): JsonElement {
+        val all = linkedMapOf<String, JsonElement>()
+
+        dateOf(birthday.trim())?.let {
+            all["birth"] = buildJsonObject {
+                put("kind", "birth")
+                put("date", it)
+            }
+        }
+        dates.forEachIndexed { index, date ->
+            dateOf(date.date.trim())?.let {
+                all["d$index"] = buildJsonObject {
+                    put("kind", if (date.label == DateLabel.ANNIVERSARY) "wedding" else "other")
                     put("date", it)
                 }
             }
-        val all = if (birth == null) kept else kept + ("birth" to birth)
+        }
 
         return if (all.isEmpty()) JsonNull else JsonObject(all)
     }
@@ -229,23 +284,36 @@ data class ContactDraft(
         fun of(card: ContactCard): ContactDraft =
             ContactDraft(
                 displayName = card.fullName.orEmpty(),
+                namePrefix = card.namePrefix.orEmpty(),
                 givenName = card.givenName.orEmpty(),
+                middleName = card.middleName.orEmpty(),
                 surname = card.surname.orEmpty(),
+                nameSuffix = card.nameSuffix.orEmpty(),
+                phoneticGivenName = card.phoneticGivenName.orEmpty(),
+                phoneticMiddleName = card.phoneticMiddleName.orEmpty(),
+                phoneticSurname = card.phoneticSurname.orEmpty(),
                 nickname = card.nickname.orEmpty(),
                 company = card.company.orEmpty(),
+                phoneticCompany = card.phoneticCompany.orEmpty(),
                 department = card.department.orEmpty(),
                 jobTitle = card.jobTitle.orEmpty(),
+                officeLocation = card.officeLocation.orEmpty(),
                 birthday = card.birthday.orEmpty(),
+                dates = card.otherDates,
                 notes = card.notes.orEmpty(),
                 tags = card.keywords,
                 emails = card.emails,
                 phones = card.phones,
                 addresses = card.addresses,
+                links = card.links,
+                ims = card.onlineServices,
+                related = card.related,
+                customFields = card.customFields,
             )
 
         /** A JSContact PartialDate for `YYYY-MM-DD` or `--MM-DD`, or null for anything else. */
-        internal fun birthdayDate(text: String): JsonObject? {
-            val match = BIRTHDAY.matchEntire(text) ?: return null
+        internal fun dateOf(text: String): JsonObject? {
+            val match = DATE.matchEntire(text) ?: return null
             val (year, month, day) = match.destructured
             val m = month.toInt()
             val d = day.toInt()
@@ -259,7 +327,7 @@ data class ContactDraft(
             }
         }
 
-        private val BIRTHDAY = Regex("^(?:(\\d{4})|-)-(\\d{2})-(\\d{2})$")
+        private val DATE = Regex("^(?:(\\d{4})|-)-(\\d{2})-(\\d{2})$")
     }
 }
 
@@ -275,6 +343,9 @@ sealed interface PhotoChange {
 
     data object Removed : PhotoChange
 }
+
+private fun text(value: String): JsonElement =
+    value.trimmedOrNull()?.let(::JsonPrimitive) ?: JsonNull
 
 /** A JSContact map with ids `<prefix>0`, `<prefix>1`, …, the first preferred; null when empty. */
 private fun <T> entries(

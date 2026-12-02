@@ -60,8 +60,11 @@ data class ContactCard(val raw: JsonObject) {
     private val nameComponents: List<JsonObject>
         get() = raw.obj("name")?.array("components").objects()
 
-    private fun component(kind: String): String? =
-        nameComponents.firstOrNull { it.text("kind") == kind }?.text("value")?.trimmedOrNull()
+    private fun component(vararg kinds: String): String? =
+        nameComponents.firstOrNull { it.text("kind") in kinds }?.text("value")?.trimmedOrNull()
+
+    private fun phonetic(kind: String): String? =
+        nameComponents.firstOrNull { it.text("kind") == kind }?.text("phonetic")?.trimmedOrNull()
 
     val fullName: String?
         get() = raw.obj("name")?.text("full")?.trimmedOrNull()
@@ -74,6 +77,23 @@ data class ContactCard(val raw: JsonObject) {
 
     val surname: String?
         get() = component("surname")
+
+    /** "Dr.", "Prof." — the name's `title` component. */
+    val namePrefix: String?
+        get() = component("title")
+
+    /** "Jr.", "PhD" — `credential` or `generation`, as the server reads either. */
+    val nameSuffix: String?
+        get() = component("credential", "generation")
+
+    val phoneticGivenName: String?
+        get() = phonetic("given")
+
+    val phoneticMiddleName: String?
+        get() = phonetic("given2")
+
+    val phoneticSurname: String?
+        get() = phonetic("surname")
 
     val nickname: String?
         get() = raw.obj("nicknames").values().firstNotNullOfOrNull { it.text("name") }
@@ -93,6 +113,21 @@ data class ContactCard(val raw: JsonObject) {
                 .values()
                 .filter { it.text("kind") == null || it.text("kind") == "title" }
                 .firstNotNullOfOrNull { it.text("name") }
+
+    /** plMail's own; a vendor property, see [OFFICE_LOCATION]. */
+    val officeLocation: String?
+        get() = raw.text(OFFICE_LOCATION)?.trimmedOrNull()
+
+    val phoneticCompany: String?
+        get() = raw.text(PHONETIC_COMPANY)?.trimmedOrNull()
+
+    /** The web's custom fields, a label and a value each. */
+    val customFields: List<CustomField>
+        get() =
+            raw.array(CUSTOM_FIELDS).objects().mapNotNull {
+                val value = it.text("value")?.trimmedOrNull() ?: return@mapNotNull null
+                CustomField(it.text("label").orEmpty(), value)
+            }
 
     val notes: String?
         get() =
@@ -155,28 +190,33 @@ data class ContactCard(val raw: JsonObject) {
                 ?.get("date")
                 ?.let(::dateOf)
 
-    /** Anniversaries other than the birthday, as `(kind, date)`. */
-    val otherDates: List<Pair<String, String>>
+    /** Anniversaries other than the birthday: a wedding reads as an anniversary, as on the web. */
+    val otherDates: List<CardDate>
         get() =
             raw.obj("anniversaries").values().mapNotNull { entry ->
                 val kind = entry.text("kind") ?: "other"
                 if (kind == "birth") return@mapNotNull null
-                entry["date"]?.let(::dateOf)?.let { kind to it }
+                entry["date"]?.let(::dateOf)?.let {
+                    CardDate(it, if (kind == "wedding") DateLabel.ANNIVERSARY else DateLabel.OTHER)
+                }
             }
 
-    val links: List<String>
-        get() = raw.obj("links").values().mapNotNull { it.text("uri")?.trimmedOrNull() }
-
-    /** Messengers and the like, as `(service, user)`. */
-    val onlineServices: List<Pair<String, String>>
+    val links: List<CardLink>
         get() =
-            raw.obj("onlineServices").values().mapNotNull { entry ->
-                val user = entry.text("user") ?: entry.text("uri") ?: return@mapNotNull null
-                (entry.text("service") ?: "other") to user
+            raw.obj("links").preferred().mapNotNull { entry ->
+                entry.text("uri")?.trimmedOrNull()?.let { CardLink(it, labelOf(entry)) }
             }
 
-    /** People this one is related to, as `(name, relation)`. */
-    val related: List<Pair<String, String>>
+    /** Messengers and calling services. */
+    val onlineServices: List<CardIm>
+        get() =
+            raw.obj("onlineServices").preferred().mapNotNull { entry ->
+                val user = entry.text("user") ?: entry.text("uri") ?: return@mapNotNull null
+                CardIm(entry.text("service")?.lowercase() ?: "other", user, labelOf(entry))
+            }
+
+    /** People this one is related to, by name, with the kind of relation. */
+    val related: List<CardRelation>
         get() =
             raw.obj("relatedTo")
                 ?.entries
@@ -185,11 +225,9 @@ data class ContactCard(val raw: JsonObject) {
                         (relation as? JsonObject)
                             ?.obj("relation")
                             ?.entries
-                            ?.firstOrNull {
-                                it.value.isTrue()
-                            }
+                            ?.firstOrNull { it.value.isTrue() }
                             ?.key
-                    who to (kind ?: "other")
+                    CardRelation(who, kind ?: "other")
                 }
                 .orEmpty()
 
@@ -267,6 +305,14 @@ data class ContactCard(val raw: JsonObject) {
          * The photos travel as `data:` URIs inside the card, and a few hundred of them in one
          * answer is megabytes the list does not draw at once; they are asked for per card instead.
          */
+        /**
+         * plMail's own fields, which JSContact has no property for, under the vendor prefix the
+         * server publishes them with (RFC 9553 §1.3.3).
+         */
+        const val OFFICE_LOCATION = "plmail.org:officeLocation"
+        const val PHONETIC_COMPANY = "plmail.org:phoneticCompany"
+        const val CUSTOM_FIELDS = "plmail.org:customFields"
+
         val LIST_PROPERTIES =
             listOf(
                 "id",
@@ -286,6 +332,9 @@ data class ContactCard(val raw: JsonObject) {
                 "links",
                 "onlineServices",
                 "relatedTo",
+                OFFICE_LOCATION,
+                PHONETIC_COMPANY,
+                CUSTOM_FIELDS,
             )
 
         private val DATA_URI = Regex("^data:([^;,]+)(;base64)?,(.*)$", RegexOption.DOT_MATCHES_ALL)
@@ -332,6 +381,69 @@ data class CardAddress(
 }
 
 class CardPhoto(val bytes: ByteArray, val mediaType: String)
+
+/** A website. The wire has no labels beyond the contexts, so home, work or other. */
+data class CardLink(val url: String, val label: ContactLabel = ContactLabel.OTHER)
+
+/** A handle on a messenger or calling service: `sip`, `xmpp`, `matrix`, … */
+data class CardIm(
+    val service: String = "other",
+    val user: String,
+    val label: ContactLabel = ContactLabel.OTHER,
+) {
+    companion object {
+        /** The web's services; `sip` is an address, the rest are handles on that service. */
+        val SERVICES =
+            listOf(
+                "sip",
+                "xmpp",
+                "skype",
+                "teams",
+                "matrix",
+                "aim",
+                "msn",
+                "yahoo",
+                "icq",
+                "qq",
+                "googleTalk",
+                "other",
+            )
+    }
+}
+
+/** Somebody this contact is related to; [relation] is one of [RELATIONS]. */
+data class CardRelation(val name: String, val relation: String = "other") {
+    companion object {
+        /** The web's relation kinds, in its order. */
+        val RELATIONS =
+            listOf(
+                "spouse",
+                "partner",
+                "child",
+                "parent",
+                "mother",
+                "father",
+                "sibling",
+                "brother",
+                "sister",
+                "friend",
+                "relative",
+                "manager",
+                "assistant",
+                "other",
+            )
+    }
+}
+
+/** A date other than the birthday: `YYYY-MM-DD` or `--MM-DD`. */
+data class CardDate(val date: String, val label: DateLabel = DateLabel.OTHER)
+
+enum class DateLabel {
+    ANNIVERSARY,
+    OTHER,
+}
+
+data class CustomField(val label: String, val value: String)
 
 private fun labelOf(entry: JsonObject): ContactLabel {
     val contexts = entry.obj("contexts")

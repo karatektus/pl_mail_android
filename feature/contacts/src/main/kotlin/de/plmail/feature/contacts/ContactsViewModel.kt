@@ -83,6 +83,22 @@ class ContactsViewModel @Inject constructor(private val contacts: ContactsReposi
 
     fun setQuery(query: String) = _state.update { it.copy(query = query) }
 
+    /**
+     * The editor's unsaved drafts, by editor. Here rather than in the screen, which a rotation
+     * builds again: what was typed has to outlive it.
+     */
+    private val drafts = mutableMapOf<String, ContactDraft>()
+
+    fun draft(editor: String): ContactDraft? = drafts[editor]
+
+    fun keepDraft(editor: String, draft: ContactDraft) {
+        drafts[editor] = draft
+    }
+
+    fun dropDraft(editor: String) {
+        drafts.remove(editor)
+    }
+
     fun loadReferences(id: ContactId) {
         viewModelScope.launch {
             runCatching { contacts.referenceEmails(id) }

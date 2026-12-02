@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.People
@@ -195,24 +196,26 @@ internal fun ContactDetailScreen(
                     stringResource(R.string.contacts_birthday),
                 )
             }
-            card.otherDates.forEach { (kind, date) ->
-                Line(
-                    Icons.Outlined.Event,
-                    readableDate(date),
-                    if (kind == "wedding") stringResource(R.string.contacts_anniversary) else null,
-                )
+            card.otherDates.forEach { date ->
+                Line(Icons.Outlined.Event, readableDate(date.date), dateLabelName(date.label))
             }
             card.links.forEach { link ->
                 Line(
                     icon = Icons.Outlined.Link,
-                    text = link,
-                    onClick = { context.open(link.toUri()) },
+                    text = link.url,
+                    caption = labelName(link.label),
+                    onClick = { context.open(link.url.toUri()) },
                 )
             }
-            card.onlineServices.forEach { (service, user) ->
-                Line(Icons.AutoMirrored.Outlined.Chat, user, service)
+            card.onlineServices.forEach { im ->
+                Line(Icons.AutoMirrored.Outlined.Chat, im.user, serviceName(im.service))
             }
-            card.related.forEach { (name, relation) -> Line(Icons.Outlined.People, name, relation) }
+            card.related.forEach { person ->
+                Line(Icons.Outlined.People, person.name, relationName(person.relation))
+            }
+            card.customFields.forEach { field ->
+                Line(Icons.Outlined.Info, field.value, field.label.ifBlank { null })
+            }
             if (card.keywords.isNotEmpty()) {
                 Line(
                     Icons.Outlined.Sell,
@@ -270,7 +273,9 @@ internal fun ContactDetailScreen(
 @Composable
 private fun Header(card: ContactCard) {
     val theme = PlMailTheme.values
-    val role = listOfNotNull(card.jobTitle, card.department, card.company).joinToString(" · ")
+    val role =
+        listOfNotNull(card.jobTitle, card.department, card.company, card.officeLocation)
+            .joinToString(" · ")
 
     Column(
         modifier = Modifier.fillMaxWidth().padding(theme.spacing.large),

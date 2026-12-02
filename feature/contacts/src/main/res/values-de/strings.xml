@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
     <string name="contacts_title">Kontakte</string>
     <string name="contacts_back">Zurück</string>
     <string name="contacts_duplicates">Duplikate</string>
@@ -21,7 +21,6 @@
     <string name="contacts_cancel">Abbrechen</string>
     <string name="contacts_write">Mail schreiben</string>
     <string name="contacts_birthday">Geburtstag</string>
-    <string name="contacts_birthday_hint" tools:ignore="TypographyDashes">JJJJ-MM-TT oder --MM-TT</string>
     <string name="contacts_anniversary">Jahrestag</string>
     <string name="contacts_tags">Tags</string>
     <string name="contacts_tags_hint">Durch Kommas getrennt</string>
@@ -46,7 +45,6 @@
     <string name="contacts_needs_name">Gib dem Kontakt einen Namen, eine Firma oder eine E-Mail-Adresse.</string>
     <string name="contacts_given_name">Vorname</string>
     <string name="contacts_surname">Nachname</string>
-    <string name="contacts_display_name">Anzeigename</string>
     <string name="contacts_nickname">Spitzname</string>
     <string name="contacts_company">Firma</string>
     <string name="contacts_department">Abteilung</string>
@@ -57,7 +55,6 @@
     <string name="contacts_phones">Telefonnummern</string>
     <string name="contacts_phone">Telefon</string>
     <string name="contacts_add_phone">Telefonnummer hinzufügen</string>
-    <string name="contacts_addresses">Adressen</string>
     <string name="contacts_add_address">Adresse hinzufügen</string>
     <string name="contacts_street">Straße</string>
     <string name="contacts_postcode">PLZ</string>
@@ -65,11 +62,9 @@
     <string name="contacts_region">Region</string>
     <string name="contacts_country">Land</string>
     <string name="contacts_remove">Entfernen</string>
-    <string name="contacts_more_section">Weiteres</string>
     <string name="contacts_photo_pick">Foto wählen</string>
     <string name="contacts_photo_remove">Foto entfernen</string>
     <string name="contacts_save_to">Speichern in</string>
-    <string name="contacts_change">Ändern</string>
     <string name="contacts_discard_title">Änderungen verwerfen?</string>
     <string name="contacts_discard">Verwerfen</string>
     <string name="contacts_keep_editing">Weiter bearbeiten</string>
@@ -77,4 +72,50 @@
     <string name="contacts_duplicates_similar">Diese sehen gleich aus</string>
     <string name="contacts_duplicates_read_only">Einer davon liegt in einem schreibgeschützten Adressbuch und kann daher nicht zusammengeführt werden.</string>
     <string name="contacts_merge">In den gewählten zusammenführen</string>
+    <string name="contacts_add_custom">Eigenes Feld hinzufügen</string>
+    <string name="contacts_add_date">Datum hinzufügen</string>
+    <string name="contacts_add_im">Messenger hinzufügen</string>
+    <string name="contacts_add_link">Website hinzufügen</string>
+    <string name="contacts_add_more">Hinzufügen</string>
+    <string name="contacts_add_person">Person hinzufügen</string>
+    <string name="contacts_custom_label">Bezeichnung</string>
+    <string name="contacts_custom_value">Wert</string>
+    <string name="contacts_date_other">Anderes Datum</string>
+    <string name="contacts_day">Tag</string>
+    <string name="contacts_month">Monat</string>
+    <string name="contacts_year">Jahr (optional)</string>
+    <string name="contacts_im_user">Name oder Adresse</string>
+    <string name="contacts_link">Website</string>
+    <string name="contacts_middle_name">Zweiter Vorname</string>
+    <string name="contacts_name">Name</string>
+    <string name="contacts_name_parts">Namensteile</string>
+    <string name="contacts_name_parts_hide">Namensteile ausblenden</string>
+    <string name="contacts_office">Büro</string>
+    <string name="contacts_person_name">Name</string>
+    <string name="contacts_phonetic_company">Firma, phonetisch</string>
+    <string name="contacts_phonetic_given">Vorname, phonetisch</string>
+    <string name="contacts_phonetic_middle">Zweiter Vorname, phonetisch</string>
+    <string name="contacts_phonetic_surname">Nachname, phonetisch</string>
+    <string name="contacts_prefix">Anrede/Titel</string>
+    <string name="contacts_suffix">Namenszusatz</string>
+    <string name="contacts_relation_assistant">Assistenz</string>
+    <string name="contacts_relation_brother">Bruder</string>
+    <string name="contacts_relation_child">Kind</string>
+    <string name="contacts_relation_father">Vater</string>
+    <string name="contacts_relation_friend">Freund/in</string>
+    <string name="contacts_relation_manager">Vorgesetzte/r</string>
+    <string name="contacts_relation_mother">Mutter</string>
+    <string name="contacts_relation_parent">Elternteil</string>
+    <string name="contacts_relation_partner">Partner/in</string>
+    <string name="contacts_relation_relative">Verwandte/r</string>
+    <string name="contacts_relation_sibling">Geschwister</string>
+    <string name="contacts_relation_sister">Schwester</string>
+    <string name="contacts_relation_spouse">Ehepartner/in</string>
+    <string name="contacts_section_custom">Eigenes Feld</string>
+    <string name="contacts_section_dates">Daten</string>
+    <string name="contacts_section_ims">Messenger</string>
+    <string name="contacts_section_links">Website</string>
+    <string name="contacts_section_people">Person</string>
+    <string name="contacts_section_work">Arbeit</string>
+    <string name="contacts_section_address">Adresse</string>
 </resources>

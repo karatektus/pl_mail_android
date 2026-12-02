@@ -78,6 +78,7 @@ fun ContactsScreen(
                 is ContactsEvent.Saved -> {
                     val editor = stack.lastOrNull() as? ContactsPage.Editor
                     if (editor != null) {
+                        viewModel.dropDraft(editor.id ?: "new")
                         // A new contact's page replaces its editor, so Back from it goes to the
                         // list rather than into the form again.
                         stack =
@@ -162,6 +163,8 @@ fun ContactsScreen(
         is ContactsPage.Editor -> {
             val original = page.id?.let { state.book?.card(ContactId(it)) }
 
+            val editor = page.id ?: "new"
+
             ContactEditorScreen(
                 original = original,
                 prefillName = page.name,
@@ -169,7 +172,12 @@ fun ContactsScreen(
                 books = state.book?.writable.orEmpty(),
                 isSaving = state.isSaving,
                 snackbars = snackbars,
-                onClose = ::pop,
+                kept = viewModel.draft(editor),
+                onDraft = { viewModel.keepDraft(editor, it) },
+                onClose = {
+                    viewModel.dropDraft(editor)
+                    pop()
+                },
                 onSave = { draft, book -> viewModel.save(original, draft, book) },
             )
         }
