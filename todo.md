@@ -40,24 +40,27 @@ opened by the connector. `ReminderNotifier` shows them.
 
 **What was verified and what was not.** The decryption is tested against a
 payload sealed by the server's own code and against the RFC 8291 vector, and
-the registration, delivery and notification paths have unit tests. None of it
-has run on a device: no real FCM message has been received, and no reminder has
-been seen in a real notification shade.
+the registration, delivery and notification paths have unit tests. On an
+emulator (#120), a reminder delivered as an FCM message reached the shade on its
+own channel, a tap opened its day (cold and warm), and an `UpdateAvailable`
+notice opened Admin → Updates in the browser. That run skipped Google's leg (the
+message was handed to the Firebase receiver directly) and used an unsealed
+payload, because the local test server has no Firebase project.
 
 **To do:**
 
-- [ ] On a `google` build against a server at or after the #34 fixes: set a
-      reminder a few minutes out and confirm it arrives. Check Admin → Push on
-      the server for the delivery (`Accepted`, not `no-encryption-key`) and
-      Settings → Diagnostics in the app for a `CalendarAlert` entry.
+- [ ] On a `google` build against a server with Firebase set up (production):
+      set a reminder a few minutes out and confirm it arrives sealed. Check
+      Admin → Push on the server for the delivery (`Accepted`, not
+      `no-encryption-key`) and Settings → Push → Received pushes in the app for
+      a `CalendarAlert` entry.
 - [ ] The same on a `foss` build through a UnifiedPush distributor.
 - [ ] A device that was already registered before updating: confirm the keys
       are handed over on the first launch (`ensureSealingKeys`) without the
       subscription losing its verified state.
-- [ ] Tapping a reminder opens the calendar, not the day. The payload carries
-      `url` (`/calendar/day/2026-10-16`); `CalendarActivity` takes no date yet.
-- [ ] `UpdateAvailable` (administrators only) is the other payload the server
-      seals. The app does not recognise it and logs it as unknown.
-- [ ] The reminders channel is one channel at `HIGH` importance. Decide whether
-      it belongs in the app's own notification settings screen beside the
-      per-account mail channels.
+- [x] Tapping a reminder opens its day, from the `url` the payload carries.
+- [x] `UpdateAvailable` (administrators only) has its own channel and opens
+      Admin → Updates.
+- [x] The reminders channel stays out of the app's notification settings: that
+      screen holds the server's scopes, and the per-account mail channels are
+      not on it either. Both are adjusted in Android's own settings.

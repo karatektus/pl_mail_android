@@ -254,6 +254,61 @@ class SealedPushDeliveryTest {
         }
     }
 
+    /**
+     * The other payload the server seals (pl_mail's `UpdateNotifier`, administrators only): handed
+     * to the update listeners, logged by its type, and not mistaken for a reminder.
+     */
+    @Test
+    fun `a newer server build reaches the update listeners and not the reminders`() = runTest {
+        val logStore = PushLogStore(InMemoryPreferences())
+        val reminders = mutableListOf<Reminder>()
+        val updates = mutableListOf<ServerUpdate>()
+        val push =
+            repository(
+                server(sealing = true),
+                PushStateStore(InMemoryPreferences()),
+                PushKeyStore(InMemoryPreferences(), PlainCipher),
+                log = PushLog(logStore),
+                reminders =
+                    setOf(
+                        object : ReminderListener {
+                            override suspend fun onReminder(reminder: Reminder) {
+                                reminders += reminder
+                            }
+                        }
+                    ),
+                updates =
+                    setOf(
+                        object : ServerUpdateListener {
+                            override suspend fun onServerUpdate(update: ServerUpdate) {
+                                updates += update
+                            }
+                        }
+                    ),
+            )
+
+        push.deliver(
+            """{"@type":"UpdateAvailable","title":"plMail 0.5.1 is available",""" +
+                """"body":"This server runs 0.5.0.","url":"/admin?section=updates",""" +
+                """"tag":"4f2a9c"}""",
+            PushDelivery.UNIFIEDPUSH,
+        )
+
+        assertEquals(
+            listOf(
+                ServerUpdate(
+                    title = "plMail 0.5.1 is available",
+                    body = "This server runs 0.5.0.",
+                    tag = "4f2a9c",
+                    url = "/admin?section=updates",
+                )
+            ),
+            updates,
+        )
+        assertTrue(reminders.isEmpty())
+        assertTrue(logStore.entries.first().single().contains("UpdateAvailable"))
+    }
+
     // ── fixtures ─────────────────────────────────────────────────────────────
 
     /** The preferences a device holds after generating the key pair `SealedPushTest` documents. */
@@ -332,6 +387,7 @@ class SealedPushDeliveryTest {
         keys: PushKeyStore,
         log: PushLog = PushLog(PushLogStore(InMemoryPreferences())),
         reminders: Set<ReminderListener> = emptySet(),
+        updates: Set<ServerUpdateListener> = emptySet(),
     ): PushRepository {
         val credentials = CredentialStore(InMemoryPreferences(), PlainCipher)
 
@@ -368,6 +424,7 @@ class SealedPushDeliveryTest {
             state = state,
             sealingKeys = keys,
             reminders = reminders,
+            updates = updates,
         )
     }
 
