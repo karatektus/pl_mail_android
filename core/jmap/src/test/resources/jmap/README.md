@@ -140,6 +140,25 @@ files six templates and one folder under the first account. Read by `TemplateMet
 | `template-set-destroy.json` | A destroy. |
 | `template-folder-set-create.json` | Two folders in one create: one under an account, and a child (`parentId` by creation reference) that takes its parent's `accountId`. |
 
+### Contacts (`urn:ietf:params:jmap:contacts` and `urn:plmail:params:jmap:contacts`)
+
+Captured 2026-12-02 from a `milestone/v0.5.0` stack with the demo seed: nine contacts in plMail's own
+book, ids 1–9. Read by `ContactCardMethodsTest` and `ContactDraftTest`.
+
+| File | Pins down |
+|---|---|
+| `session-contacts.json` | `primaryAccounts` names one account for the IETF contacts URN; the RFC methods refuse every other. |
+| `contactcard-list.json` | `AddressBook/get` (one book, `plmail`, default, writable), `ContactCard/query` with no filter, and `ContactCard/get` for the nine with every property but `media`. Labels are contexts (`work`, `private`) and a phone's `features.mobile`; a birthday is a `PartialDate`. |
+| `contactcard-set-create.json` | A create with a `data:` photo and a birthday without a year answers `{id, uid}`; a card naming no book is `invalidProperties` on `addressBookIds`. The other result maps are explicit `null`s. |
+| `contactcard-get-photo.json` | `properties: [media, updated]` still answers `id`; the photo is a `data:` URI; an unknown id is in `notFound`. |
+| `contactcard-set-update.json` / `-destroy.json` | `updated: {id: null}`; a destroy of an unknown id is `notFound` in `notDestroyed`. |
+| `contact-duplicates.json` | A pair by the same address in different case: confidence 100, auto-mergeable. |
+| `contact-merge.json` / `-undo.json` | Merge answers a `mergeRecordId`, and the merged card is gone. **Undo brings it back under a new id** (12, not 10). Captured after the server's undo fix: before it, every undo failed with HTTP 500. |
+| `contact-reference-emails.json` | The mail with a contact, newest first; `mailbox` is `null` on this seed. |
+
+No read-only book: the seed has no mirrored address book, so `myRights.mayWrite: false` and the
+`forbidden` refusals are not captured.
+
 ## What this seed CANNOT cover for calendars
 
 - **No read-only calendar.** Every calendar reports `mayAddItems: true`, so the `forbidden` a

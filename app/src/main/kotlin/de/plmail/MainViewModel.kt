@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import de.plmail.core.data.CalendarRepository
+import de.plmail.core.data.ContactsRepository
 import de.plmail.core.data.PushTransportManager
 import de.plmail.core.data.SyncWorker
 import de.plmail.core.data.TemplateRepository
@@ -43,6 +44,7 @@ constructor(
     credentials: CredentialStore,
     calendar: CalendarRepository,
     templates: TemplateRepository,
+    contacts: ContactsRepository,
     private val pushTransports: PushTransportManager,
     private val keys: KeyVault,
     private val shared: SharedAttachmentStore,
@@ -82,6 +84,16 @@ constructor(
     /** Whether the server offers templates (#116); false until it says so, like [hasCalendar]. */
     val hasTemplates: StateFlow<Boolean> =
         templates
+            .isAvailable()
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+                initialValue = false,
+            )
+
+    /** Whether the server serves contacts as RFC 9610 (#117); false until it says so. */
+    val hasContacts: StateFlow<Boolean> =
+        contacts
             .isAvailable()
             .stateIn(
                 scope = viewModelScope,

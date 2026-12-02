@@ -137,6 +137,11 @@ fun ReaderScreen(
     onNext: (() -> Unit)? = null,
     /** The conversation above, on a swipe right. Null as for [onNext]. */
     onPrevious: (() -> Unit)? = null,
+    /**
+     * Opens a message's sender in the contacts (#117): their page, or a new contact for them. Null
+     * where the server has no contacts, which hides the menu entry.
+     */
+    onSenderContact: ((name: String?, address: String) -> Unit)? = null,
     viewModel: ReaderViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -319,6 +324,12 @@ fun ReaderScreen(
                             savePicker.launch(attachment.name ?: DEFAULT_SAVE_NAME)
                         },
                         onShowSource = { viewModel.showSource(message) },
+                        onSenderContact =
+                            onSenderContact?.let { open ->
+                                message.email.fromAddress
+                                    ?.takeIf { it.isNotBlank() }
+                                    ?.let { address -> { open(message.email.fromName, address) } }
+                            },
                         onEditDraft = { onEditDraft(message.email.emailId) },
                         onDiscardDraft = { viewModel.discardDraft(message) },
                         onRetryDecryption = { viewModel.retryDecryption(message.email.uid) },
@@ -620,6 +631,7 @@ private fun Message(
     onOpenAttachment: (AttachmentEntity) -> Unit,
     onSaveAttachment: (AttachmentEntity) -> Unit,
     onShowSource: () -> Unit,
+    onSenderContact: (() -> Unit)?,
     onEditDraft: () -> Unit,
     onDiscardDraft: () -> Unit,
     onRetryDecryption: () -> Unit,
@@ -740,9 +752,12 @@ private fun Message(
             // which nobody should have to expand first to find.
             val hasSource = message.isExpanded && message.email.blobId != null
 
-            if (hasSource || message.email.isDraft) {
+            // The sender is offered on a draft too, whose sender is the
+            // user; a contact for yourself is a thing people keep.
+            if (hasSource || message.email.isDraft || onSenderContact != null) {
                 MessageMenu(
                     onShowSource = onShowSource.takeIf { hasSource },
+                    onSenderContact = onSenderContact,
                     draft =
                         if (message.email.isDraft) DraftActions(onEditDraft, onDiscardDraft)
                         else null,
@@ -866,7 +881,11 @@ private class DraftActions(val onEdit: () -> Unit, val onDiscard: () -> Unit)
  * reply.
  */
 @Composable
-private fun MessageMenu(onShowSource: (() -> Unit)?, draft: DraftActions?) {
+private fun MessageMenu(
+    onShowSource: (() -> Unit)?,
+    draft: DraftActions?,
+    onSenderContact: (() -> Unit)? = null,
+) {
     var isOpen by remember { mutableStateOf(false) }
 
     Box {
@@ -891,6 +910,16 @@ private fun MessageMenu(onShowSource: (() -> Unit)?, draft: DraftActions?) {
                     onClick = {
                         isOpen = false
                         actions.onDiscard()
+                    },
+                )
+            }
+
+            onSenderContact?.let { open ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.sender_contact)) },
+                    onClick = {
+                        isOpen = false
+                        open()
                     },
                 )
             }
