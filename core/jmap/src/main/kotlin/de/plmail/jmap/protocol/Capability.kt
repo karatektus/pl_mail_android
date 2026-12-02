@@ -38,6 +38,16 @@ object Capability {
      */
     const val PLMAIL_CALENDARS = "urn:plmail:params:jmap:calendars"
     const val CONTACTS = "urn:plmail:params:jmap:contacts"
+
+    /**
+     * RFC 9610, JMAP for Contacts: `AddressBook` and `ContactCard`, cards in JSContact (RFC 9553).
+     *
+     * What the contacts screen reads and writes (#117). [CONTACTS] stays beside it for what the RFC
+     * has no method for — autocomplete, duplicates, merge and the mail exchanged with somebody —
+     * while its own `Contact/get`, `/query` and `/set`, which overlap these, are on their way out
+     * (pl_mail#409) and nothing here calls them.
+     */
+    const val IETF_CONTACTS = "urn:ietf:params:jmap:contacts"
     const val APPEARANCE = "urn:plmail:params:jmap:appearance"
 
     /**
@@ -123,6 +133,12 @@ object Capability {
 
     /** For `NotificationSettings/get` and `/set`. Per user, like appearance. */
     val USING_NOTIFICATIONS = listOf(CORE, NOTIFICATIONS)
+
+    /**
+     * For the contacts screen: the RFC's cards and books, and plMail's own duplicates, merge and
+     * reference-mail methods, which a request may mix.
+     */
+    val USING_CONTACT_CARDS = listOf(CORE, IETF_CONTACTS, CONTACTS)
 
     /** For the template methods. Per user, so no mail capability is involved. */
     val USING_TEMPLATES = listOf(CORE, TEMPLATES)

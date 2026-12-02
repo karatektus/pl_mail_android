@@ -75,6 +75,7 @@
     <string name="diagnostics">Diagnose</string>
     <string name="accounts">Konten</string>
     <string name="templates">Vorlagen</string>
+    <string name="contacts">Kontakte</string>
     <string name="encryption">Verschlüsselung</string>
     <string name="label_new_title">Neues Label</string>
     <string name="label_edit">Label bearbeiten</string>
@@ -155,6 +156,7 @@
     <string name="attachment_save_failed">Der Anhang konnte nicht gespeichert werden.</string>
 
     <string name="source_show">Quelltext anzeigen</string>
+    <string name="sender_contact">Absender in Kontakten</string>
     <string name="source_close">Schließen</string>
     <string name="source_share">Teilen</string>
     <string name="source_failed">Der Quelltext konnte nicht geladen werden.</string>
