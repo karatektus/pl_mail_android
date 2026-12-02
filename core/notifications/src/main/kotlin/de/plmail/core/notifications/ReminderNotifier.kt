@@ -64,7 +64,7 @@ constructor(
                 .setContentText(reminder.body.ifBlank { null })
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setContentIntent(destinations.openCalendar())
+                .setContentIntent(destinations.openCalendar(reminder.day))
                 .setAutoCancel(true)
                 .build()
 

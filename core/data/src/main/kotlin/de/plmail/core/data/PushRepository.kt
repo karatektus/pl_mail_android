@@ -43,6 +43,9 @@ sealed interface PushPayload {
     /** A calendar reminder: the one payload that carries words. See [Reminder]. */
     data class Alert(val reminder: Reminder) : PushPayload
 
+    /** A newer server build, for an administrator. See [ServerUpdate]. */
+    data class Update(val update: ServerUpdate) : PushPayload
+
     /** Something else arrived on our endpoint. Ignored rather than trusted. */
     data object Unrecognised : PushPayload
 }
@@ -99,6 +102,7 @@ constructor(
     private val state: PushStateStore,
     private val sealingKeys: PushKeyStore,
     private val reminders: Set<@JvmSuppressWildcards ReminderListener> = emptySet(),
+    private val updates: Set<@JvmSuppressWildcards ServerUpdateListener> = emptySet(),
 ) {
 
     /**
@@ -274,6 +278,14 @@ constructor(
                     // One listener failing must not cost the others the
                     // reminder, nor turn a delivered push into a crashed one.
                     runCatching { listener.onReminder(parsed.reminder) }
+                }
+            }
+
+            is PushPayload.Update -> {
+                log.record(ReceivedPush(at = now, transport = via.wire, type = UPDATE_TYPE))
+
+                updates.forEach { listener ->
+                    runCatching { listener.onServerUpdate(parsed.update) }
                 }
             }
 
@@ -595,6 +607,24 @@ constructor(
                     }
                 }
 
+                (fields["@type"] as? JsonPrimitive)?.content == UPDATE_TYPE -> {
+                    val title = (fields["title"] as? JsonPrimitive)?.content.orEmpty()
+                    val tag = (fields["tag"] as? JsonPrimitive)?.content.orEmpty()
+
+                    if (title.isBlank() || tag.isBlank()) {
+                        PushPayload.Unrecognised
+                    } else {
+                        PushPayload.Update(
+                            ServerUpdate(
+                                title = title,
+                                body = (fields["body"] as? JsonPrimitive)?.content.orEmpty(),
+                                tag = tag,
+                                url = (fields["url"] as? JsonPrimitive)?.content,
+                            )
+                        )
+                    }
+                }
+
                 fields.containsKey("changed") ->
                     PushPayload.Changed(
                         MethodResults.JMAP_JSON.decodeFromJsonElement(
@@ -623,6 +653,7 @@ constructor(
         const val STATE_CHANGE_TYPE = "StateChange"
         const val VERIFICATION_TYPE = "PushVerification"
         const val ALERT_TYPE = "CalendarAlert"
+        const val UPDATE_TYPE = "UpdateAvailable"
 
         /** The log's name for a sealed push that would not open: its real type is unknowable. */
         const val SEALED_TYPE = "sealed"

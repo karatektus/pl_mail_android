@@ -81,6 +81,15 @@ constructor(
      */
     val serverHost: Flow<String?> = credentials.connection.map { it?.address?.host }
 
+    /**
+     * Where the web app lives — origin and any path prefix, no trailing slash — or null before
+     * pairing. For a notification that links to a page there, such as Admin → Updates.
+     */
+    val webAppBase: Flow<String?> =
+        credentials.connection.map {
+            it?.address?.let { address -> address.origin + address.pathPrefix }
+        }
+
     /** The account rows, ordered, with nothing else joined onto them. */
     val ordered: Flow<List<AccountEntity>> =
         combine(database.accounts().observeAll(), prefs.prefs) { rows, stored ->

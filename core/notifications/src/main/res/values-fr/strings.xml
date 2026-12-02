@@ -29,4 +29,6 @@
     </plurals>
     <string name="channel_reminders">Rappels</string>
     <string name="channel_reminders_description">Les rappels de l’agenda, à l’heure réglée sur l’événement.</string>
+    <string name="channel_server_updates">Mises à jour du serveur</string>
+    <string name="channel_server_updates_description">Une version plus récente de plMail est disponible pour le serveur que vous administrez.</string>
 </resources>

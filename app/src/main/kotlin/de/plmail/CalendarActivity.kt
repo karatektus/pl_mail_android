@@ -9,11 +9,16 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import de.plmail.core.data.AppLocaleOverride
 import de.plmail.feature.calendar.CalendarScreen
+import de.plmail.feature.calendar.DayRequest
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
 
 /**
  * The calendar when it is its own app.
@@ -60,7 +65,19 @@ class CalendarActivity : ComponentActivity() {
         super.attachBaseContext(AppLocaleOverride.wrap(newBase))
     }
 
+    /**
+     * The day a tapped reminder asked for, until the calendar has shown it.
+     *
+     * Read from the intent only on a fresh start: after a rotation the intent is still the
+     * reminder's, but the user may have paged away since, and the day was already shown once.
+     */
+    private var dayRequest by mutableStateOf<DayRequest?>(null)
+
+    private var requests = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (savedInstanceState == null) request(intent)
+
         // Before setContent, so the first frame is drawn edge to edge rather
         // than being inset and then jumping. Same reasoning as MainActivity.
         enableEdgeToEdge()
@@ -75,9 +92,31 @@ class CalendarActivity : ComponentActivity() {
                     // app expects to find it again in Recents.
                     onLeave = ::finish,
                     onNotPaired = ::openOnboarding,
+                    dayRequest = dayRequest,
+                    onDayShown = { dayRequest = null },
                 )
             }
         }
+    }
+
+    /** A second reminder tapped while the calendar is open: `singleTask` brings it here. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        request(intent)
+    }
+
+    private fun request(intent: Intent) {
+        val day =
+            intent.getStringExtra(EXTRA_DAY)?.let {
+                try {
+                    LocalDate.parse(it)
+                } catch (_: DateTimeParseException) {
+                    null
+                }
+            } ?: return
+
+        dayRequest = DayRequest(day, ++requests)
     }
 
     /**
@@ -103,6 +142,11 @@ class CalendarActivity : ComponentActivity() {
 
         finishAndRemoveTask()
     }
+
+    companion object {
+        /** The day to open on, ISO `2026-10-16`, from a tapped reminder. */
+        const val EXTRA_DAY = "day"
+    }
 }
 
 /**
@@ -117,6 +161,8 @@ class CalendarActivity : ComponentActivity() {
 private fun CalendarApp(
     onLeave: () -> Unit,
     onNotPaired: () -> Unit,
+    dayRequest: DayRequest?,
+    onDayShown: () -> Unit,
     viewModel: MainViewModel = hiltViewModel(),
 ) {
     val connection by viewModel.connection.collectAsStateWithLifecycle()
@@ -128,6 +174,7 @@ private fun CalendarApp(
         // exactly as it does in the mail app. All that changes is where its
         // outermost back goes, and that is the activity's business rather than
         // the screen's.
-        is ConnectionState.Connected -> CalendarScreen(onBack = onLeave)
+        is ConnectionState.Connected ->
+            CalendarScreen(onBack = onLeave, dayRequest = dayRequest, onDayShown = onDayShown)
     }
 }

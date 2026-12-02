@@ -186,6 +186,12 @@ constructor(
     /** Whether the stored choice has been read. Until it has, nothing is written back. */
     private var restored = false
 
+    /**
+     * Whether something put a view on screen before the stored choice was read — a reminder's day,
+     * on a cold start. The restore then leaves it alone instead of replacing it a frame later.
+     */
+    private var placed = false
+
     init {
         // The stored view, applied once. Collected rather than read once because
         // DataStore's first emission is a file read: a `first()` here would make
@@ -195,7 +201,7 @@ constructor(
             val stored = CalendarViewMode.fromWire(prefs.view.first())
 
             restored = true
-            place.update { it.copy(view = stored) }
+            if (!placed) place.update { it.copy(view = stored) }
         }
     }
 
@@ -245,6 +251,8 @@ constructor(
     fun choose(view: CalendarViewMode) {
         if (place.value.view == view) return
 
+        placed = true
+
         place.update {
             Place(
                 view = view,
@@ -277,9 +285,18 @@ constructor(
 
     /** Opens a day, which is what a month cell's tap means. */
     fun openDay(date: LocalDate) {
-        place.value = Place(view = CalendarViewMode.DAY, anchor = date)
+        showDay(date)
 
         if (restored) viewModelScope.launch { prefs.setView(CalendarViewMode.DAY.wire) }
+    }
+
+    /**
+     * Shows a day without making the day view the one the calendar opens in next time — what a
+     * tapped reminder asks for. The user chose their view; a reminder only says where to look.
+     */
+    fun showDay(date: LocalDate) {
+        placed = true
+        place.value = Place(view = CalendarViewMode.DAY, anchor = date)
     }
 
     /**
