@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.Add
@@ -173,6 +174,8 @@ fun LabelSidebar(
     modifier: Modifier = Modifier,
     /** End-to-end encryption on this device (#9). Defaulted, so callers that predate it compile. */
     onEncryption: () -> Unit = {},
+    /** Settings → Templates (#116); null hides the row. */
+    onTemplates: (() -> Unit)? = null,
     /** The unified inboxes, one row each; empty for one inbox over every account. */
     inboxes: List<SidebarInbox> = emptyList(),
 ) {
@@ -203,6 +206,7 @@ fun LabelSidebar(
             onGestures = onGestures,
             onAccounts = onAccounts,
             onEncryption = onEncryption,
+            onTemplates = onTemplates,
             modifier = modifier,
         )
     }
@@ -229,6 +233,7 @@ private fun SidebarContent(
     onGestures: () -> Unit,
     onAccounts: () -> Unit,
     onEncryption: () -> Unit,
+    onTemplates: (() -> Unit)?,
     modifier: Modifier,
     inboxes: List<SidebarInbox>,
 ) {
@@ -390,6 +395,15 @@ private fun SidebarContent(
                 icon = Icons.Outlined.Lock,
                 text = stringResource(R.string.encryption),
             )
+
+            onTemplates?.let { open ->
+                SidebarRow(
+                    selected = false,
+                    onClick = open,
+                    icon = Icons.AutoMirrored.Outlined.Article,
+                    text = stringResource(R.string.templates),
+                )
+            }
 
             SidebarRow(
                 selected = false,
