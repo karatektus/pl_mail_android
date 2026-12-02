@@ -36,9 +36,9 @@ internal fun Project.catalogVersionInt(name: String): Int = catalogVersion(name)
 internal val JAVA_TARGET = JavaVersion.VERSION_17
 
 /**
- * Metadata files several dependency jars carry under the same path. Nothing reads them at
- * runtime, and two copies of one fail the resource merge of any APK, the app's and every
- * module's instrumented-test APK alike.
+ * Metadata files several dependency jars carry under the same path. Nothing reads them at runtime,
+ * and two copies of one fail the resource merge of any APK, the app's and every module's
+ * instrumented-test APK alike.
  */
 internal val DUPLICATE_JAR_METADATA =
     setOf(
