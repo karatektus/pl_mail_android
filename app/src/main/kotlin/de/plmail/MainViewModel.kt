@@ -10,6 +10,7 @@ import de.plmail.core.data.CalendarRepository
 import de.plmail.core.data.ContactsRepository
 import de.plmail.core.data.PushTransportManager
 import de.plmail.core.data.SyncWorker
+import de.plmail.core.data.TasksRepository
 import de.plmail.core.data.TemplateRepository
 import de.plmail.core.datastore.CredentialStore
 import de.plmail.core.datastore.KeyVault
@@ -47,6 +48,7 @@ constructor(
     templates: TemplateRepository,
     accounts: AccountsRepository,
     contacts: ContactsRepository,
+    tasks: TasksRepository,
     private val pushTransports: PushTransportManager,
     private val keys: KeyVault,
     private val shared: SharedAttachmentStore,
@@ -102,6 +104,16 @@ constructor(
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
             initialValue = null,
         )
+
+    /** Whether the server serves tasks (#130); false until it says so. */
+    val hasTasks: StateFlow<Boolean> =
+        tasks
+            .isAvailable()
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+                initialValue = false,
+            )
 
     /** Whether the server serves contacts as RFC 9610 (#117); false until it says so. */
     val hasContacts: StateFlow<Boolean> =

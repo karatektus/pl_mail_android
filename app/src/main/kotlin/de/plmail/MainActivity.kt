@@ -56,6 +56,7 @@ import de.plmail.feature.settings.NotificationsScreen
 import de.plmail.feature.settings.PushLogScreen
 import de.plmail.feature.settings.PushScreen
 import de.plmail.feature.settings.SwipeScreen
+import de.plmail.feature.tasks.TasksScreen
 import de.plmail.notifications.NotificationRequest
 import de.plmail.notifications.RequestNotificationPermission
 import de.plmail.notifications.notificationRequest
@@ -227,6 +228,7 @@ private fun PlMailApp(
     val webAppBase by viewModel.webAppBase.collectAsStateWithLifecycle()
     val uriHandler = LocalUriHandler.current
     val hasContacts by viewModel.hasContacts.collectAsStateWithLifecycle()
+    val hasTasks by viewModel.hasTasks.collectAsStateWithLifecycle()
 
     // Search and compose live here rather than inside the mail shell because
     // they are their own feature modules: :feature:mail depending on either
@@ -247,6 +249,7 @@ private fun PlMailApp(
     var isManagingTemplates by rememberSaveable { mutableStateOf(false) }
     var isCalendaring by rememberSaveable { mutableStateOf(false) }
     var isInContacts by rememberSaveable { mutableStateOf(false) }
+    var isInTasks by rememberSaveable { mutableStateOf(false) }
     // The sender the reader asked for, as name and address; empty for the
     // list. Strings, so it survives a rotation like the flags beside it.
     var contactOpening by rememberSaveable { mutableStateOf(listOf<String>()) }
@@ -379,6 +382,7 @@ private fun PlMailApp(
                                 isManagingTemplates -> Screen.TEMPLATES
                                 isCalendaring -> Screen.CALENDAR
                                 isInContacts -> Screen.CONTACTS
+                                isInTasks -> Screen.TASKS
                                 isAdjustingAppearance -> Screen.APPEARANCE
                                 isSettingGestures -> Screen.GESTURES
                                 isReadingPushLog -> Screen.PUSH_LOG
@@ -404,6 +408,8 @@ private fun PlMailApp(
                                 // The contacts handle back between their own pages
                                 // and call onBack from the list.
                                 Screen.CONTACTS -> isInContacts = false
+                                // Tasks handle back from a list to My Day themselves.
+                                Screen.TASKS -> isInTasks = false
                                 Screen.APPEARANCE -> isAdjustingAppearance = false
                                 Screen.GESTURES -> isSettingGestures = false
                                 // The log closes back onto the push screen it was
@@ -447,6 +453,8 @@ private fun PlMailApp(
                                             ContactOpening(name.ifEmpty { null }, address)
                                         },
                             )
+                        } else if (screen == Screen.TASKS) {
+                            TasksScreen(onBack = { isInTasks = false })
                         } else if (screen == Screen.APPEARANCE) {
                             AppearanceScreen(onBack = { isAdjustingAppearance = false })
                         } else if (screen == Screen.GESTURES) {
@@ -513,6 +521,7 @@ private fun PlMailApp(
                                     } else {
                                         null
                                     },
+                                onTasks = if (hasTasks) ({ isInTasks = true }) else null,
                                 onSenderContact =
                                     if (hasContacts) {
                                         { name, address ->
@@ -620,6 +629,7 @@ private enum class Screen {
     ENCRYPTION,
     TEMPLATES,
     CONTACTS,
+    TASKS,
 }
 
 /** The key the screens behind the composer keep their state under. */

@@ -49,6 +49,7 @@ import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Swipe
 import androidx.compose.material.icons.outlined.Tab
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -183,6 +184,8 @@ fun LabelSidebar(
     onFilters: (() -> Unit)? = null,
     /** Contacts (#117); null hides the row, as for the calendar. */
     onContacts: (() -> Unit)? = null,
+    /** Tasks (#130); null hides the row, as for the calendar. */
+    onTasks: (() -> Unit)? = null,
     /** The unified inboxes, one row each; empty for one inbox over every account. */
     inboxes: List<SidebarInbox> = emptyList(),
 ) {
@@ -216,6 +219,7 @@ fun LabelSidebar(
             onTemplates = onTemplates,
             onFilters = onFilters,
             onContacts = onContacts,
+            onTasks = onTasks,
             modifier = modifier,
         )
     }
@@ -245,6 +249,7 @@ private fun SidebarContent(
     onTemplates: (() -> Unit)?,
     onFilters: (() -> Unit)?,
     onContacts: (() -> Unit)?,
+    onTasks: (() -> Unit)?,
     modifier: Modifier,
     inboxes: List<SidebarInbox>,
 ) {
@@ -400,6 +405,16 @@ private fun SidebarContent(
                     onClick = open,
                     icon = Icons.Outlined.Contacts,
                     text = stringResource(R.string.contacts),
+                )
+            }
+
+            // A place as well: what there is to do, beside when and with whom (#130).
+            onTasks?.let { open ->
+                SidebarRow(
+                    selected = false,
+                    onClick = open,
+                    icon = Icons.Outlined.TaskAlt,
+                    text = stringResource(R.string.tasks),
                 )
             }
 

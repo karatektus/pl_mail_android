@@ -83,6 +83,10 @@ data class Session(
     val primaryCalendarAccount: AccountId?
         get() = primaryAccounts[Capability.CALENDARS]?.let(::AccountId)
 
+    /** The account tasks are served from (#130), the calendars' on plMail. */
+    val primaryTasksAccount: AccountId?
+        get() = primaryAccounts[Capability.TASKS]?.let(::AccountId)
+
     /**
      * The calendar limits for one account, or null when that account serves no calendars.
      *

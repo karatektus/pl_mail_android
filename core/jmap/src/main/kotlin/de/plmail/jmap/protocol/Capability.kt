@@ -27,6 +27,9 @@ object Capability {
      */
     const val CALENDARS = "urn:ietf:params:jmap:calendars"
 
+    /** Tasks, draft-ietf-jmap-tasks-07 (#130), served from the calendars' account. */
+    const val TASKS = "urn:ietf:params:jmap:tasks"
+
     const val CONTACTS = "urn:plmail:params:jmap:contacts"
 
     /**
@@ -105,6 +108,9 @@ object Capability {
      * instance where one of them is switched off.
      */
     val USING_CALENDARS = listOf(CORE, CALENDARS)
+
+    /** For task requests: the tasks URN alone, as for calendars. */
+    val USING_TASKS = listOf(CORE, TASKS)
 
     /** For requests that also submit mail. */
     val USING_MAIL_SUBMISSION = listOf(CORE, MAIL, SUBMISSION)

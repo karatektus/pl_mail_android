@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tasks_my_day">My Day</string>
+    <string name="tasks_back">Back</string>
+    <string name="tasks_offline">Not connected. Showing the tasks last seen.</string>
+    <string name="tasks_my_day_empty">Nothing due today</string>
+    <string name="tasks_list_empty">No tasks in this list</string>
+    <string name="tasks_overdue">Overdue</string>
+    <string name="tasks_today">Today</string>
+    <plurals name="tasks_done_count">
+        <item quantity="one">%1$d completed</item>
+        <item quantity="other">%1$d completed</item>
+    </plurals>
+    <string name="tasks_expanded">Expanded</string>
+    <string name="tasks_collapsed">Collapsed</string>
+    <string name="tasks_show_steps">Show steps</string>
+    <string name="tasks_hide_steps">Hide steps</string>
+    <plurals name="tasks_steps_progress">
+        <item quantity="one">%1$d of %2$d step</item>
+        <item quantity="other">%1$d of %2$d steps</item>
+    </plurals>
+    <string name="tasks_repeats">Repeats</string>
+    <string name="tasks_due_today">Today</string>
+    <string name="tasks_due_tomorrow">Tomorrow</string>
+    <string name="tasks_due_on">Due %1$s</string>
+    <string name="tasks_overdue_since">Was due %1$s</string>
+    <string name="tasks_mark_done">Mark “%1$s” as done</string>
+    <string name="tasks_mark_open">Mark “%1$s” as not done</string>
+    <string name="tasks_add_today">Add a task for today</string>
+    <string name="tasks_add_to">Add a task to %1$s</string>
+    <string name="tasks_add">Add</string>
+</resources>
