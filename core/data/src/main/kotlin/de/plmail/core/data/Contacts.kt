@@ -18,11 +18,13 @@ import de.plmail.jmap.methods.ContactMerge
 import de.plmail.jmap.methods.ContactMergeUndo
 import de.plmail.jmap.methods.ContactReferenceEmails
 import de.plmail.jmap.methods.DuplicatePair
+import de.plmail.jmap.methods.EmailGet
 import de.plmail.jmap.methods.ReferenceEmail
 import de.plmail.jmap.methods.SetError
 import de.plmail.jmap.protocol.AccountId
 import de.plmail.jmap.protocol.Capability
 import de.plmail.jmap.protocol.ContactId
+import de.plmail.jmap.protocol.EmailId
 import de.plmail.jmap.protocol.JmapError
 import de.plmail.jmap.protocol.RequestBuilder
 import java.io.File
@@ -74,6 +76,9 @@ data class ContactBook(val books: List<AddressBook>, val cards: List<ContactCard
 
     fun search(query: String): List<ContactCard> = sorted.filter { it.matches(query) }
 }
+
+/** An email's account (its key in this app) and conversation: enough to open it. */
+data class MailLocation(val accountKey: String, val threadId: String)
 
 /** What a write came back with. */
 sealed interface ContactWrite {
@@ -214,6 +219,49 @@ constructor(
         val call = request.add(ContactReferenceEmails(account, id))
 
         return client.send(request).result(call).list
+    }
+
+    /**
+     * Where one of [referenceEmails] lives: its account and conversation, so a tap can open it.
+     *
+     * The server names the email and not its account, so the cache is asked first, and otherwise
+     * every account at once in one request, for the conversation of an email by that id. Null when
+     * no account has it — deleted since the list was read.
+     */
+    suspend fun conversationOf(emailId: String): MailLocation? {
+        database.emails().anyWithThread(emailId)?.let { cached ->
+            return MailLocation(cached.accountKey, requireNotNull(cached.threadId))
+        }
+
+        val client = clients.current() ?: return null
+        val accounts = database.accounts().all()
+        if (accounts.isEmpty()) return null
+
+        val request =
+            RequestBuilder(
+                using = Capability.USING_MAIL,
+                maxCallsInRequest = client.session().core.maxCallsInRequest,
+            )
+        val calls = accounts.map { account ->
+            account to
+                request.add(
+                    EmailGet(
+                        AccountId(account.accountId),
+                        ids = listOf(EmailId(emailId)),
+                        properties = listOf("id", "threadId"),
+                    )
+                )
+        }
+        val response = client.send(request)
+
+        return calls.firstNotNullOfOrNull { (account, call) ->
+            runCatching { response.result(call) }
+                .getOrNull()
+                ?.list
+                ?.firstOrNull()
+                ?.threadId
+                ?.let { MailLocation(account.uid, it.value) }
+        }
     }
 
     /** The pairs the server takes for one person. */
