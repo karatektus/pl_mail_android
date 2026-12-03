@@ -59,6 +59,9 @@ abstract class DataModule {
     /** Declared for the reason the set above is: a graph with nobody listening must still build. */
     @Multibinds abstract fun reminderListeners(): Set<ReminderListener>
 
+    /** Declared for the same reason. */
+    @Multibinds abstract fun serverUpdateListeners(): Set<ServerUpdateListener>
+
     /**
      * The queue's view of the label list.
      *
@@ -83,6 +86,9 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun unifiedInboxRefresh(real: UnifiedInboxRepository): UnifiedInboxRefresh
+
+    /** The one method of [TasksRepository] the push path needs (#130). */
+    @Binds @Singleton abstract fun tasksPushRefresh(real: TasksRepository): TasksPushRefresh
 
     /**
      * The event editor's view of the calendar.

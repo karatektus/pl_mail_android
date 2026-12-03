@@ -195,7 +195,26 @@ constructor(
                 emptyMap()
             }
 
-        return wayBackFrom(action, targets, before, tabs)
+        // And for a move to the Inbox, whether each conversation came out of
+        // Spam (#110): "Not spam" is undone by putting it back there, where an
+        // archived conversation coming back is undone by archiving it again.
+        val spam =
+            if (action is MailAction.MoveToInbox) {
+                targets.associateWith { target ->
+                    val junk = database.mailboxes().byRole(target.accountKey, JUNK_ROLE)?.labelKey()
+                    junk != null &&
+                        database
+                            .threads()
+                            .byUid(StoreKey.objectKey(target.accountKey, target.threadId))
+                            ?.labelKeys
+                            ?.split(",")
+                            ?.contains(junk) == true
+                }
+            } else {
+                emptyMap()
+            }
+
+        return wayBackFrom(action, targets, before, tabs, spam)
     }
 
     /**
@@ -921,6 +940,9 @@ constructor(
     private companion object {
         /** The role plMail gives the mailbox a snoozed conversation waits in. */
         const val SNOOZED_ROLE = "snoozed"
+
+        /** Spam, by the role JMAP gives it. */
+        const val JUNK_ROLE = "junk"
 
         /** Trash and Spam, by the roles JMAP gives them. */
         val BIN_ROLES = setOf("trash", "junk")

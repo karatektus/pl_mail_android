@@ -73,6 +73,17 @@ value class CalendarId(val value: String) {
 }
 
 /**
+ * A contact, as `ContactCard/get` names it and the vendor `Contact/duplicates` and `/merge` take
+ * it. The two families share one id space on plMail — both are the contact row's id — which is what
+ * lets a duplicate pair be drawn from cards the app already holds.
+ */
+@JvmInline
+@Serializable
+value class ContactId(val value: String) {
+    override fun toString(): String = value
+}
+
+/**
  * An event **series** id, which is what `CalendarEvent/query` returns and `CalendarEvent/get`
  * takes.
  *

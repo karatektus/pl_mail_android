@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  pl: the status-bar icon (#114), for a reader who wears this motif as the
+  launcher icon. The themed-icon layer ic_launcher_monochrome.xml cropped to the adaptive
+  icon's 72-unit visible square, so the silhouette fills the 24dp the status bar
+  draws at as the envelope did, rather than sitting small inside the margin a
+  launcher masks away. The paths are that file's, verbatim; NotificationIconTest
+  holds the two together. Tinted white, because a small icon is only its alpha.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72"
+    android:tint="#FFFFFFFF">
+
+    <group
+        android:translateX="-18"
+        android:translateY="-18">
+        <group
+            android:scaleX="1.2"
+            android:scaleY="1.2"
+            android:translateX="25.2"
+            android:translateY="25.2">
+
+            <group
+                android:translateX="-4.5"
+                android:translateY="-0.5">
+
+                <path
+                    android:fillColor="#00000000"
+                    android:pathData="M13,11 L13,42"
+                    android:strokeColor="#000000"
+                    android:strokeWidth="5.5"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round" />
+
+                <path
+                    android:fillColor="#00000000"
+                    android:pathData="M13,11 Q13,7 17,7 L23,7 Q29,7 29,13"
+                    android:strokeColor="#000000"
+                    android:strokeWidth="5.5"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round" />
+
+                <path
+                    android:fillColor="#00000000"
+                    android:pathData="M29,13 L29,22"
+                    android:strokeColor="#000000"
+                    android:strokeWidth="5.5"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round" />
+
+                <path
+                    android:fillColor="#00000000"
+                    android:pathData="M29,22 Q29,26 23,26 L17,26 Q13,26 13,22"
+                    android:strokeColor="#000000"
+                    android:strokeWidth="5.5"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round" />
+
+                <path
+                    android:fillColor="#00000000"
+                    android:pathData="M37,7 L37,26"
+                    android:strokeColor="#000000"
+                    android:strokeWidth="5.5"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round" />
+
+                <path
+                    android:fillColor="#00000000"
+                    android:pathData="M37,26 L37,37"
+                    android:strokeColor="#000000"
+                    android:strokeWidth="5.5"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round" />
+
+                <path
+                    android:fillColor="#00000000"
+                    android:pathData="M37,37 Q37,42 42,42 L44,42"
+                    android:strokeColor="#000000"
+                    android:strokeWidth="5.5"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round" />
+
+            </group>
+        </group>
+    </group>
+</vector>

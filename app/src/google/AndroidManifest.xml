@@ -58,6 +58,37 @@
             android:value="false"
             tools:node="replace" />
 
+        <!--
+          Which registration API is live, and the app does not work without it.
+
+          `GoogleFcmSupport` completes an FCM switch with
+          `FirebaseMessaging.register()`. That method's first instruction asks
+          `GmsRegistrationClient.isV1RegistrationEnabled()`, which reads this key
+          off `ApplicationInfo.metaData` — and returns false when the key is
+          *absent*, not merely when it is false, because it asks
+          `Bundle.containsKey` before `Bundle.getBoolean`. So without this entry
+          `register()` returns a failed task holding Firebase's own sentence
+          about a missing manifest flag, before any network call and whatever
+          the server published. Every `google` build fell back to UnifiedPush
+          for want of these four lines; see FirebasePushManifestTest, which is
+          here because the only artefact this can be read out of is the merged
+          manifest.
+
+          **It is inert on its own, which is why it does not cost the promise
+          made just above.** Firebase reads this key in exactly two classes and
+          only from inside `register`, `unregister`, `getToken` and
+          `deleteToken` — nothing consults it at process start, so auto-init
+          stays the thing that decides whether this install has ever been known
+          to Google, and it is still off until somebody picks Firebase.
+
+          The two API pairs are mutually exclusive by design: with this set,
+          `getToken()`/`deleteToken()` start refusing with the inverse message.
+          Nothing here calls them, and nothing here should start.
+        -->
+        <meta-data
+            android:name="firebase_messaging_installation_id_enabled"
+            android:value="true" />
+
         <meta-data
             android:name="firebase_analytics_collection_enabled"
             android:value="false"

@@ -139,6 +139,10 @@ class EmailGet(
                 "signatureState",
                 "signer",
                 "decryptedOnServer",
+                // The sender's picture (pl_mail#639). Here rather than in the
+                // reader's list, because the row's avatar is where it is seen
+                // most; it is a short path, not the picture.
+                "senderPicture",
             )
 
         /** Everything the reader needs, bodies included. */

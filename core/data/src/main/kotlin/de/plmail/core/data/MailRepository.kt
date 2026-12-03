@@ -106,12 +106,26 @@ class MailRepository @Inject constructor(private val database: PlMailDatabase) {
         val fresh = mailboxes.map { it.toEntity(accountKey) }
 
         database.withTransaction {
-            val stale =
-                database.mailboxes().forAccount(accountKey).map { it.uid } -
-                    fresh.map { it.uid }.toSet()
+            val held = database.mailboxes().forAccount(accountKey)
+            val stale = held.map { it.uid } - fresh.map { it.uid }.toSet()
 
             database.mailboxes().upsert(fresh)
             database.mailboxes().delete(stale)
+
+            // The Inbox binding arriving for an account that had none (#115).
+            // Its inbox lists were paged without the mailbox condition until
+            // now -- its whole mailbox, Trash and Archive included -- and those
+            // rows outlive the fix that stops paging them. Dropped with their
+            // cursors, so the list pages the account again, inbox only.
+            val gainedInbox =
+                held.none { it.role == INBOX_ROLE } && fresh.any { it.role == INBOX_ROLE }
+
+            if (gainedInbox) {
+                database.feed().feedsPagedBy(accountKey).filter(::isInboxFeed).forEach { feed ->
+                    database.feed().clearAccountFromFeed(feed, accountKey)
+                    database.feed().clearCursor(feed, accountKey)
+                }
+            }
         }
     }
 

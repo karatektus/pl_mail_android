@@ -29,6 +29,10 @@ dependencies {
     // it already has it.
     implementation(libs.androidx.core.ktx)
     implementation(libs.okhttp)
+    // Only the fetcher interface: sender pictures (#118) reach the image loader through
+    // `SenderPictureFetcher`, which hands it bytes from `SenderPictures`. The loader itself
+    // is set up in :app, the drawing in :core:ui.
+    implementation(libs.coil.core)
     implementation(libs.kotlinx.serialization.json)
     // The feed is a Paging source over the materialised feed table, so this
     // module owns the RemoteMediator that fills it.

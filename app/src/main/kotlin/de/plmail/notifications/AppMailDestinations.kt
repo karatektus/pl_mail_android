@@ -10,7 +10,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import de.plmail.CalendarActivity
 import de.plmail.MainActivity
+import de.plmail.TasksActivity
 import de.plmail.core.notifications.MailDestinations
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -32,17 +34,35 @@ constructor(@param:ApplicationContext private val context: Context) : MailDestin
         activity(ACTION_REPLY, accountKey, emailId, "reply#$accountKey#$emailId")
 
     /**
-     * The calendar as its own task, which is what [CalendarActivity] is.
+     * The calendar as its own task, which is what [CalendarActivity] is, opened on [day].
      *
      * Not exported and it does not need to be: this intent is sent by the system on the app's own
-     * behalf, with the app's identity. One request code for every reminder, deliberately — they all
-     * open the same place, so there is nothing for two of them to disagree about.
+     * behalf, with the app's identity. One request code per day: with one for every reminder, as
+     * before days were passed, `FLAG_UPDATE_CURRENT` would rewrite the day of every reminder still
+     * in the shade to the newest one's.
      */
-    override fun openCalendar(): PendingIntent =
+    override fun openCalendar(day: LocalDate?): PendingIntent =
         PendingIntent.getActivity(
             context,
-            CALENDAR_REQUEST,
+            CALENDAR_REQUEST + (day?.toEpochDay()?.toInt() ?: 0),
             Intent(context, CalendarActivity::class.java).apply {
+                if (day != null) putExtra(CalendarActivity.EXTRA_DAY, day.toString())
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    /**
+     * The tasks as their own app, [TasksActivity], opened on one task. One request code per task,
+     * for the reason [openCalendar] gives: a shared one would make every task reminder in the shade
+     * open the newest one's task.
+     */
+    override fun openTask(taskId: String): PendingIntent =
+        PendingIntent.getActivity(
+            context,
+            "task#$taskId".hashCode(),
+            Intent(context, TasksActivity::class.java).apply {
+                putExtra(TasksActivity.EXTRA_TASK, taskId)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,

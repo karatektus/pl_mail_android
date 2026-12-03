@@ -51,6 +51,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.plmail.core.data.AppLanguage
+import de.plmail.core.data.SeparateApp
 import de.plmail.core.designsystem.PaneTone
 import de.plmail.core.designsystem.PlMailAppearance
 import de.plmail.core.designsystem.PlMailDensity
@@ -153,50 +154,67 @@ fun AppearanceScreen(onBack: () -> Unit, viewModel: AppearanceViewModel = hiltVi
 }
 
 /**
- * The calendar's own launcher icon.
+ * The separate apps' own launcher icons: calendar, tasks and contacts.
  *
- * **Here rather than on a settings screen of its own**, and the choice is worth stating because
+ * **Here rather than on a settings screen of their own**, and the choice is worth stating because
  * this is not a theme. There is no general settings screen in this app — the drawer opens Accounts,
- * Appearance, Push and Diagnostics, each of which is one subject — so a screen for one switch would
- * have added a fifth drawer row that says "Miscellaneous". What this switch actually changes is
- * what the product looks like from outside itself, which is the same question as the icon's
- * colours, and it is last on the screen because it is the only control here that leaves the app.
+ * Appearance, Push and Diagnostics, each of which is one subject — so a screen for these switches
+ * would have added a fifth drawer row that says "Miscellaneous". What they actually change is what
+ * the product looks like from outside itself, which is the same question as the icon's colours, and
+ * they are last on the screen because they are the only controls here that leave the app.
  *
- * Hidden outright where the server publishes no calendar, exactly as the drawer's Calendar row is:
- * a switch offering a home-screen icon for a calendar that does not exist is worse than no switch.
+ * Each is hidden outright where the server does not publish it, exactly as the drawer's row is: a
+ * switch offering a home-screen icon for a calendar that does not exist is worse than no switch.
  *
- * Its own view model, and not a field bolted onto [AppearanceViewModel]. Everything else on this
- * screen is a preference that syncs to the server and comes back to every device; this one is a
- * fact held by this phone's package manager, and mixing the two would put a value that cannot sync
- * into the object whose whole contract is that it does.
+ * Their own view model, and not fields bolted onto [AppearanceViewModel]. Everything else on this
+ * screen is a preference that syncs to the server and comes back to every device; these are facts
+ * held by this phone's package manager, and mixing the two would put values that cannot sync into
+ * the object whose whole contract is that it does.
  */
 @Composable
-private fun HomeScreen(viewModel: CalendarLauncherViewModel = hiltViewModel()) {
-    val hasCalendar by viewModel.hasCalendar.collectAsStateWithLifecycle()
+private fun HomeScreen(viewModel: SeparateAppsViewModel = hiltViewModel()) {
+    val offered by viewModel.offered.collectAsStateWithLifecycle()
 
-    if (!hasCalendar) return
+    if (offered.isEmpty()) return
 
     // On resume rather than once, because the answer is the system's and the
     // system can have been asked by somebody else while this screen was in the
-    // background. See CalendarLauncherViewModel.refresh.
+    // background. See SeparateAppsViewModel.refresh.
     LifecycleResumeEffect(Unit) {
         viewModel.refresh()
         onPauseOrDispose {}
     }
 
     Section(stringResource(R.string.appearance_home_screen)) {
-        Toggle(
-            title = stringResource(R.string.appearance_calendar_icon),
-            // Three separate honesties, and every one of them is something a
-            // user would otherwise report as a fault: the icon may not appear
-            // at once, the calendar becomes a second entry in the recent-apps
-            // list, and none of this follows them to another device.
-            body = stringResource(R.string.appearance_calendar_icon_body),
-            isOn = viewModel.isOn,
-            onChange = viewModel::setEnabled,
+        offered.forEach { app ->
+            Toggle(
+                title = stringResource(app.title),
+                body = null,
+                isOn = app in viewModel.isOn,
+                onChange = { viewModel.setEnabled(app, it) },
+            )
+        }
+
+        // Three separate honesties, and every one of them is something a user
+        // would otherwise report as a fault: an icon may not appear at once,
+        // the app becomes a second entry in the recent-apps list, and none of
+        // this follows them to another device. Said once for the group rather
+        // than under every switch.
+        Text(
+            text = stringResource(R.string.appearance_separate_app_body),
+            style = MaterialTheme.typography.bodySmall,
+            color = PlMailTheme.values.colors.inkMuted,
         )
     }
 }
+
+private val SeparateApp.title: Int
+    get() =
+        when (this) {
+            SeparateApp.CALENDAR -> R.string.appearance_calendar_icon
+            SeparateApp.TASKS -> R.string.appearance_tasks_icon
+            SeparateApp.CONTACTS -> R.string.appearance_contacts_icon
+        }
 
 /**
  * The language the app is drawn in — **this device's, and never the account's**.
@@ -842,7 +860,8 @@ internal fun <T> Choices(
 @Composable
 internal fun Toggle(
     title: String,
-    body: String,
+    /** Null for a switch whose title says it all, where a note for the group follows instead. */
+    body: String?,
     isOn: Boolean,
     onChange: (Boolean) -> Unit,
     /** False where the switch has nothing to decide just now. Its body should say why. */
@@ -861,11 +880,13 @@ internal fun Toggle(
                 style = MaterialTheme.typography.bodyLarge,
                 color = theme.colors.ink,
             )
-            Text(
-                text = body,
-                style = MaterialTheme.typography.bodySmall,
-                color = theme.colors.inkMuted,
-            )
+            if (body != null) {
+                Text(
+                    text = body,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = theme.colors.inkMuted,
+                )
+            }
         }
 
         Switch(

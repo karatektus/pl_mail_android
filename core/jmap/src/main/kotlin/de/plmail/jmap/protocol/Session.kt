@@ -1,6 +1,5 @@
 package de.plmail.jmap.protocol
 
-import de.plmail.jmap.calendar.CalendarDialect
 import java.time.Duration
 import java.util.Locale
 import kotlinx.serialization.Serializable
@@ -79,20 +78,14 @@ data class Session(
      *
      * Read from `primaryAccounts` under the calendars URN rather than reused from
      * [primaryMailAccount]. The two agree on this server, which is exactly what would let a wrong
-     * assumption go unnoticed until an instance disagreed. The URN is [calendarDialect]'s, so the
-     * account is the one the request will be declared against.
+     * assumption go unnoticed until an instance disagreed.
      */
     val primaryCalendarAccount: AccountId?
-        get() = calendarDialect?.let { primaryAccounts[it.capability] }?.let(::AccountId)
+        get() = primaryAccounts[Capability.CALENDARS]?.let(::AccountId)
 
-    /**
-     * Which calendars URN this server is read through, or null when it serves no calendars.
-     *
-     * The IETF one wherever it is advertised; plMail's vendor one only from a server released
-     * before the IETF one. See [CalendarDialect].
-     */
-    val calendarDialect: CalendarDialect?
-        get() = CalendarDialect.of(capabilities.keys)
+    /** The account tasks are served from (#130), the calendars' on plMail. */
+    val primaryTasksAccount: AccountId?
+        get() = primaryAccounts[Capability.TASKS]?.let(::AccountId)
 
     /**
      * The calendar limits for one account, or null when that account serves no calendars.
@@ -100,15 +93,10 @@ data class Session(
      * Absence is the signal — the second account in a multi-mailbox login publishes no calendars
      * capability at all — so this doubles as the check for whether calendars may be asked of it.
      */
-    fun calendars(id: AccountId): CalendarsCapability? {
-        val dialect = calendarDialect ?: return null
-        val json = account(id)?.accountCapabilities?.get(dialect.capability) ?: return null
-
-        return when (dialect) {
-            CalendarDialect.IETF -> CalendarsCapability.fromIetf(json, core)
-            CalendarDialect.PLMAIL -> CalendarsCapability.from(json)
+    fun calendars(id: AccountId): CalendarsCapability? =
+        account(id)?.accountCapabilities?.get(Capability.CALENDARS)?.let {
+            CalendarsCapability.from(it, core)
         }
-    }
 
     /**
      * Whether `Email/set` on this account stores the `identityId` a draft names.
@@ -141,9 +129,9 @@ data class Session(
     fun supportsUnifiedInboxes(id: AccountId): Boolean =
         account(id)?.accountCapabilities?.containsKey(Capability.UNIFIED_INBOXES) == true
 
-    /** Whether this server exposes calendars at all, under either URN. */
+    /** Whether this server exposes calendars at all. */
     val supportsCalendars: Boolean
-        get() = calendarDialect != null
+        get() = Capability.CALENDARS in capabilities
 
     /**
      * What this account will accept on an `EmailSubmission/set`, scheduling included.
@@ -171,6 +159,19 @@ data class Session(
     val primaryContactsAccount: AccountId?
         get() = primaryAccounts[Capability.CONTACTS]?.let(::AccountId) ?: primaryMailAccount
 
+    /**
+     * The account the contacts screen asks (#117), or null on a server without RFC 9610 — where the
+     * app has no contacts screen.
+     *
+     * Not [primaryContactsAccount]: the RFC methods answer on **one** account only, the one that
+     * holds the user's own things, and refuse every other with `accountNotSupportedByMethod`.
+     */
+    val primaryContactCardsAccount: AccountId?
+        get() =
+            primaryAccounts[Capability.IETF_CONTACTS]
+                ?.takeIf { capabilities.containsKey(Capability.IETF_CONTACTS) }
+                ?.let(::AccountId)
+
     /** The advertised autocomplete limits, or null on an instance without the extension. */
     val contacts: ContactsCapability?
         get() = capabilities[Capability.CONTACTS]?.let(ContactsCapability::from)
@@ -181,6 +182,13 @@ data class Session(
      */
     val hasNotificationSettings: Boolean
         get() = capabilities.containsKey(Capability.NOTIFICATIONS)
+
+    /**
+     * The template vocabulary (pl_mail#26), or null on a server without templates — where the
+     * composer offers none and Settings has no Templates screen.
+     */
+    val templates: TemplatesCapability?
+        get() = capabilities[Capability.TEMPLATES]?.let(TemplatesCapability::from)
 
     /**
      * What the server already knows about how this user wants the app to look.
@@ -232,6 +240,46 @@ data class Session(
      */
     fun syncWindow(id: AccountId): SyncWindow? =
         account(id)?.accountCapabilities?.get(Capability.SYNC)?.let(SyncWindow::from)
+
+    /**
+     * The colour the user gave [id] on the web (#132), or null where the server does not say.
+     *
+     * Off the account's `urn:plmail:params:jmap:account` entry, which is per account where the
+     * appearance capability is the user's. Null on a server older than pl_mail v0.5.0, and the app
+     * then colours the account as it always has.
+     */
+    fun accountColor(id: AccountId): AccountColor? =
+        account(id)?.accountCapabilities?.get(Capability.ACCOUNT)?.let(AccountColor::from)
+}
+
+/**
+ * An account's colour, as the web paints its dot and the corner mark on its rows (#132).
+ *
+ * Two shades, because the web's palette has one for each theme; a colour the user picked themselves
+ * is one hex and arrives as both. Literal `#rrggbb` rather than a palette index: the palette is the
+ * web's, eight entries today, and an index would tie this build to its order.
+ */
+data class AccountColor(val light: String, val dark: String) {
+    companion object {
+        private val HEX = Regex("^#[0-9a-fA-F]{6}$")
+
+        /**
+         * Null unless [AccountColor.light] is a `#rrggbb`. A missing or malformed dark shade falls
+         * back to the light one, which is what a user's own colour is anyway.
+         */
+        fun from(json: JsonObject): AccountColor? {
+            fun hex(key: String) =
+                (json[key] as? JsonPrimitive)
+                    ?.takeIf { it.isString }
+                    ?.content
+                    ?.takeIf { HEX.matches(it) }
+                    ?.lowercase()
+
+            val light = hex("color") ?: return null
+
+            return AccountColor(light = light, dark = hex("darkColor") ?: light)
+        }
+    }
 }
 
 @Serializable
@@ -352,16 +400,13 @@ data class SubmissionCapability(
 }
 
 /**
- * The per-account calendar limits, from whichever calendars URN the session is read through.
+ * The per-account calendar limits, from the draft's account capability (draft-ietf-jmap-calendars
+ * §1.5).
  *
- * Under plMail's vendor URN, [maxEventsInGet] is **not** core's `maxObjectsInGet`, and the gap is
- * the point: that server allows 500 objects in a general get and 100 events, because expanding a
- * recurring series is far more work than reading a row. A client that chunked its hydration by the
- * core limit would have every calendar request refused there.
- *
- * Under the IETF URN the draft gives a client no calendar limit to obey, so the server holds its
- * calendar gets to core's `maxObjectsInGet` and that is what [fromIetf] reads. Nor does the draft
- * publish a [materialisedHorizon]; it is left empty, which the app already treats as "unknown".
+ * The draft gives a client no calendar limit to obey, so the server holds its calendar gets to
+ * core's `maxObjectsInGet` and that is what [from] reads. [materialisedHorizon] is a plMail key in
+ * the draft's object; a server that publishes none leaves it empty, which the app already treats as
+ * "unknown".
  */
 data class CalendarsCapability(
     val maxEventsInGet: Int = 100,
@@ -371,40 +416,23 @@ data class CalendarsCapability(
     val materialisedHorizon: MaterialisedHorizon = MaterialisedHorizon(),
 ) {
     companion object {
-        fun from(json: JsonObject): CalendarsCapability {
-            val defaults = CalendarsCapability()
-
-            fun int(key: String, fallback: Int) =
-                (json[key] as? JsonPrimitive)?.content?.toIntOrNull() ?: fallback
-
+        fun from(json: JsonObject, core: CoreCapability): CalendarsCapability {
+            val defaults = MaterialisedHorizon()
             val horizon = json["materialisedHorizon"] as? JsonObject
 
             return CalendarsCapability(
-                maxEventsInGet = int("maxEventsInGet", defaults.maxEventsInGet),
-                maxEventsInSet = int("maxEventsInSet", defaults.maxEventsInSet),
-                mayCreateCalendar =
-                    (json["mayCreateCalendar"] as? JsonPrimitive)?.content?.toBoolean()
-                        ?: defaults.mayCreateCalendar,
-                materialisedHorizon =
-                    MaterialisedHorizon(
-                        past =
-                            (horizon?.get("past") as? JsonPrimitive)?.content
-                                ?: defaults.materialisedHorizon.past,
-                        future =
-                            (horizon?.get("future") as? JsonPrimitive)?.content
-                                ?: defaults.materialisedHorizon.future,
-                    ),
-            )
-        }
-
-        /** The draft's account capability (draft-ietf-jmap-calendars §1.5), and core's limits. */
-        fun fromIetf(json: JsonObject, core: CoreCapability): CalendarsCapability =
-            CalendarsCapability(
                 maxEventsInGet = core.maxObjectsInGet,
                 maxEventsInSet = core.maxObjectsInSet,
                 mayCreateCalendar =
                     (json["mayCreateCalendar"] as? JsonPrimitive)?.booleanOrNull ?: false,
+                materialisedHorizon =
+                    MaterialisedHorizon(
+                        past = (horizon?.get("past") as? JsonPrimitive)?.content ?: defaults.past,
+                        future =
+                            (horizon?.get("future") as? JsonPrimitive)?.content ?: defaults.future,
+                    ),
             )
+        }
     }
 }
 
@@ -674,23 +702,44 @@ data class PushCapability(
 }
 
 /**
- * The four public values Android's `FirebaseOptions.Builder` needs, published by the server.
+ * The public values Android's `FirebaseOptions.Builder` needs, published by the server.
  *
  * The normal Android arrangement — a `google-services.json` processed at build time — cannot work
  * for plMail: one APK serves every installation and every installation has its own Firebase
  * project. So the server publishes these and the client builds `FirebaseOptions` at runtime,
  * against whatever instance this install is signed into.
  *
- * All four ship inside every Firebase app's APK and are public by nature. The service-account key
- * that can actually *send* never leaves the server.
+ * All of them ship inside every Firebase app's APK and are public by nature. The service-account
+ * key that can actually *send* never leaves the server.
  */
 data class FcmConfig(
     val projectId: String,
     val applicationId: String,
     val apiKey: String,
     val senderId: String,
+    /**
+     * The Android package the four values above were registered against, or empty from a server
+     * that does not publish it.
+     *
+     * **Not an input to `FirebaseOptions`** — it is the one value here that exists to be compared
+     * rather than used. Firebase binds a `mobilesdk_app_id` to one Android package and refuses a
+     * registration from any other, so an instance whose project registers a package no plMail build
+     * uses is complete, valid and undeliverable: the server reports it live, and the failure
+     * happens inside Google with nothing in the four values to hint at it. With this, the client
+     * can say which package was registered and which one it is — see `PushUnavailable`'s
+     * `PACKAGE_MISMATCH`.
+     *
+     * Empty is not a mismatch. A server older than this field publishes nothing, and treating its
+     * silence as a wrong package would break FCM on every instance that works today.
+     */
+    val packageName: String = "",
 ) {
-    /** Whether all four values are present. A partial config cannot initialise Firebase. */
+    /**
+     * Whether the four values Firebase needs are present. A partial config cannot initialise it.
+     *
+     * [packageName] is deliberately not part of this: it is a diagnostic, it is absent from older
+     * servers, and a config without it is still one Firebase can be built from.
+     */
     val isComplete: Boolean
         get() =
             projectId.isNotBlank() &&
@@ -707,6 +756,7 @@ data class FcmConfig(
                 applicationId = value("applicationId"),
                 apiKey = value("apiKey"),
                 senderId = value("senderId"),
+                packageName = value("packageName"),
             )
         }
     }

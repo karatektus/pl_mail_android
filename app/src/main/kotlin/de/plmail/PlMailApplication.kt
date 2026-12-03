@@ -3,8 +3,16 @@ package de.plmail
 import android.app.Application
 import android.content.Context
 import androidx.lifecycle.ProcessLifecycleOwner
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.svg.SvgDecoder
 import dagger.hilt.android.HiltAndroidApp
 import de.plmail.core.data.AppLocaleOverride
+import de.plmail.core.data.ContactPhotoFetcher
+import de.plmail.core.data.ContactsRepository
+import de.plmail.core.data.SenderPictureFetcher
+import de.plmail.core.data.SenderPictures
 import javax.inject.Inject
 
 /**
@@ -33,11 +41,33 @@ import javax.inject.Inject
  * runs on a cold start is one flow subscription and, almost always, nothing else at all.
  */
 @HiltAndroidApp
-class PlMailApplication : Application() {
+class PlMailApplication : Application(), SingletonImageLoader.Factory {
 
     @Inject lateinit var presence: ForegroundPresence
 
     @Inject lateinit var icons: LauncherIconSync
+
+    @Inject lateinit var shortcuts: SeparateAppShortcuts
+
+    @Inject lateinit var senderPictures: SenderPictures
+
+    @Inject lateinit var contacts: ContactsRepository
+
+    /**
+     * The app's one image loader, which draws sender pictures (#118) and contact photos (#117).
+     *
+     * Asked for lazily, on the first avatar with a picture — after [onCreate], so the injected
+     * fields are set. The pictures come through [SenderPictureFetcher] rather than the loader's own
+     * network stack, because they need the account's credential and its pinned transport.
+     */
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader.Builder(context)
+            .components {
+                add(SenderPictureFetcher.Factory(senderPictures))
+                add(ContactPhotoFetcher.Factory(contacts))
+                add(SvgDecoder.Factory())
+            }
+            .build()
 
     /**
      * The third exception, and the one that has to run before everything else.
@@ -62,5 +92,6 @@ class PlMailApplication : Application() {
         ProcessLifecycleOwner.get().lifecycle.addObserver(presence)
 
         icons.start()
+        shortcuts.start()
     }
 }

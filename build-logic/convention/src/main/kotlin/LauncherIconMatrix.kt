@@ -104,6 +104,30 @@ internal object LauncherIconMatrix {
             get() = if (isDefault) "@mipmap/ic_launcher" else "@mipmap/$resource"
     }
 
+    /**
+     * The separate apps, by the name their templates, resources and labels go by. See `SeparateApp`
+     * in `:core:data`; the generated table names its entries by upper-casing these.
+     */
+    val SEPARATE_APPS = listOf("calendar", "tasks", "contacts")
+
+    /**
+     * The motif whose paints the separate apps wear. Their icons are this seal with the app's own
+     * glyph in place of the letters, so they belong with the product's default icon on sight and
+     * take the colourway the user picked for whichever icon they wear.
+     */
+    const val SEPARATE_APP_MOTIF = DEFAULT_MOTIF
+
+    /** One separate app in one paint, and the names it goes by in the manifest and in resources. */
+    data class SeparateAppIcon(val app: String, val paint: String, val alias: String) {
+        /** `ic_launcher_calendar_ocean`: the adaptive icon, and the stem of its two layers. */
+        val resource: String
+            get() = "ic_launcher_${app}_${paint.resourceName()}"
+
+        /** The activity behind the alias, which owns the app's task. */
+        val activity: String
+            get() = ".${app.pascal()}Activity"
+    }
+
     /** `tools/logo-paints.json`, parsed and checked. */
     fun readTable(file: File): List<Motif> {
         @Suppress("UNCHECKED_CAST") val root = JsonSlurper().parse(file) as Map<String, Any?>
@@ -215,6 +239,28 @@ internal object LauncherIconMatrix {
      */
     fun alias(namespace: String, motif: String, paint: String): String =
         "$namespace.LogoLauncher" + (if (motif == PL) "" else motif.pascal()) + paint.pascal()
+
+    /** Every separate app in every paint of [SEPARATE_APP_MOTIF], in manifest order. */
+    fun separateAppIcons(motifs: List<Motif>, namespace: String): List<SeparateAppIcon> {
+        val seal = motifs.single { it.wire == SEPARATE_APP_MOTIF }
+
+        return SEPARATE_APPS.flatMap { app ->
+            seal.paints.keys.map { paint ->
+                SeparateAppIcon(app, paint, separateAppAlias(namespace, app, paint))
+            }
+        }
+    }
+
+    /**
+     * `de.plmail.CalendarLauncher` in the seal's own colours, `de.plmail.CalendarLauncherOcean` in
+     * the rest.
+     *
+     * The original keeps the bare name because that is what the calendar's one alias was called
+     * before there were paints: a phone with it switched on keeps its icon through the update, and
+     * the next sync repaints it.
+     */
+    fun separateAppAlias(namespace: String, app: String, paint: String): String =
+        "$namespace.${app.pascal()}Launcher" + (if (paint == ORIGINAL) "" else paint.pascal())
 
     // ------------------------------------------------------------------ painting
 
@@ -398,13 +444,18 @@ internal object LauncherIconMatrix {
 
     // ------------------------------------------------------------------- the rest
 
-    fun adaptiveIcon(icon: Icon, background: String, monochrome: String, header: String): String =
+    fun adaptiveIcon(
+        resource: String,
+        background: String,
+        monochrome: String,
+        header: String,
+    ): String =
         listOf(
                 "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
                 header,
                 "<adaptive-icon xmlns:android=\"$ANDROID\">",
                 "    <background android:drawable=\"$background\" />",
-                "    <foreground android:drawable=\"@drawable/${icon.resource}_foreground\" />",
+                "    <foreground android:drawable=\"@drawable/${resource}_foreground\" />",
                 "    <monochrome android:drawable=\"$monochrome\" />",
                 "</adaptive-icon>",
             )
@@ -424,7 +475,11 @@ internal object LauncherIconMatrix {
      * (`PostValidator.reOrderActivityAlias`), because the platform's parser resolves a target only
      * against activities it has already read.
      */
-    fun manifest(icons: List<Icon>, comment: List<String>): String = buildString {
+    fun manifest(
+        icons: List<Icon>,
+        separateApps: List<SeparateAppIcon>,
+        comment: List<String>,
+    ): String = buildString {
         append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n")
         append("<manifest xmlns:android=\"$ANDROID\">\n")
         append("    <application>\n")
@@ -448,15 +503,42 @@ internal object LauncherIconMatrix {
             append("            </intent-filter>\n")
             append("        </activity-alias>\n")
         }
+        // The separate apps' aliases: the shape of the one the calendar had in the main manifest,
+        // whose comment explains it, once per paint. Every one starts disabled; the settings
+        // toggle enables the one in the paint the mail's icon is wearing.
+        separateApps.forEach { icon ->
+            append('\n')
+            append("        <activity-alias\n")
+            append("            android:name=\"${icon.alias}\"\n")
+            append("            android:enabled=\"false\"\n")
+            append("            android:exported=\"true\"\n")
+            append("            android:icon=\"@mipmap/${icon.resource}\"\n")
+            append("            android:label=\"@string/${icon.app}_app_name\"\n")
+            append("            android:roundIcon=\"@mipmap/${icon.resource}\"\n")
+            append("            android:targetActivity=\"${icon.activity}\">\n")
+            append("            <intent-filter>\n")
+            append("                <action android:name=\"android.intent.action.MAIN\" />\n")
+            append(
+                "                <category android:name=\"android.intent.category.LAUNCHER\" />\n"
+            )
+            append("            </intent-filter>\n")
+            append("        </activity-alias>\n")
+        }
         append("    </application>\n</manifest>\n")
     }
 
-    fun kotlinTable(icons: List<Icon>, namespace: String, header: String): String = buildString {
+    fun kotlinTable(
+        icons: List<Icon>,
+        separateApps: List<SeparateAppIcon>,
+        namespace: String,
+        header: String,
+    ): String = buildString {
         fun entry(icon: Icon) =
             "LauncherIcon(\"${icon.motif}\", \"${icon.paint}\", \"${icon.alias}\")"
 
         append(header).append('\n')
         append("package $namespace\n\n")
+        append("import de.plmail.core.data.SeparateApp\n\n")
         append("/** The icon a fresh install wears, and the one the manifest enables. */\n")
         append("internal val DEFAULT_LAUNCHER_ICON: LauncherIcon =\n")
         append("    ${entry(icons.single { it.isDefault })}\n\n")
@@ -466,6 +548,16 @@ internal object LauncherIconMatrix {
         append("internal val LAUNCHER_ICONS: List<LauncherIcon> =\n")
         append("    listOf(\n")
         icons.forEach { append("        ").append(entry(it)).append(",\n") }
+        append("    )\n\n")
+        append(
+            "/** Every separate app's icon in every paint, one per alias, in manifest order. */\n"
+        )
+        append("internal val SEPARATE_APP_ICONS: List<SeparateAppIcon> =\n")
+        append("    listOf(\n")
+        separateApps.forEach { icon ->
+            append("        SeparateAppIcon(SeparateApp.${icon.app.uppercase(Locale.ROOT)}, ")
+            append("\"${icon.paint}\", \"${icon.alias}\", R.mipmap.${icon.resource}),\n")
+        }
         append("    )\n")
     }
 

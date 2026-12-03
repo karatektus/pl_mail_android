@@ -510,7 +510,7 @@ inherits it from there. That inheritance is the mechanism rather than a workarou
   `MainActivity`, `:app` catches what falls through and clears `isCalendaring`, which puts the mail
   list back. In the calendar task nothing catches it, so the activity finishes and the task ends.
   Adding a handler is what would break the requirement.
-- **Disabling closes the task first.** `AppCalendarLauncherIcon.setEnabled(false)` walks
+- **Disabling closes the task first.** `AppSeparateAppIcons.setEnabled(false)` walks
   `ActivityManager.getAppTasks()` and calls `finishAndRemoveTask()` on the calendar's before it
   disables the component, so switching the icon off cannot leave a recents card that relaunches into
   a component that no longer resolves. The platform may well do this itself on the package-changed
@@ -522,7 +522,7 @@ inherits it from there. That inheritance is the mechanism rather than a workarou
   than `DEFAULT` on purpose — they read alike today and would stop doing so the moment somebody
   edited the manifest.
 - **The icon is a sibling, not a second icon.** Same 108 canvas, same group transform, same 5.5
-  stroke with round caps and joins, same four brand colours, same `@color/ic_launcher_background`;
+  stroke with round caps and joins, same four brand colours, same off-white tile (since replaced: the separate apps now wear the wax seal in the mail icon's paint);
   only the geometry is new, a page with two binder rings, a header rule and three date dots. The
   monochrome layer drops the dots, because tinted to one colour a header rule plus three dots becomes
   five bars in a box and reads as a form. The safe-circle arithmetic is redone in the file's own
@@ -534,12 +534,12 @@ inherits it from there. That inheritance is the mechanism rather than a workarou
   says that the icon may take a moment to appear because some launchers only notice on their next
   reload.
 
-**Tests.** `CalendarLauncherManifestTest` reads the *merged* manifest — found through the
+**Tests.** `SeparateAppManifestTest` reads the *merged* manifest — found through the
 `com/android/tools/test_config.properties` AGP writes onto the unit-test classpath, so it runs once
 per variant and both flavours are checked rather than assumed to match — and pins the alias's enabled
 and exported flags, its target, its MAIN + LAUNCHER filter, that its label and icon are its own,
 that the calendar's affinity is `:calendar` and differs from the mail's, and that the alias is
-declared after the activity it targets. `CalendarLauncherIconTest` runs the switch against
+declared after the activity it targets. `SeparateAppIconsTest` runs the switch against
 Robolectric's real component-enabled table. Both are in `:app`, which gains Robolectric and
 `testOptions.unitTests.isIncludeAndroidResources` for them.
 
