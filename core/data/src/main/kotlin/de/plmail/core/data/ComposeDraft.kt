@@ -57,6 +57,11 @@ data class ComposeDraft(
      * cannot be patched: every save replaces it with a new one and moves the old one to Trash.
      */
     val savedSealed: Boolean = false,
+    /**
+     * The size images go out at (#100). Original by default. Applies to every image in the draft
+     * this phone still has the file of, and to images added after it was picked.
+     */
+    val imageSize: ImageSize = ImageSize.ORIGINAL,
 ) {
     /**
      * Whether saving means creating a new message rather than patching the one that exists.
@@ -69,7 +74,7 @@ data class ComposeDraft(
 
     /** Whether the next patch has to carry the attachment set. */
     val attachmentsChanged: Boolean
-        get() = attachments != savedAttachments
+        get() = attachments != savedAttachments || attachments.any { it.needsResizing(imageSize) }
 
     val hasRecipients: Boolean
         get() = to.isNotEmpty() || cc.isNotEmpty() || bcc.isNotEmpty()
@@ -125,7 +130,32 @@ data class StagedAttachment(
     val uri: String? = null,
     /** Set once the bytes are on the server. Opaque; never parsed. */
     val blobId: String? = null,
-)
+    /**
+     * The longest side [blobId] was made for (#100), null for the file as it is. A different choice
+     * uploads the image again, from the original this phone kept at [uri].
+     */
+    val sizedFor: Int? = null,
+    /**
+     * The original's type and name where the server's copy differs (#100): a HEIC photo sent as a
+     * JPEG is listed as one, and going back to Original sends the HEIC again.
+     */
+    val sourceType: String? = null,
+    val sourceName: String? = null,
+) {
+    /** The type of the file at [uri]. */
+    val originalType: String
+        get() = sourceType ?: type
+
+    val originalName: String
+        get() = sourceName ?: name
+
+    /** Whether the server's copy is not at [size], and the original is here to make it from. */
+    fun needsResizing(size: ImageSize): Boolean =
+        uri != null &&
+            ImageScaler.isScalable(originalType) &&
+            blobId != null &&
+            sizedFor != size.maxSide
+}
 
 /** One address the user may send as. */
 data class SendIdentity(

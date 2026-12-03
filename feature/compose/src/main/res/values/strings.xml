@@ -253,4 +253,11 @@
     <string name="compose_crypto_policy_auto">Auto</string>
     <string name="compose_crypto_policy_note">Saved for these addresses from now on. Auto encrypts when everyone has a key.</string>
     <string name="compose_crypto_policy_failed">Could not save the encryption setting: %1$s</string>
+    <!-- Image size (#100). -->
+    <string name="compose_image_size">Image size</string>
+    <string name="compose_image_original">Original</string>
+    <string name="compose_image_large">Large (2048 px)</string>
+    <string name="compose_image_medium">Medium (1280 px)</string>
+    <string name="compose_image_small">Small (800 px)</string>
+    <string name="compose_attachments_total">%1$s in all</string>
 </resources>

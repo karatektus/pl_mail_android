@@ -45,9 +45,11 @@ import de.plmail.jmap.protocol.SubmissionCapability
 import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
 /**
  * Saving, sending and discarding what the composer is holding.
@@ -380,12 +382,16 @@ constructor(
         }
 
         if (draft.needsCreate) {
-            val uploaded = upload(client, accountId, draft.attachments)
+            val uploaded = upload(client, accountId, draft.attachments, draft.imageSize)
             val created = create(client, accountId, draft, uploaded)
+            val attached =
+                readBack(client, accountId, created).keepingOriginals(draft.attachments, draft)
 
-            return draft
-                .copy(emailId = created, attachments = readBack(client, accountId, created))
-                .let { it.copy(savedAttachments = it.attachments) }
+            return draft.copy(
+                emailId = created,
+                attachments = attached,
+                savedAttachments = attached,
+            )
         }
 
         if (!draft.attachmentsChanged) {
@@ -393,11 +399,12 @@ constructor(
             return draft
         }
 
-        val uploaded = upload(client, accountId, draft.attachments)
+        val uploaded = upload(client, accountId, draft.attachments, draft.imageSize)
 
         update(client, accountId, draft, attachments = uploaded)
 
-        val attached = readBack(client, accountId, draft.emailId!!)
+        val attached =
+            readBack(client, accountId, draft.emailId!!).keepingOriginals(draft.attachments, draft)
 
         return draft.copy(attachments = attached, savedAttachments = attached)
     }
@@ -433,10 +440,16 @@ constructor(
 
         val files =
             draft.attachments.map { attachment ->
+                val content = contentOf(client, accountId, attachment)
+                // A picked image at the chosen size (#100); one only on the server stays as it is.
+                val scaled =
+                    if (attachment.uri != null) scaled(content, attachment, draft.imageSize)
+                    else null
+
                 OutgoingFile(
-                    attachment.name,
-                    attachment.type,
-                    contentOf(client, accountId, attachment),
+                    scaled?.name ?: attachment.originalName,
+                    scaled?.type ?: attachment.originalType,
+                    scaled?.bytes ?: content,
                 )
             }
 
@@ -486,6 +499,47 @@ constructor(
             savedSealed = true,
         )
     }
+
+    /**
+     * [bytes], the original of [attachment], at [size] (#100); null where they go as they are. A
+     * photo that fails to scale is sent as it is rather than not at all.
+     */
+    private suspend fun scaled(
+        bytes: ByteArray,
+        attachment: StagedAttachment,
+        size: ImageSize,
+    ): ScaledImage? {
+        val side = size.maxSide ?: return null
+
+        return withContext(Dispatchers.Default) {
+            runCatching {
+                ImageScaler.scale(
+                    bytes,
+                    attachment.originalType,
+                    attachment.originalName,
+                    side,
+                )
+            }
+                .getOrNull()
+        }
+    }
+
+    /**
+     * What [attachments] come to at [size] (#100), for the composer to show beside the choice: each
+     * image scaled to learn its size, the rest as they are. Images whose file is gone count as they
+     * were.
+     */
+    suspend fun sizeAt(attachments: List<StagedAttachment>, size: ImageSize): Long =
+        attachments.sumOf { attachment ->
+            if (attachment.uri == null || !ImageScaler.isScalable(attachment.originalType)) {
+                return@sumOf attachment.size
+            }
+
+            val bytes =
+                withContext(Dispatchers.IO) { bytesOf(attachment) } ?: return@sumOf attachment.size
+
+            scaled(bytes, attachment, size)?.bytes?.size?.toLong() ?: bytes.size.toLong()
+        }
 
     /**
      * The bytes of an attachment going into an encrypted message: a picked file, a decrypted one,
@@ -979,17 +1033,21 @@ constructor(
         client: JmapClient,
         accountId: AccountId,
         staged: List<StagedAttachment>,
+        imageSize: ImageSize,
     ): List<DraftAttachment> = staged.map { attachment ->
         // Already on the server: re-sending the id re-attaches the same
         // bytes, so reopening a draft does not make the user pick its files
         // again — and does not re-upload megabytes over someone's uplink.
-        attachment.blobId?.let { existing ->
-            return@map DraftAttachment(
-                blobId = BlobId(existing),
-                type = attachment.type,
-                name = attachment.name,
-            )
-        }
+        // Unless it is an image at another size than the one now chosen (#100).
+        attachment.blobId
+            ?.takeUnless { attachment.needsResizing(imageSize) }
+            ?.let { existing ->
+                return@map DraftAttachment(
+                    blobId = BlobId(existing),
+                    type = attachment.type,
+                    name = attachment.name,
+                )
+            }
 
         val bytes =
             bytesOf(attachment)
@@ -998,7 +1056,15 @@ constructor(
                         "deleted since you attached it."
                 )
 
-        val blob = client.upload(bytes, attachment.type, accountId)
+        // Scaled from the original every time, never from an earlier smaller copy (#100).
+        val scaled = scaled(bytes, attachment, imageSize)
+
+        val blob =
+            client.upload(
+                scaled?.bytes ?: bytes,
+                scaled?.type ?: attachment.originalType,
+                accountId,
+            )
 
         DraftAttachment(
             blobId = BlobId(blob.blobId),
@@ -1006,7 +1072,7 @@ constructor(
             // name: it stores what it was sent and echoes that back, and
             // disagreeing with it here achieves nothing.
             type = blob.type,
-            name = attachment.name,
+            name = scaled?.name ?: attachment.originalName,
         )
     }
 
@@ -1151,6 +1217,37 @@ private fun String.withSignatureMarker(): String =
  * Inline parts are dropped: a `cid:` image belongs to the body that references it, and listing it
  * as an attachment shows the user a file they never attached and cannot meaningfully remove.
  */
+/**
+ * The server's attachments, still pointing at the files this phone attached them from (#100).
+ *
+ * The server lists them in the order they were sent. Matched by position, and only where the counts
+ * agree: a list that disagrees is taken as the server has it, which costs the way back to Original
+ * for those images and nothing else.
+ */
+internal fun List<StagedAttachment>.keepingOriginals(
+    sent: List<StagedAttachment>,
+    draft: ComposeDraft,
+): List<StagedAttachment> {
+    if (size != sent.size) return this
+
+    return zip(sent) { saved, source ->
+        if (source.uri == null) {
+            saved.copy(sizedFor = source.sizedFor)
+        } else {
+            saved.copy(
+                uri = source.uri,
+                sizedFor =
+                    draft.imageSize.maxSide?.takeIf {
+                        ImageScaler.isScalable(source.originalType)
+                    },
+                // The original's own type and name, for the next scaling to start from.
+                sourceType = source.originalType.takeIf { it != saved.type },
+                sourceName = source.originalName.takeIf { it != saved.name },
+            )
+        }
+    }
+}
+
 internal fun List<de.plmail.jmap.mail.EmailBodyPart>.toStaged(): List<StagedAttachment> =
     filterNot {
         it.isInline
