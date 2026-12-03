@@ -1,22 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The themed layer for the calendar icon: the same page with its colour taken
-  out, for the same reason ic_launcher_monochrome is a separate file and not the
-  foreground reused. The launcher tints this wholesale, so handing it four brand
-  colours would mean their hues fighting a filter that overwrites them anyway,
-  and the result differs per launcher.
-
-  Geometry, scale and translate are identical to
-  ic_launcher_calendar_foreground, so the themed and the coloured icon sit at
-  exactly the same size and place. See that file for why the numbers are what
-  they are. Black is a placeholder the system replaces.
-
-  One departure from the coloured version, and it is the whole reason a
-  monochrome layer gets looked at separately. Tinted to a single colour, the
-  header rule and the three dates stop being two kinds of mark and become five
-  bars inside a box, which reads as a form rather than a calendar. The dates are
-  therefore dropped here and only the rings, the page and the header survive.
-  That silhouette is what says "calendar" when there is one colour to say it in.
+  The calendar app's themed-icon layer: ic_launcher_wax_seal_monochrome's seal
+  outline around the glyph of app/src/launcher/companion/calendar.xml. One colour;
+  the platform paints it.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -25,43 +11,25 @@
     android:viewportHeight="108">
 
     <group
-        android:scaleX="1.2"
-        android:scaleY="1.2"
-        android:translateX="18.6"
-        android:translateY="25.2">
+        android:scaleX="1.45"
+        android:scaleY="1.45"
+        android:translateX="19.2"
+        android:translateY="19.2">
 
-        <path
-            android:fillColor="#00000000"
-            android:pathData="M17,10 L42,10 Q47.5,10 47.5,15.5 L47.5,33.5 Q47.5,39 42,39 L17,39 Q11.5,39 11.5,33.5 L11.5,15.5 Q11.5,10 17,10 Z"
-            android:strokeColor="#000000"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round"
-            android:strokeWidth="5.5" />
-
-        <path
-            android:fillColor="#00000000"
-            android:pathData="M14.25,18.5 L44.75,18.5"
-            android:strokeColor="#000000"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round"
-            android:strokeWidth="5.5" />
-
-        <path
-            android:fillColor="#00000000"
-            android:pathData="M21,4.5 L21,10"
-            android:strokeColor="#000000"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round"
-            android:strokeWidth="5.5" />
-
-        <path
-            android:fillColor="#00000000"
-            android:pathData="M38,4.5 L38,10"
-            android:strokeColor="#000000"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round"
-            android:strokeWidth="5.5" />
+        <path android:pathData="M24.00 4.80 Q29.80 2.36 33.60 7.37 Q39.84 8.16 40.63 14.40 Q45.64 18.20 43.20 24.00 Q45.64 29.80 40.63 33.60 Q39.84 39.84 33.60 40.63 Q29.80 45.64 24.00 43.20 Q18.20 45.64 14.40 40.63 Q8.16 39.84 7.37 33.60 Q2.36 29.80 4.80 24.00 Q2.36 18.20 7.37 14.40 Q8.16 8.16 14.40 7.37 Q18.20 2.36 24.00 4.80 Z" android:strokeColor="#000000" android:strokeWidth="2.2" android:strokeLineJoin="round" />
+        <group android:translateX="24" android:translateY="24">
+            <group android:scaleX="0.56" android:scaleY="0.56">
+                <group android:translateX="-24" android:translateY="-24">
+                    <path android:pathData="M13,12 L35,12 Q40,12 40,17 L40,36 Q40,41 35,41 L13,41 Q8,41 8,36 L8,17 Q8,12 13,12 Z" android:strokeColor="#000000" android:strokeWidth="6.6" android:strokeLineCap="round" android:strokeLineJoin="round" />
+                    <path android:pathData="M8,21 L40,21" android:strokeColor="#000000" android:strokeWidth="6.6" android:strokeLineCap="round" android:strokeLineJoin="round" />
+                    <path android:pathData="M16,6 L16,12" android:strokeColor="#000000" android:strokeWidth="6.6" android:strokeLineCap="round" android:strokeLineJoin="round" />
+                    <path android:pathData="M32,6 L32,12" android:strokeColor="#000000" android:strokeWidth="6.6" android:strokeLineCap="round" android:strokeLineJoin="round" />
+                    <path android:pathData="M16,31 L16.01,31" android:strokeColor="#000000" android:strokeWidth="6.6" android:strokeLineCap="round" android:strokeLineJoin="round" />
+                    <path android:pathData="M24,31 L24.01,31" android:strokeColor="#000000" android:strokeWidth="6.6" android:strokeLineCap="round" android:strokeLineJoin="round" />
+                    <path android:pathData="M32,31 L32.01,31" android:strokeColor="#000000" android:strokeWidth="6.6" android:strokeLineCap="round" android:strokeLineJoin="round" />
+                </group>
+            </group>
+        </group>
 
     </group>
-
 </vector>

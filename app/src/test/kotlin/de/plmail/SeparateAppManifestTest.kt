@@ -1,15 +1,12 @@
 package de.plmail
 
 import de.plmail.AppSeparateAppIcons.Companion.activity
-import de.plmail.AppSeparateAppIcons.Companion.alias
 import de.plmail.core.data.SeparateApp
 import java.io.File
 import java.util.Properties
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import org.w3c.dom.Element
 
@@ -61,66 +58,80 @@ class SeparateAppManifestTest {
     private val applicationId: String by lazy { manifest.getAttribute("package") }
 
     @Test
-    fun `each alias exists and is off until asked for`() = forEachApp { app ->
-        val alias = alias(app)
+    fun `every app has an alias in every paint of the seal`() {
+        val paints = LauncherIcon.all.filter { it.motif == SEAL }.map { it.paint }.toSet()
 
-        // Absent means default, and the default for a component with an intent
-        // filter is enabled -- which would ship a second icon to every install.
-        assertEquals(
-            "false",
-            alias.android("enabled"),
-            "$app: the alias must be disabled in the manifest; the settings toggle enables it",
-        )
-
-        // The launcher is another app, so this one has to be true. It is the
-        // alias's flag that the permission check reads, which is why the
-        // activity behind it can stay unexported.
-        assertEquals("true", alias.android("exported"), "$app")
-
-        assertEquals(
-            app.activity.name,
-            alias.android("targetActivity"),
-            "$app: the alias must point at the activity that owns its task",
-        )
-    }
-
-    @Test
-    fun `each alias is a launcher entry in its own right`() = forEachApp { app ->
-        val filters =
-            alias(app).children("intent-filter").map { filter ->
-                filter.children("action").map { it.android("name") } to
-                    filter.children("category").map { it.android("name") }
-            }
-
-        assertTrue(
-            filters.any { (actions, categories) ->
-                "android.intent.action.MAIN" in actions &&
-                    "android.intent.category.LAUNCHER" in categories
-            },
-            "$app: the alias must carry MAIN + LAUNCHER or no launcher will draw it: $filters",
-        )
-    }
-
-    @Test
-    fun `each alias carries its own label and its own icon`() {
-        val aliases = SeparateApp.entries.map(::alias)
-
-        // Resolved to resource references rather than literals at this stage,
-        // so what is asserted is that each has its own and not the app's, and
-        // not one another's.
-        aliases.forEach { alias ->
-            assertNotNull(alias.android("label"))
-            assertNotEquals(
-                "@string/app_name",
-                alias.android("label"),
-                "a second icon labelled plMail is two icons called plMail",
+        forEachApp { app ->
+            assertEquals(
+                paints,
+                SeparateAppIcon.all.filter { it.app == app }.map { it.paint }.toSet(),
+                "$app",
             )
-            assertNotEquals("@mipmap/ic_launcher", alias.android("icon"))
-            assertNotEquals("@mipmap/ic_launcher_round", alias.android("roundIcon"))
         }
 
-        assertEquals(aliases.size, aliases.map { it.android("label") }.toSet().size)
-        assertEquals(aliases.size, aliases.map { it.android("icon") }.toSet().size)
+        // And the table and the manifest agree, alias for alias, both ways.
+        assertEquals(
+            SeparateAppIcon.all.map { it.alias }.toSet(),
+            separateAliases().map { it.android("name") }.toSet(),
+        )
+    }
+
+    @Test
+    fun `the calendar in the seal's own colours keeps the alias name it shipped with`() {
+        // A phone that switched the calendar icon on before there were paints has
+        // CalendarLauncher enabled, stored against that name. Renamed, the icon
+        // would vanish in the update.
+        assertEquals(
+            "$NAMESPACE.CalendarLauncher",
+            SeparateAppIcon.of(SeparateApp.CALENDAR, LauncherIcon.ORIGINAL).alias,
+        )
+    }
+
+    @Test
+    fun `every alias is off until asked for, exported, and opens its app`() {
+        SeparateAppIcon.all.forEach { icon ->
+            val alias = alias(icon)
+
+            // Absent means default, and the default for a component with an intent
+            // filter is enabled -- which would ship a second icon to every install.
+            assertEquals("false", alias.android("enabled"), icon.alias)
+
+            // The launcher is another app, so this one has to be true. It is the
+            // alias's flag that the permission check reads, which is why the
+            // activity behind it can stay unexported.
+            assertEquals("true", alias.android("exported"), icon.alias)
+
+            assertEquals(icon.app.activity.name, alias.android("targetActivity"), icon.alias)
+
+            val filters =
+                alias.children("intent-filter").map { filter ->
+                    filter.children("action").map { it.android("name") } to
+                        filter.children("category").map { it.android("name") }
+                }
+            assertTrue(
+                filters.any { (actions, categories) ->
+                    "android.intent.action.MAIN" in actions &&
+                        "android.intent.category.LAUNCHER" in categories
+                },
+                "${icon.alias} must carry MAIN + LAUNCHER or no launcher will draw it: $filters",
+            )
+        }
+    }
+
+    @Test
+    fun `every alias carries its app's label and an icon of its own`() {
+        SeparateAppIcon.all.forEach { icon ->
+            val alias = alias(icon)
+            val app = icon.app.name.lowercase()
+
+            assertEquals("@string/${app}_app_name", alias.android("label"), icon.alias)
+            assertEquals(
+                "@mipmap/ic_launcher_${app}_${icon.paint.replace('-', '_')}",
+                alias.android("icon"),
+                icon.alias,
+            )
+            assertEquals(alias.android("icon"), alias.android("roundIcon"), icon.alias)
+        }
     }
 
     @Test
@@ -133,8 +144,6 @@ class SeparateAppManifestTest {
         // at install time: de.plmail:calendar for foss and
         // de.pluetzner.plmail:calendar for the other, with .debug folded in. Two
         // flavours side by side on one device therefore cannot share a task.
-        // Asserted as literals because the expansion is the platform's and
-        // happens well after this file is written.
         assertEquals(listOf(":calendar", ":tasks", ":contacts"), affinities)
 
         // The mail keeps the default, which is the applicationId itself, and no
@@ -146,54 +155,56 @@ class SeparateAppManifestTest {
             val activity = activity(app.activity.name)
 
             // singleTask, so each icon brings its own task forward rather than
-            // stacking a second copy, and the affinity above is what keeps "its
-            // own" true.
+            // stacking a second copy.
             assertEquals("singleTask", activity.android("launchMode"), "$app")
 
-            // Not exported. The launcher never names it -- it names the alias,
-            // and the alias's own exported flag is what is checked.
+            // Not exported. The launcher names an alias, or a shortcut this app
+            // published, and both start it as this app.
             assertEquals("false", activity.android("exported"), "$app")
         }
     }
 
     @Test
-    fun `each alias is declared after the activity it targets`() = forEachApp { app ->
-        // A manifest requirement rather than a style: the merger and the
-        // platform both resolve targetActivity against what has already been
-        // read, and an alias above its target is a build that fails somewhere
-        // less obvious than here.
+    fun `every alias is declared after the activity it targets`() {
+        // The platform's parser resolves targetActivity only against activities
+        // it has already read. The aliases arrive from an overlay, and the merger
+        // moves each after its target; this is what says it still does.
         val components = application().children().map { it.tagName to it.android("name") }
-        val target = components.indexOf("activity" to app.activity.name)
-        val alias = components.indexOf("activity-alias" to app.alias)
 
-        assertTrue(target in 0..<alias, "$app: expected the activity before the alias")
+        SeparateAppIcon.all.forEach { icon ->
+            val target = components.indexOf("activity" to icon.app.activity.name)
+            val alias = components.indexOf("activity-alias" to icon.alias)
+
+            assertTrue(target in 0..<alias, "${icon.alias}: expected the activity before it")
+        }
     }
 
     @Test
     fun `the aliases belong to this build's application id`() {
         // The aliases' class names are fixed to the namespace while the package
         // they are switched under is the applicationId. This suite runs once per
-        // variant, so this is where the two are seen to differ on the flavours
-        // where they do -- on google they do not even share a prefix.
+        // variant, so this is where the two are seen to differ.
         assertEquals(BuildConfig.APPLICATION_ID, applicationId)
-        forEachApp { app ->
-            assertTrue(app.alias.startsWith("$NAMESPACE."), "expected $app under $NAMESPACE")
+        SeparateAppIcon.all.forEach { icon ->
+            assertTrue(icon.alias.startsWith("$NAMESPACE."), "expected ${icon.alias} under it")
         }
     }
 
     private fun forEachApp(check: (SeparateApp) -> Unit) = SeparateApp.entries.forEach(check)
 
+    private fun separateAliases(): List<Element> =
+        application().children("activity-alias").filter { alias ->
+            SeparateApp.entries.any { alias.android("targetActivity") == it.activity.name }
+        }
+
     private fun application(): Element =
         manifest.children("application").singleOrNull()
             ?: error("expected exactly one <application> in the merged manifest")
 
-    /**
-     * The alias by the name [AppSeparateAppIcons] switches at runtime. Found by that name, so this
-     * is also what keeps the constants and the manifest from drifting apart.
-     */
-    private fun alias(app: SeparateApp): Element =
-        application().children("activity-alias").singleOrNull { it.android("name") == app.alias }
-            ?: error("no <activity-alias> named ${app.alias}")
+    /** The alias by the name [AppSeparateAppIcons] switches at runtime. */
+    private fun alias(icon: SeparateAppIcon): Element =
+        application().children("activity-alias").singleOrNull { it.android("name") == icon.alias }
+            ?: error("no <activity-alias> named ${icon.alias}")
 
     private fun activity(name: String): Element =
         application().children("activity").singleOrNull { it.android("name") == name }
@@ -217,6 +228,9 @@ class SeparateAppManifestTest {
          * debug build and differ in the other three.
          */
         const val NAMESPACE = "de.plmail"
+
+        /** The motif whose paints the separate apps wear. */
+        const val SEAL = "wax-seal"
 
         /**
          * A path and not a dotted name. The file is `test_config.properties` inside the

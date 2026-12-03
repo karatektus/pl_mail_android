@@ -114,17 +114,39 @@ class LauncherIconScreenshotTest {
 
     @Test
     fun calendar() {
-        capture("icon-calendar", R.drawable.ic_launcher_calendar_foreground)
+        capture(
+            "icon-calendar",
+            R.drawable.ic_launcher_calendar_original_foreground,
+            colour = R.color.ic_launcher_calendar_original_background,
+        )
     }
 
     @Test
     fun tasks() {
-        capture("icon-tasks", R.drawable.ic_launcher_tasks_foreground)
+        capture(
+            "icon-tasks",
+            R.drawable.ic_launcher_tasks_original_foreground,
+            colour = R.color.ic_launcher_tasks_original_background,
+        )
+    }
+
+    /** A separate app in another paint: the seal's colours follow, the glyph stays. */
+    @Test
+    fun `tasks in ocean`() {
+        capture(
+            "icon-tasks-ocean",
+            R.drawable.ic_launcher_tasks_ocean_foreground,
+            colour = R.color.ic_launcher_tasks_ocean_background,
+        )
     }
 
     @Test
     fun contacts() {
-        capture("icon-contacts", R.drawable.ic_launcher_contacts_foreground)
+        capture(
+            "icon-contacts",
+            R.drawable.ic_launcher_contacts_original_foreground,
+            colour = R.color.ic_launcher_contacts_original_background,
+        )
     }
 
     /** Flat: one colour, seven strokes. The control. See the class docblock. */
@@ -217,7 +239,7 @@ class LauncherIconScreenshotTest {
         name: String,
         foreground: Int,
         background: Color? = null,
-        colour: Int = R.color.ic_launcher_background,
+        colour: Int = R.color.ic_launcher_pl_berry_background,
         tile: Int? = null,
     ) {
         compose.setContent {

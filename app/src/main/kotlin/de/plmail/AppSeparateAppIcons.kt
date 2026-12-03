@@ -3,7 +3,9 @@ package de.plmail
 import android.app.ActivityManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -15,8 +17,11 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The `CalendarLauncher`, `TasksLauncher` and `ContactsLauncher` aliases, switched through
- * `PackageManager`.
+ * The separate apps' launcher aliases, switched through `PackageManager`.
+ *
+ * Each app has an alias per paint of the wax seal ([SeparateAppIcon.all]). "On" means exactly one
+ * of them is enabled, the one in the paint the mail's icon is wearing; "off" means none. [follow]
+ * keeps an app that is on in step when the mail's icon changes.
  *
  * This lives in `:app` because it is the only module that can name a component in `:app`'s
  * manifest. See that manifest for why each alias exists and why the task it opens is a separate
@@ -25,38 +30,92 @@ import javax.inject.Singleton
 @Singleton
 class AppSeparateAppIcons
 @Inject
-constructor(@param:ApplicationContext private val context: Context) : SeparateAppIcons {
-
-    private fun alias(app: SeparateApp) = ComponentName(context.packageName, app.alias)
+constructor(
+    @param:ApplicationContext private val context: Context,
+    private val launcherIcon: AppLauncherIcon,
+) : SeparateAppIcons {
 
     /**
-     * The system's answer, not ours.
+     * The system's answer, not ours: whether any of [app]'s aliases is a launcher entry.
      *
-     * `DEFAULT` means nobody has overridden the manifest, and the manifest says `enabled="false"`,
-     * so it folds into "off" along with an explicit `DISABLED`. Only an explicit `ENABLED` is on.
-     * Reading it this way is what lets the manifest keep the default in one place rather than
-     * having it restated here as a constant that could drift from it.
+     * Every alias is `enabled="false"` in the manifest, so `DEFAULT` is off, and the launcher's own
+     * question answers that without being told — see [showing].
      */
-    override fun isEnabled(app: SeparateApp): Boolean =
-        context.packageManager.getComponentEnabledSetting(alias(app)) ==
-            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+    override fun isEnabled(app: SeparateApp): Boolean = showing().any { it.app == app }
 
     /**
-     * Adds or removes the icon, and tidies Recents on the way out.
+     * Adds or removes [app]'s icon, and tidies Recents on the way out.
+     *
+     * On: the alias in the mail's current paint is enabled **before** any other of the app's is
+     * disabled, for the reason `AppLauncherIcon.wear` gives — never an instant with no entry.
+     *
+     * Off: the task is closed **before** the components are disabled, so the removal runs while the
+     * component the task is rooted at still resolves. See [closeTask].
      *
      * `DONT_KILL_APP` because the alternative is the system stopping our process to apply a
      * component change — which, from a settings screen, is the app vanishing under the finger that
-     * just flipped a switch. Nothing in this process is holding state that depends on the alias, so
-     * there is nothing that has to be restarted for the change to be true.
-     *
-     * The task is closed **before** the component is disabled, so the removal runs while the
-     * component the task is rooted at still resolves. See [closeTask].
+     * just flipped a switch.
      */
     override fun setEnabled(app: SeparateApp, enabled: Boolean) {
-        if (!enabled) closeTask(app)
+        if (enabled) {
+            wear(current(app))
+        } else {
+            closeTask(app)
+            showing().filter { it.app == app }.forEach { set(it, enabled = false) }
+        }
+    }
 
+    /**
+     * Repaints every separate app that is on to [paint], after the mail's icon changed.
+     *
+     * A no-op for apps that are off, and for apps already wearing it — which is nearly always, so
+     * no package change is broadcast on a sync that changed nothing.
+     */
+    fun follow(paint: String) {
+        val on = showing().map { it.app }.toSet()
+
+        on.forEach { app -> wear(SeparateAppIcon.of(app, paint)) }
+    }
+
+    /** [app]'s icon in the paint the mail's icon is wearing now: what it shows when switched on. */
+    fun current(app: SeparateApp): SeparateAppIcon =
+        SeparateAppIcon.of(app, (launcherIcon.worn() ?: LauncherIcon.Default).paint)
+
+    private fun wear(icon: SeparateAppIcon) {
+        val showing = showing().filter { it.app == icon.app }
+        if (showing == listOf(icon)) return
+
+        if (icon !in showing) set(icon, enabled = true)
+        showing.filter { it != icon }.forEach { set(it, enabled = false) }
+    }
+
+    /**
+     * The separate-app aliases the system is offering a launcher entry for, found with the
+     * launcher's own question — the same one, and for the same reasons, as `AppLauncherIcon`'s.
+     */
+    private fun showing(): List<SeparateAppIcon> {
+        val launcher =
+            Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_LAUNCHER)
+                .setPackage(context.packageName)
+        val packages = context.packageManager
+        val entries =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packages.queryIntentActivities(launcher, PackageManager.ResolveInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION") packages.queryIntentActivities(launcher, 0)
+            }
+
+        return entries.mapNotNull { SeparateAppIcon.byAlias(it.activityInfo?.name) }.distinct()
+    }
+
+    /**
+     * The package half from the applicationId, the class half from the namespace: see
+     * `AppLauncherIcon.component` for why the two must not be built the same way.
+     */
+    private fun set(icon: SeparateAppIcon, enabled: Boolean) {
         context.packageManager.setComponentEnabledSetting(
-            alias(app),
+            ComponentName(context.packageName, icon.alias),
             if (enabled) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
             else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
             PackageManager.DONT_KILL_APP,
@@ -70,29 +129,19 @@ constructor(@param:ApplicationContext private val context: Context) : SeparateAp
      * package change, and the activity manager does clean up activities of disabled components when
      * it sees one; what it does with a *finished* task still sitting in Recents is less certain,
      * and it is launcher and OEM specific besides. The failure mode if nothing does it is a dead
-     * card: an app in the recents list that relaunches into a component that no longer resolves,
-     * which on most builds is a flash of nothing and on some is a toast about the app not being
-     * installed.
+     * card: an app in the recents list that relaunches into a component that no longer resolves.
      *
      * `getAppTasks` returns only this app's own tasks and needs no permission, and
      * `finishAndRemoveTask` is the documented way to do both halves at once. Wrapped in a
-     * `runCatching` because the task can go away between being listed and being finished, and a
-     * settings toggle must not crash over a race with the window manager.
-     *
-     * The root is matched against both names on purpose. A task started through an alias records
-     * the alias in its base intent, while the activity that was actually instantiated is the target
-     * — so which of the two names the task depends on a detail of the platform's own bookkeeping,
-     * and accepting either costs one comparison.
+     * `runCatching` because the task can go away between being listed and being finished.
      */
     private fun closeTask(app: SeparateApp) {
         val activities = context.getSystemService(ActivityManager::class.java) ?: return
 
         activities.appTasks
             .filter { task ->
-                // Nullable, and it means the task went away between being listed
-                // and being asked about. Nothing to close, and nothing worth
-                // guessing about: a task that cannot say what it is rooted at is
-                // not one to finish on suspicion.
+                // Null means the task went away between being listed and being
+                // asked about: nothing to close.
                 val info = task.taskInfo ?: return@filter false
 
                 isTaskOf(app, info.baseIntent.component) || isTaskOf(app, info.baseActivity)
@@ -102,26 +151,7 @@ constructor(@param:ApplicationContext private val context: Context) : SeparateAp
 
     internal companion object {
 
-        /**
-         * The alias, spelled out rather than derived.
-         *
-         * `android:name=".CalendarLauncher"` in the manifest resolves against the module's
-         * **namespace**, `de.plmail`, and not against the applicationId — which carries a flavour
-         * suffix (`.google`) and a build-type one (`.debug`) and is therefore the wrong thing to
-         * build a class name from. The package name at runtime is right for the first half of the
-         * component and wrong for the second, which is exactly the mistake these constants exist to
-         * make impossible. `SeparateAppManifestTest` asserts them against the merged manifest, so
-         * the two cannot drift apart unnoticed.
-         */
-        val SeparateApp.alias: String
-            get() =
-                when (this) {
-                    SeparateApp.CALENDAR -> "de.plmail.CalendarLauncher"
-                    SeparateApp.TASKS -> "de.plmail.TasksLauncher"
-                    SeparateApp.CONTACTS -> "de.plmail.ContactsLauncher"
-                }
-
-        /** The activity behind the alias, which owns the task. */
+        /** The activity behind the app's aliases, which owns its task. */
         val SeparateApp.activity: Class<*>
             get() =
                 when (this) {
@@ -130,9 +160,15 @@ constructor(@param:ApplicationContext private val context: Context) : SeparateAp
                     SeparateApp.CONTACTS -> ContactsActivity::class.java
                 }
 
-        /** Whether a task rooted at [root] is [app]'s, by either of its two names. */
+        /**
+         * Whether a task rooted at [root] is [app]'s: by the activity, or by any of its aliases. A
+         * task started through an alias records the alias in its base intent, while the activity
+         * actually instantiated is the target, so either can be what the platform reports.
+         */
         fun isTaskOf(app: SeparateApp, root: ComponentName?): Boolean =
-            root != null && (root.className == app.alias || root.className == app.activity.name)
+            root != null &&
+                (root.className == app.activity.name ||
+                    SeparateAppIcon.byAlias(root.className)?.app == app)
     }
 }
 

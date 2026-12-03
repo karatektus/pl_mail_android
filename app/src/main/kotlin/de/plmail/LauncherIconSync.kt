@@ -45,6 +45,8 @@ class LauncherIconSync
 @Inject
 constructor(
     private val icon: AppLauncherIcon,
+    private val separateApps: AppSeparateAppIcons,
+    private val shortcuts: SeparateAppShortcuts,
     private val appearances: AppearanceRepository,
     @param:ApplicationScope private val scope: CoroutineScope,
 ) {
@@ -86,7 +88,14 @@ constructor(
                     // default, on every install that has never been told
                     // otherwise -- and `wear` is a no-op when that is already
                     // what is on the home screen. See LauncherIcon.resolve.
-                    icon.wear(LauncherIcon.resolve(state.motif, state.paint, state.style))
+                    val worn = LauncherIcon.resolve(state.motif, state.paint, state.style)
+                    icon.wear(worn)
+
+                    // The separate apps wear the mail's paint, and the long-press
+                    // shortcuts hang off the alias just enabled. Both are no-ops
+                    // when nothing moved, which is nearly every read.
+                    separateApps.follow(worn.paint)
+                    shortcuts.publish()
                 }
         }
     }

@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="calendar_app_name">Agenda plMail</string>
-    <string name="tasks_app_name">Tâches plMail</string>
-    <string name="contacts_app_name">Contacts plMail</string>
     <string name="unlock_title">Ouvrir votre courrier chiffré</string>
     <string name="unlock_subtitle">Confirmez votre identité pour utiliser vos clés sur cet appareil</string>
 </resources>

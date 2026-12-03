@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The tasks app's icon: the wax seal, with a box with a tick in it pressed into it where the
+  seal has PL. A template, not a resource, painted once per paint of the
+  wax-seal motif in tools/logo-paints.json (its parts are wax, ring and mark),
+  so the separate apps wear the colours of the icon the user picked.
+
+  The seal, the ring and every transform are motif/wax-seal.xml's, unchanged.
+  The glyph is drawn on the same 48 grid as the PL mark, scaled 0.56 about the
+  centre, with the mark's 6.6 stroke and round caps, so it has the letters'
+  weight. Every painted point stays inside the ring: the furthest is about
+  13.4 seal units from the centre with half a stroke, against the ring's 14.1.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:paint="urn:plmail:paint"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <group
+        android:scaleX="1.45"
+        android:scaleY="1.45"
+        android:translateX="19.2"
+        android:translateY="19.2">
+
+        <path android:pathData="M24.00 4.80 Q29.80 2.36 33.60 7.37 Q39.84 8.16 40.63 14.40 Q45.64 18.20 43.20 24.00 Q45.64 29.80 40.63 33.60 Q39.84 39.84 33.60 40.63 Q29.80 45.64 24.00 43.20 Q18.20 45.64 14.40 40.63 Q8.16 39.84 7.37 33.60 Q2.36 29.80 4.80 24.00 Q2.36 18.20 7.37 14.40 Q8.16 8.16 14.40 7.37 Q18.20 2.36 24.00 4.80 Z" paint:fill="wax" paint:stroke="wax" android:strokeWidth="1.5" android:strokeLineJoin="round" />
+        <path android:pathData="M9,24 A15,15 0 1,1 39,24 A15,15 0 1,1 9,24 Z" paint:stroke="ring" android:strokeWidth="1.8" />
+        <group android:translateX="24" android:translateY="24">
+            <group android:scaleX="0.56" android:scaleY="0.56">
+                <group android:translateX="-24" android:translateY="-24">
+                    <path android:pathData="M13,8 L35,8 Q40,8 40,13 L40,35 Q40,40 35,40 L13,40 Q8,40 8,35 L8,13 Q8,8 13,8 Z" paint:stroke="mark" android:strokeWidth="6.6" android:strokeLineCap="round" android:strokeLineJoin="round" />
+                    <path android:pathData="M15.5,24.5 L21.5,30.5 L32.5,17.5" paint:stroke="mark" android:strokeWidth="6.6" android:strokeLineCap="round" android:strokeLineJoin="round" />
+                </group>
+            </group>
+        </group>
+
+    </group>
+</vector>

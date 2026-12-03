@@ -47,6 +47,8 @@ class PlMailApplication : Application(), SingletonImageLoader.Factory {
 
     @Inject lateinit var icons: LauncherIconSync
 
+    @Inject lateinit var shortcuts: SeparateAppShortcuts
+
     @Inject lateinit var senderPictures: SenderPictures
 
     @Inject lateinit var contacts: ContactsRepository
@@ -90,5 +92,6 @@ class PlMailApplication : Application(), SingletonImageLoader.Factory {
         ProcessLifecycleOwner.get().lifecycle.addObserver(presence)
 
         icons.start()
+        shortcuts.start()
     }
 }
