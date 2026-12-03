@@ -179,4 +179,11 @@
     <string name="templates_date_weeks">Wochen</string>
     <string name="templates_date_months">Monate</string>
     <string name="templates_date_format">Geschrieben als</string>
+    <!-- Per-recipient encryption defaults, under the lock (#109). -->
+    <string name="compose_crypto_policy_title">Mails verschlüsseln an</string>
+    <string name="compose_crypto_policy_on">An</string>
+    <string name="compose_crypto_policy_off">Aus</string>
+    <string name="compose_crypto_policy_auto">Auto</string>
+    <string name="compose_crypto_policy_note">Ab jetzt für diese Adressen gespeichert. Auto verschlüsselt, wenn alle einen Schlüssel haben.</string>
+    <string name="compose_crypto_policy_failed">Die Verschlüsselungseinstellung konnte nicht gespeichert werden: %1$s</string>
 </resources>

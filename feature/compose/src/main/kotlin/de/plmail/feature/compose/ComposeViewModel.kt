@@ -472,6 +472,9 @@ constructor(
     /**
      * The lock in the app bar (#9): from the automatic choice to the opposite of what it would do,
      * then between on and off. It does not go back to automatic, as in the web app.
+     *
+     * It also opens the panel of per-recipient defaults beneath it (#109), when there is anybody to
+     * set one for; tapping elsewhere closes it, and nothing in it needs confirming.
      */
     fun toggleEncryption() = _state.update { state ->
         val next =
@@ -482,7 +485,56 @@ constructor(
                 EncryptionMode.OFF -> EncryptionMode.ON
             }
 
-        state.copy(encryptionMode = next, isSaved = false)
+        state.copy(
+            encryptionMode = next,
+            isSaved = false,
+            isPolicyPanelOpen = state.policyRecipients.isNotEmpty(),
+        )
+    }
+
+    fun closePolicyPanel() = _state.update { it.copy(isPolicyPanelOpen = false) }
+
+    /**
+     * Stores whether mail to [email] is encrypted from now on (#109): `always`, `never` or `auto`.
+     * Shown at once and saved at once; the message goes back to automatic so that it follows the
+     * choice just made, as on the web. A refusal puts the old default back and says so.
+     */
+    fun setRecipientPolicy(email: String, encrypt: String) {
+        val known = _state.value.recipientKeys as? RecipientKeys.Known ?: return
+        val address = email.trim().lowercase()
+        val before = known.byAddress[address] ?: return
+        if (before.encrypt == encrypt) return
+
+        fun withPolicy(policy: String) = _state.update { state ->
+            val current = state.recipientKeys as? RecipientKeys.Known ?: return@update state
+            val entry = current.byAddress[address] ?: return@update state
+
+            state.copy(
+                recipientKeys =
+                    current.copy(
+                        byAddress = current.byAddress + (address to entry.copy(encrypt = policy))
+                    )
+            )
+        }
+
+        withPolicy(encrypt)
+        _state.update { it.copy(encryptionMode = EncryptionMode.AUTO, isSaved = false) }
+
+        viewModelScope.launch {
+            runCatching { compose.setRecipientPolicy(address, encrypt) }
+                .onSuccess { stored -> if (stored != encrypt) withPolicy(stored) }
+                .onFailure { failure ->
+                    withPolicy(before.encrypt)
+                    _state.update {
+                        it.copy(
+                            error =
+                                ComposeError.PolicyFailed(
+                                    failure.message ?: failure::class.java.simpleName
+                                )
+                        )
+                    }
+                }
+        }
     }
 
     // ------------------------------------------------------------- suggestions

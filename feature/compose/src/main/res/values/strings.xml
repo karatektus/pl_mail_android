@@ -246,4 +246,11 @@
     <string name="templates_date_weeks">weeks</string>
     <string name="templates_date_months">months</string>
     <string name="templates_date_format">Written as</string>
+    <!-- Per-recipient encryption defaults, under the lock (#109). -->
+    <string name="compose_crypto_policy_title">Encrypt mail to</string>
+    <string name="compose_crypto_policy_on">On</string>
+    <string name="compose_crypto_policy_off">Off</string>
+    <string name="compose_crypto_policy_auto">Auto</string>
+    <string name="compose_crypto_policy_note">Saved for these addresses from now on. Auto encrypts when everyone has a key.</string>
+    <string name="compose_crypto_policy_failed">Could not save the encryption setting: %1$s</string>
 </resources>
