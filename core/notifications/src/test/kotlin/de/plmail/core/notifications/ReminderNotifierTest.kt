@@ -45,6 +45,8 @@ class ReminderNotifierTest {
         override fun openCalendar(day: java.time.LocalDate?): PendingIntent =
             broadcast("calendar:$day")
 
+        override fun openTask(taskId: String): PendingIntent = broadcast("task:$taskId")
+
         private fun broadcast(key: String): PendingIntent {
             val context = ApplicationProvider.getApplicationContext<Context>()
 
@@ -135,5 +137,23 @@ class ReminderNotifierTest {
         val tap = assertNotNull(posted().single().contentIntent)
 
         assertEquals("calendar:2026-10-16", shadowOf(tap).savedIntent.action)
+    }
+
+    /** A task's reminder names its task, and a tap opens that task rather than the calendar. */
+    @Test
+    fun `a task's reminder opens the task`() = runTest {
+        notifier.onReminder(
+            Reminder(
+                title = "Pay rent",
+                body = "Due 2026-12-03",
+                tag = "task/42/2026-12-03T08:00:00Z",
+                url = "/tasks",
+                taskId = "42",
+            )
+        )
+
+        val tap = assertNotNull(posted().single().contentIntent)
+
+        assertEquals("task:42", shadowOf(tap).savedIntent.action)
     }
 }

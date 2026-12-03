@@ -70,4 +70,5 @@
     <string name="tasks_editor_discard">Discard</string>
     <string name="tasks_editor_keep_editing">Keep editing</string>
     <string name="tasks_editor_done">Done</string>
+    <string name="tasks_reminder_gone">This task is no longer there.</string>
 </resources>

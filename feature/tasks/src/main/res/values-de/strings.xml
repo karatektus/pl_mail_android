@@ -70,4 +70,5 @@
     <string name="tasks_editor_discard">Verwerfen</string>
     <string name="tasks_editor_keep_editing">Weiter bearbeiten</string>
     <string name="tasks_editor_done">Fertig</string>
+    <string name="tasks_reminder_gone">Diese Aufgabe gibt es nicht mehr.</string>
 </resources>
