@@ -1,9 +1,9 @@
 package de.plmail.core.data
 
+import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
-import android.media.ExifInterface
 import java.io.ByteArrayOutputStream
 
 /**
@@ -28,6 +28,9 @@ class ScaledImage(val bytes: ByteArray, val type: String, val name: String)
  * EXIF stay on the phone. JPEG stays JPEG, PNG and WebP keep their format, and HEIC, which not
  * every recipient opens, becomes a JPEG. GIF is left alone: scaling one keeps a single frame.
  */
+// The platform ExifInterface, not AndroidX's: from API 24 it reads a stream and every
+// orientation, and minSdk is 31, so the library would add a dependency and nothing else.
+@SuppressLint("ExifInterface")
 object ImageScaler {
 
     private const val JPEG_QUALITY = 85
@@ -126,28 +129,29 @@ object ImageScaler {
     private fun bare(type: String): String = type.substringBefore(';').trim().lowercase()
 
     private fun orientationOf(bytes: ByteArray): Int = runCatching {
-        ExifInterface(bytes.inputStream())
+        android.media
+            .ExifInterface(bytes.inputStream())
             .getAttributeInt(
-                ExifInterface.TAG_ORIENTATION,
-                ExifInterface.ORIENTATION_NORMAL,
+                android.media.ExifInterface.TAG_ORIENTATION,
+                android.media.ExifInterface.ORIENTATION_NORMAL,
             )
     }
-        .getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+        .getOrDefault(android.media.ExifInterface.ORIENTATION_NORMAL)
 
     private fun Bitmap.oriented(orientation: Int): Bitmap {
         val matrix = Matrix()
 
         when (orientation) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
-            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
-            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
-            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
-            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
-            ExifInterface.ORIENTATION_TRANSPOSE -> {
+            android.media.ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+            android.media.ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+            android.media.ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+            android.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+            android.media.ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+            android.media.ExifInterface.ORIENTATION_TRANSPOSE -> {
                 matrix.postRotate(90f)
                 matrix.postScale(-1f, 1f)
             }
-            ExifInterface.ORIENTATION_TRANSVERSE -> {
+            android.media.ExifInterface.ORIENTATION_TRANSVERSE -> {
                 matrix.postRotate(270f)
                 matrix.postScale(-1f, 1f)
             }
