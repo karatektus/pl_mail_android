@@ -160,4 +160,11 @@
     <string name="templates_date_weeks">semaines</string>
     <string name="templates_date_months">mois</string>
     <string name="templates_date_format">Format d’affichage</string>
+    <!-- Per-recipient encryption defaults, under the lock (#109). -->
+    <string name="compose_crypto_policy_title">Chiffrer les messages à</string>
+    <string name="compose_crypto_policy_on">Oui</string>
+    <string name="compose_crypto_policy_off">Non</string>
+    <string name="compose_crypto_policy_auto">Auto</string>
+    <string name="compose_crypto_policy_note">Enregistré pour ces adresses à partir de maintenant. Auto chiffre quand tout le monde a une clé.</string>
+    <string name="compose_crypto_policy_failed">Impossible d’enregistrer le réglage de chiffrement : %1$s</string>
 </resources>

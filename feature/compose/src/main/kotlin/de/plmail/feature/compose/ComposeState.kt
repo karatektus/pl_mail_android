@@ -11,6 +11,7 @@ import de.plmail.core.data.plan
 import de.plmail.jmap.mail.DraftComposer
 import de.plmail.jmap.mail.Email
 import de.plmail.jmap.mail.EmailAddress
+import de.plmail.jmap.methods.RecipientKey
 import de.plmail.jmap.protocol.SubmissionCapability
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -77,6 +78,8 @@ data class ComposeUiState(
      */
     val encryptionMode: EncryptionMode = EncryptionMode.AUTO,
     val recipientKeys: RecipientKeys? = null,
+    /** Whether the panel of per-recipient encryption defaults under the lock is open (#109). */
+    val isPolicyPanelOpen: Boolean = false,
     /**
      * A draft this device cannot open — sealed by the web app, or encrypted to keys that are not
      * here. Shown with what is known, and never saved or sent from here, which would replace it
@@ -112,6 +115,21 @@ data class ComposeUiState(
                 recipientKeys,
                 bcc = draft.bcc.mapNotNull { it.email },
             )
+
+    /**
+     * The recipients whose encryption default can be set from the lock's panel (#109): those with a
+     * key, as on the web. The server stores nothing for an address without one.
+     */
+    val policyRecipients: List<RecipientKey>
+        get() {
+            val known = recipientKeys as? RecipientKeys.Known ?: return emptyList()
+
+            return (draft.to + draft.cc + draft.bcc)
+                .mapNotNull { it.email?.trim()?.lowercase() }
+                .distinct()
+                .mapNotNull { known.byAddress[it] }
+                .filter { it.key != null }
+        }
 
     /** The lock on a recipient's chip, or null where encryption does not apply. */
     fun lockOf(address: EmailAddress): RecipientLock? {
@@ -234,6 +252,9 @@ sealed interface ComposeError {
 
     /** A schedule could not be called back — the server refused, or nothing answered. */
     data class CancelFailed(val message: String) : ComposeError
+
+    /** A recipient's encryption default could not be stored; it is back as it was. */
+    data class PolicyFailed(val message: String) : ComposeError
 
     /** The cancel arrived after the release. The mail has gone; nothing was undone. */
     data object AlreadySent : ComposeError

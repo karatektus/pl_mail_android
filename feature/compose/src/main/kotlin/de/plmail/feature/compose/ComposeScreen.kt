@@ -254,10 +254,20 @@ fun ComposeScreen(
                     }
 
                     if (state.encryption.available) {
-                        EncryptButton(
-                            isEncrypting = state.encryption.encrypt,
-                            onClick = viewModel::toggleEncryption,
-                        )
+                        // The panel is anchored to the lock it opens from.
+                        Box {
+                            EncryptButton(
+                                isEncrypting = state.encryption.encrypt,
+                                onClick = viewModel::toggleEncryption,
+                            )
+
+                            RecipientPolicyPanel(
+                                isOpen = state.isPolicyPanelOpen,
+                                recipients = state.policyRecipients,
+                                onDismiss = viewModel::closePolicyPanel,
+                                onChoose = viewModel::setRecipientPolicy,
+                            )
+                        }
                     }
 
                     IconButton(
@@ -752,6 +762,8 @@ private fun ComposeError.text(): String =
         is ComposeError.SaveFailed -> stringResource(R.string.compose_error_save_failed, message)
         is ComposeError.CancelFailed ->
             stringResource(R.string.compose_error_cancel_failed, message)
+        is ComposeError.PolicyFailed ->
+            stringResource(R.string.compose_crypto_policy_failed, message)
         ComposeError.AlreadySent -> stringResource(R.string.compose_error_already_sent)
         // Named, every one of them. A share that quietly arrives one file short
         // is the failure this whole path exists to make impossible, and a count

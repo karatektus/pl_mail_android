@@ -10,6 +10,7 @@ import de.plmail.jmap.mail.EmailAddress
 import de.plmail.jmap.methods.ContactKeyLookup
 import de.plmail.jmap.methods.ContactKeyLookupResult
 import de.plmail.jmap.methods.RecipientKey
+import de.plmail.jmap.methods.RecipientPolicySet
 import de.plmail.jmap.protocol.AccountId
 import de.plmail.jmap.protocol.Capability
 import de.plmail.jmap.protocol.RequestBuilder
@@ -221,6 +222,19 @@ constructor(
             inReplyTo = draft.inReplyTo.orEmpty().map(::bracketed),
             references = draft.references.orEmpty().map(::bracketed),
         )
+
+    /**
+     * Stores whether mail to [email] is encrypted from now on (#109): [encrypt] is one of
+     * [RecipientPolicySet.POLICIES]. Returns what the server stored; throws when it refused or
+     * could not be asked.
+     */
+    suspend fun setPolicy(email: String, encrypt: String): String {
+        val client = clients.current() ?: error("Not connected to a server.")
+        val request = RequestBuilder(using = Capability.USING_KEYS)
+        val call = request.add(RecipientPolicySet(email.trim().lowercase(), encrypt))
+
+        return client.send(request).result(call).encrypt
+    }
 
     private suspend fun lookup(
         client: JmapClient,

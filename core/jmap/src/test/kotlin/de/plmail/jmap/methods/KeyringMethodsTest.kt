@@ -6,6 +6,7 @@ import de.plmail.jmap.protocol.MethodResults
 import de.plmail.jmap.protocol.Session
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -57,6 +58,26 @@ class KeyringMethodsTest {
         assertFalse("accountId" in arguments)
         assertTrue("ids" in arguments)
         assertEquals(listOf("urn:ietf:params:jmap:core", Capability.KEYS), Capability.USING_KEYS)
+    }
+
+    @Test
+    fun `a recipient policy is one address and its choice, with no account id`() {
+        val method = RecipientPolicySet("ada@example.org", RecipientPolicySet.NEVER)
+        val arguments = method.arguments()
+
+        assertEquals("RecipientPolicy/set", method.name)
+        assertEquals(setOf("email", "encrypt"), arguments.keys)
+        assertEquals(
+            RecipientPolicy("ada@example.org", "never"),
+            method.decode(
+                MethodResults.JMAP_JSON,
+                MethodResults.JMAP_JSON.parseToJsonElement(
+                        """{"email":"ada@example.org","encrypt":"never"}"""
+                    )
+                    .jsonObject,
+            ),
+        )
+        assertFailsWith<IllegalArgumentException> { RecipientPolicySet("ada@example.org", "off") }
     }
 
     @Test

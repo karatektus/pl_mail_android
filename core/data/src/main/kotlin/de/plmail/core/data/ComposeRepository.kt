@@ -290,6 +290,10 @@ constructor(
         return sealing.keysFor(account.accountId, from, addresses, lookUp)
     }
 
+    /** See [OutgoingEncryption.setPolicy]. */
+    suspend fun setRecipientPolicy(email: String, encrypt: String): String =
+        sealing.setPolicy(email, encrypt)
+
     /** See [OutgoingEncryption.openKeys]. */
     suspend fun openSigningKeys(): Boolean = sealing.openKeys()
 

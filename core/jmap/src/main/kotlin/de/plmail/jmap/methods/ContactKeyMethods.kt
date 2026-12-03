@@ -169,3 +169,38 @@ data class LookupSender(
     val smime: String? = null,
     val keepsDecrypted: Boolean = false,
 )
+
+/**
+ * `RecipientPolicy/set` — whether mail to one address is encrypted from now on (#109, pl_mail#703):
+ * [encrypt] is `auto`, `always` or `never`, as [RecipientKey.encrypt] reads it back.
+ *
+ * Per user, so no `accountId`. The server answers `{email, encrypt}`, and `notFound` for an address
+ * it holds no key for: mail to that one goes unencrypted whatever is set.
+ */
+class RecipientPolicySet(private val email: String, private val encrypt: String) :
+    JmapMethod<RecipientPolicy> {
+
+    init {
+        require(encrypt in POLICIES) { "not a policy: $encrypt" }
+    }
+
+    override val name = "RecipientPolicy/set"
+
+    override fun arguments(): JsonObject = buildJsonObject {
+        put("email", email)
+        put("encrypt", encrypt)
+    }
+
+    override fun decode(json: Json, arguments: JsonObject): RecipientPolicy =
+        json.decodeFromJsonElement(RecipientPolicy.serializer(), arguments)
+
+    companion object {
+        const val AUTO = "auto"
+        const val ALWAYS = "always"
+        const val NEVER = "never"
+
+        val POLICIES = listOf(ALWAYS, NEVER, AUTO)
+    }
+}
+
+@Serializable data class RecipientPolicy(val email: String = "", val encrypt: String = "auto")
