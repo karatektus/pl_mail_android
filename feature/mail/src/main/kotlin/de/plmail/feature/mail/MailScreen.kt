@@ -57,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -74,10 +75,12 @@ import de.plmail.core.data.Label
 import de.plmail.core.data.MailAction
 import de.plmail.core.data.MailView
 import de.plmail.core.data.SwipeActions
+import de.plmail.core.data.WebPages
 import de.plmail.core.data.messagesShown
 import de.plmail.core.data.receivedShown
 import de.plmail.core.data.rowLabels
 import de.plmail.core.data.within
+import de.plmail.core.database.AccountEntity
 import de.plmail.core.database.ThreadEntity
 import de.plmail.core.designsystem.PaneTone
 import de.plmail.core.designsystem.PlMailBanner
@@ -159,6 +162,9 @@ fun MailScreen(
     val labels by viewModel.labels.collectAsStateWithLifecycle()
     val unreachable by viewModel.unreachable.collectAsStateWithLifecycle()
     val offline by viewModel.offline.collectAsStateWithLifecycle()
+    val attention by viewModel.attention.collectAsStateWithLifecycle()
+    val webAppBase by viewModel.webAppBase.collectAsStateWithLifecycle()
+    val uriHandler = LocalUriHandler.current
     val selection by viewModel.selection.collectAsStateWithLifecycle()
     val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
     // Empty on every list but Primary -- the ViewModel decides that, so this
@@ -171,6 +177,7 @@ fun MailScreen(
     // Whether a row should carry its account's mark: only where the list is
     // actually a merge, or every row would wear the same one.
     val isMerged by viewModel.isMerged.collectAsStateWithLifecycle()
+    val accounts by viewModel.accountsByKey.collectAsStateWithLifecycle()
     val swipes by viewModel.swipes.collectAsStateWithLifecycle()
     // Which rows keep their New badge. Held by the ViewModel rather than read
     // off each row, because drawing the row is what retires the marker -- see
@@ -404,6 +411,38 @@ fun MailScreen(
                     )
                 }
 
+            // An account the server says has stopped working (#121): reachable,
+            // answering, and receiving nothing. Without this the inbox simply goes
+            // quiet. The repair is an OAuth sign-in or a password form, both on the
+            // web, so the button goes there rather than to a screen of our own.
+            attention.forEach { account ->
+                PlMailBanner(
+                    text =
+                        when (account.kind) {
+                            "account_reconnect",
+                            "account_reconnect_weekly" ->
+                                stringResource(R.string.account_attention_reconnect, account.name)
+                            else -> stringResource(R.string.account_attention_generic, account.name)
+                        },
+                    tone = PaneTone.DANGER,
+                    modifier =
+                        Modifier.padding(
+                            horizontal = PlMailTheme.spacing.medium,
+                            vertical = PlMailTheme.spacing.small,
+                        ),
+                    action =
+                        webAppBase?.let { base ->
+                            {
+                                TextButton(
+                                    onClick = { uriHandler.openUri(base + WebPages.HEALTH) }
+                                ) {
+                                    Text(stringResource(R.string.fix_on_web))
+                                }
+                            }
+                        },
+                )
+            }
+
             PullToRefreshBox(
                 // Both phases, because the gesture is one gesture. The mediator's
                 // own refresh is over as soon as the first page has been
@@ -441,6 +480,7 @@ fun MailScreen(
                     selection = selection,
                     arrivals = arrivals,
                     isMerged = isMerged,
+                    accounts = accounts,
                     badgedNew = badgedNew,
                     swipes = swipes,
                     onMove = { thread -> viewModel.openMoveSheet(view, listOf(thread.target())) },
@@ -568,6 +608,8 @@ internal fun ThreadList(
     arrivals: List<CategoryArrivals>,
     /** Whether this list merges more than one account, so a row's account mark means something. */
     isMerged: Boolean,
+    /** Every account by key, for the colour of a row's account mark (#132). */
+    accounts: Map<String, AccountEntity> = emptyMap(),
     /**
      * The rows that carry a **New** badge, by uid.
      *
@@ -733,6 +775,7 @@ internal fun ThreadList(
                             },
                         isSelected = thread.uid in selection,
                         showsAccount = isMerged,
+                        account = accounts[thread.accountKey],
                         isNew = thread.uid in badgedNew || thread.isNew,
                         // Resolved per row rather than precomputed for the page:
                         // it is a set intersection over a list the sidebar already
@@ -752,6 +795,8 @@ internal fun ThreadList(
                         onAction = { action -> onAction(thread, action) },
                         onMove = { onMove(thread) },
                         swipes = swipes,
+                        // "Not spam" rather than archive, in Spam (#110).
+                        inSpam = viewing?.role == JUNK_ROLE,
                     )
 
                     // Between rows, never after the last one. Indented past the
@@ -1108,3 +1153,5 @@ private fun LazyPagingItems<ThreadEntity>.targetsFor(selection: Set<String>): Li
     (0 until itemCount).mapNotNull { peek(it) }.filter { it.uid in selection }.map { it.target() }
 
 private const val TRASH_ROLE = "trash"
+
+private const val JUNK_ROLE = "junk"

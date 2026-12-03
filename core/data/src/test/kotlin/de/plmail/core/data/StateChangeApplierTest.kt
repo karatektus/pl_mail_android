@@ -94,6 +94,35 @@ class StateChangeApplierTest {
         assertTrue(transport.requests.any { it.url.endsWith("/jmap/api") })
     }
 
+    /**
+     * #131: a conversation moved between inbox tabs on the web changes the Thread and no message,
+     * so the Email token is the one this device already has. Skipping on it left the conversation
+     * in Primary.
+     */
+    @Test
+    fun `a Thread state ahead of the device syncs even when the mail cursor is current`() =
+        runTest {
+            database.seedAccount(emailState = "s5", threadState = "t3")
+
+            val transport = quiet()
+            applier(transport)
+                .apply(mapOf(TEST_ACCOUNT_ID to mapOf("Email" to "s5", "Thread" to "t4")))
+
+            val api = transport.requests.filter { it.url.endsWith("/jmap/api") }
+            assertTrue(api.isNotEmpty(), "the tab move is only reachable through Thread/changes")
+            assertTrue(api.first().body!!.decodeToString().contains("Thread/changes"))
+        }
+
+    @Test
+    fun `a Thread state the device already has does not undo the skip`() = runTest {
+        database.seedAccount(emailState = "s5", threadState = "t4")
+
+        val transport = quiet()
+        applier(transport).apply(mapOf(TEST_ACCOUNT_ID to mapOf("Email" to "s5", "Thread" to "t4")))
+
+        assertEquals(0, transport.calls)
+    }
+
     /** Every account names the type when the unified inboxes move; one read answers them all. */
     @Test
     fun `the unified inboxes are read once however many accounts name them`() = runTest {
@@ -120,6 +149,38 @@ class StateChangeApplierTest {
         assertEquals(0, transport.calls, "nothing else moved")
     }
 
+    /**
+     * Tasks (#130) are read again when their state moved, and only then: a server that repeats
+     * every state on every push must not cost a task refresh per mail.
+     */
+    @Test
+    fun `tasks are read again only when their state moved`() = runTest {
+        database.seedAccount(emailState = "s5")
+        database.accounts().setTaskStates(testAccountKey, "l1", "t1")
+
+        var refreshed = 0
+        val transport = quiet()
+        val applier =
+            StateChangeApplier(
+                database,
+                syncStack(database, transport),
+                bodyPrefetcher(database, transport),
+                tasks = { refreshed++ },
+            )
+
+        applier.apply(
+            mapOf(TEST_ACCOUNT_ID to mapOf("Email" to "s5", "Task" to "t1", "TaskList" to "l1"))
+        )
+        assertEquals(0, refreshed, "both task cursors are where the push says")
+
+        applier.apply(mapOf(TEST_ACCOUNT_ID to mapOf("Email" to "s5", "Task" to "t2")))
+        assertEquals(1, refreshed)
+
+        applier.apply(mapOf(TEST_ACCOUNT_ID to mapOf("Email" to "s5", "TaskList" to "l2")))
+        assertEquals(2, refreshed)
+        assertEquals(0, transport.calls, "the mail was current throughout")
+    }
+
     // -- helpers -----------------------------------------------------------
 
     private suspend fun applier(transport: RecordingTransport) =
@@ -135,6 +196,15 @@ class StateChangeApplierTest {
 
     /** A server with nothing to report, so the only thing under test is whether it was asked. */
     private fun quiet(): RecordingTransport = RecordingTransport { request ->
+        // Thread/changes answered too where it is asked: an account that follows
+        // threads sends it beside Email/changes.
+        val threads =
+            if (request.body?.decodeToString()?.contains("Thread/changes") == true)
+                """,
+                  ["Thread/changes",
+                   {"accountId":"1","oldState":"t3","newState":"t4","hasMoreChanges":false,
+                    "created":[],"updated":[],"destroyed":[]},"c1"]"""
+            else ""
         val body =
             if (request.url.endsWith("/.well-known/jmap")) TEST_SESSION
             else
@@ -142,7 +212,7 @@ class StateChangeApplierTest {
                 {"sessionState":"s","methodResponses":[
                   ["Email/changes",
                    {"accountId":"1","oldState":"s5","newState":"s9","hasMoreChanges":false,
-                    "created":[],"updated":[],"destroyed":[]},"c0"]]}
+                    "created":[],"updated":[],"destroyed":[]},"c0"]$threads]}
                 """
 
         HttpResponse(200, mapOf("Content-Type" to "application/json"), body.encodeToByteArray())

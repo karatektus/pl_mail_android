@@ -3,7 +3,6 @@ package de.plmail.core.data
 import app.cash.turbine.test
 import de.plmail.core.database.PlMailDatabase
 import de.plmail.core.database.StoreKey
-import de.plmail.jmap.calendar.CalendarDialect
 import de.plmail.jmap.client.HttpRequest
 import de.plmail.jmap.protocol.CalendarEventId
 import de.plmail.jmap.testing.RecordingTransport
@@ -480,60 +479,6 @@ class CalendarRepositoryTest {
     }
 
     /**
-     * A server from before the IETF calendars URN is read just the same.
-     *
-     * It advertises only plMail's vendor URN and answers in plMail's earlier shape — `calendarId`,
-     * `recurrenceRules`, `seriesId`, `isRecurring` — and refuses a request that declares the IETF
-     * one. Every plMail released before that URN arrived is such a server, and a phone updated
-     * ahead of its server must not lose its calendar to the order the two were upgraded in.
-     */
-    @Test
-    fun `a server that speaks only the vendor calendars URN is still read`() = runTest {
-        val server = FakeCalendarServer(events = seededWeek(), dialect = CalendarDialect.PLMAIL)
-        val repository = calendarStack(database, calendarTransport(server))
-
-        val result = repository.refresh(week) as CalendarRefresh.Refreshed
-
-        assertEquals(1, result.requests)
-        assertEquals(
-            listOf("2026-08-03", "2026-08-05", "2026-08-07"),
-            database.calendarEvents().occurrencesOf(standupKey).map { it.date },
-        )
-        assertEquals(true, database.calendarEvents().byUid(standupKey)?.isRecurring)
-        assertEquals(testCalendarKey, database.calendarEvents().byUid(standupKey)?.calendarKey)
-    }
-
-    @Test
-    fun `a write to a vendor-only server is sent in its names`() = runTest {
-        val server = FakeCalendarServer(events = seededWeek(), dialect = CalendarDialect.PLMAIL)
-        var sent: JsonObject? = null
-
-        server.onSet = { arguments ->
-            sent = arguments["create"]!!.jsonObject.getValue("c1").jsonObject
-            createdEvent(id = "10999", dialect = CalendarDialect.PLMAIL)
-        }
-
-        val repository = calendarStack(database, calendarTransport(server))
-
-        repository.refresh(week)
-
-        val result =
-            repository.create(
-                calendarKey = testCalendarKey,
-                draft =
-                    EventDraft(
-                        title = "Zahnarzt",
-                        start = LocalDateTime.parse("2026-08-06T09:00:00"),
-                        duration = Duration.ofMinutes(30),
-                    ),
-            )
-
-        assertTrue(result is CalendarWriteResult.Applied, "was $result")
-        assertEquals(TEST_CALENDAR_ID, sent?.get("calendarId")?.jsonPrimitive?.content)
-        assertFalse(sent!!.containsKey("calendarIds"))
-    }
-
-    /**
      * An edit of a recurring series goes to the series id, never to an occurrence's.
      *
      * `CalendarEvent/set` refuses an occurrence id by name — `invalidArguments`, pointing at
@@ -824,10 +769,7 @@ class CalendarRepositoryTest {
      */
     @Test
     fun `a window past the horizon is clamped and reported as possibly incomplete`() = runTest {
-        // Vendor-only, because only that URN publishes the horizon asserted on
-        // below; the IETF one has nothing to say it with, and the clamp is the
-        // client's own line either way.
-        val server = FakeCalendarServer(events = seededWeek(), dialect = CalendarDialect.PLMAIL)
+        val server = FakeCalendarServer(events = seededWeek())
         val repository = calendarStack(database, calendarTransport(server))
 
         val far = CalendarWindow(LocalDate.of(2027, 7, 1), LocalDate.of(2027, 9, 1))
@@ -1615,10 +1557,10 @@ class CalendarRepositoryTest {
         val days = (0 until 120).map { start.plusDays(it.toLong()) }.toSet()
 
         val server =
-            // Vendor-only: a hundred a page is that URN's maxEventsInGet. Under
-            // the IETF one a get takes core's 500, and these would fit on one.
+            // A hundred a page, as a server publishing a lower maxObjectsInGet
+            // would answer; at the usual 500 these would fit on one.
             FakeCalendarServer(
-                dialect = CalendarDialect.PLMAIL,
+                maxObjectsInGet = 100,
                 events =
                     mutableListOf(
                         recurring(
@@ -1649,9 +1591,9 @@ class CalendarRepositoryTest {
         assertEquals(days.map { it.toString() }.sorted(), cached.map { it.date }.sorted())
     }
 
-    /** Under the IETF URN a get takes core's `maxObjectsInGet`, so the same quarter is one page. */
+    /** A get takes core's `maxObjectsInGet`, so at 500 the same quarter is one page. */
     @Test
-    fun `under the IETF URN a get is held to core's limit rather than a hundred`() = runTest {
+    fun `a get is held to core's limit rather than a hundred`() = runTest {
         val start = LocalDate.of(2026, 8, 3)
         val days = (0 until 120).map { start.plusDays(it.toLong()) }.toSet()
 
@@ -1683,10 +1625,10 @@ class CalendarRepositoryTest {
         val days = (0 until 120).map { start.plusDays(it.toLong()) }.toSet()
 
         val server =
-            // Vendor-only: a hundred a page is that URN's maxEventsInGet. Under
-            // the IETF one a get takes core's 500, and these would fit on one.
+            // A hundred a page, as a server publishing a lower maxObjectsInGet
+            // would answer; at the usual 500 these would fit on one.
             FakeCalendarServer(
-                dialect = CalendarDialect.PLMAIL,
+                maxObjectsInGet = 100,
                 events =
                     mutableListOf(
                         recurring(

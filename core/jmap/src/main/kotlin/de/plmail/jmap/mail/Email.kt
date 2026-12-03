@@ -85,6 +85,14 @@ data class Email(
      */
     val replyFrom: Identity? = null,
     /**
+     * The picture the web shows beside the sender (pl_mail#639), as a path on this server, or null
+     * for initials. A plMail extension the server sends only when asked for by name.
+     *
+     * The path changes whenever the picture does, so the bytes behind it can be kept for good; a
+     * path that answers 404 has been replaced, and the email has to be asked for again.
+     */
+    val senderPicture: String? = null,
+    /**
      * plMail's end-to-end encryption properties (#9). `cryptoType` is `pgp_encrypted`,
      * `pgp_inline_encrypted`, `pgp_signed`, `pgp_inline_signed`, `smime_encrypted`, `smime_signed`
      * or null for plain mail.

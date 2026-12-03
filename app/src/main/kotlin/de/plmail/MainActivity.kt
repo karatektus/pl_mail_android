@@ -24,11 +24,13 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import de.plmail.core.data.AppLocaleOverride
 import de.plmail.core.data.DeviceUnlock
+import de.plmail.core.data.WebPages
 import de.plmail.core.designsystem.PlMailTheme
 import de.plmail.feature.calendar.CalendarScreen
 import de.plmail.feature.compose.ComposeHost
@@ -38,6 +40,9 @@ import de.plmail.feature.compose.ScheduledSendsBar
 import de.plmail.feature.compose.SendStatusHost
 import de.plmail.feature.compose.ShareIntake
 import de.plmail.feature.compose.SharedMessage
+import de.plmail.feature.compose.templates.TemplatesScreen
+import de.plmail.feature.contacts.ContactOpening
+import de.plmail.feature.contacts.ContactsScreen
 import de.plmail.feature.mail.MailShell
 import de.plmail.feature.mail.ThreadTarget
 import de.plmail.feature.onboarding.OnboardingScreen
@@ -51,6 +56,7 @@ import de.plmail.feature.settings.NotificationsScreen
 import de.plmail.feature.settings.PushLogScreen
 import de.plmail.feature.settings.PushScreen
 import de.plmail.feature.settings.SwipeScreen
+import de.plmail.feature.tasks.TasksScreen
 import de.plmail.notifications.NotificationRequest
 import de.plmail.notifications.RequestNotificationPermission
 import de.plmail.notifications.notificationRequest
@@ -218,6 +224,11 @@ private fun PlMailApp(
 ) {
     val connection by viewModel.connection.collectAsStateWithLifecycle()
     val hasCalendar by viewModel.hasCalendar.collectAsStateWithLifecycle()
+    val hasTemplates by viewModel.hasTemplates.collectAsStateWithLifecycle()
+    val webAppBase by viewModel.webAppBase.collectAsStateWithLifecycle()
+    val uriHandler = LocalUriHandler.current
+    val hasContacts by viewModel.hasContacts.collectAsStateWithLifecycle()
+    val hasTasks by viewModel.hasTasks.collectAsStateWithLifecycle()
 
     // Search and compose live here rather than inside the mail shell because
     // they are their own feature modules: :feature:mail depending on either
@@ -235,7 +246,13 @@ private fun PlMailApp(
     var isSettingGestures by rememberSaveable { mutableStateOf(false) }
     var isManagingAccounts by rememberSaveable { mutableStateOf(false) }
     var isManagingEncryption by rememberSaveable { mutableStateOf(false) }
+    var isManagingTemplates by rememberSaveable { mutableStateOf(false) }
     var isCalendaring by rememberSaveable { mutableStateOf(false) }
+    var isInContacts by rememberSaveable { mutableStateOf(false) }
+    var isInTasks by rememberSaveable { mutableStateOf(false) }
+    // The sender the reader asked for, as name and address; empty for the
+    // list. Strings, so it survives a rotation like the flags beside it.
+    var contactOpening by rememberSaveable { mutableStateOf(listOf<String>()) }
     var composing by rememberSaveable(stateSaver = ComposeRequestSaver) { mutableStateOf(null) }
 
     // A conversation picked from a search result. It goes through the same
@@ -362,7 +379,10 @@ private fun PlMailApp(
                                 openThread != null -> Screen.MAIL
                                 isManagingAccounts -> Screen.ACCOUNTS
                                 isManagingEncryption -> Screen.ENCRYPTION
+                                isManagingTemplates -> Screen.TEMPLATES
                                 isCalendaring -> Screen.CALENDAR
+                                isInContacts -> Screen.CONTACTS
+                                isInTasks -> Screen.TASKS
                                 isAdjustingAppearance -> Screen.APPEARANCE
                                 isSettingGestures -> Screen.GESTURES
                                 isReadingPushLog -> Screen.PUSH_LOG
@@ -383,7 +403,13 @@ private fun PlMailApp(
                             when (screen) {
                                 Screen.ACCOUNTS -> isManagingAccounts = false
                                 Screen.ENCRYPTION -> isManagingEncryption = false
+                                Screen.TEMPLATES -> isManagingTemplates = false
                                 Screen.CALENDAR -> isCalendaring = false
+                                // The contacts handle back between their own pages
+                                // and call onBack from the list.
+                                Screen.CONTACTS -> isInContacts = false
+                                // Tasks handle back from a list to My Day themselves.
+                                Screen.TASKS -> isInTasks = false
                                 Screen.APPEARANCE -> isAdjustingAppearance = false
                                 Screen.GESTURES -> isSettingGestures = false
                                 // The log closes back onto the push screen it was
@@ -403,12 +429,32 @@ private fun PlMailApp(
                             AccountsScreen(onBack = { isManagingAccounts = false })
                         } else if (screen == Screen.ENCRYPTION) {
                             EncryptionScreen(onBack = { isManagingEncryption = false })
+                        } else if (screen == Screen.TEMPLATES) {
+                            TemplatesScreen(onBack = { isManagingTemplates = false })
                         } else if (screen == Screen.CALENDAR) {
                             // The calendar owns its own detail and editor and its
                             // own back between them; what :app decides is only
                             // whether the calendar or the mail is on screen, the
                             // same way it does for every other swapped screen here.
                             CalendarScreen(onBack = { isCalendaring = false })
+                        } else if (screen == Screen.CONTACTS) {
+                            ContactsScreen(
+                                onBack = {
+                                    isInContacts = false
+                                    contactOpening = emptyList()
+                                },
+                                onWrite = { address ->
+                                    composing = ComposeRequest.Share(to = listOf(address))
+                                },
+                                opening =
+                                    contactOpening
+                                        .takeIf { it.size == 2 }
+                                        ?.let { (name, address) ->
+                                            ContactOpening(name.ifEmpty { null }, address)
+                                        },
+                            )
+                        } else if (screen == Screen.TASKS) {
+                            TasksScreen(onBack = { isInTasks = false })
                         } else if (screen == Screen.APPEARANCE) {
                             AppearanceScreen(onBack = { isAdjustingAppearance = false })
                         } else if (screen == Screen.GESTURES) {
@@ -449,12 +495,42 @@ private fun PlMailApp(
                                 onGestures = { isSettingGestures = true },
                                 onAccounts = { isManagingAccounts = true },
                                 onEncryption = { isManagingEncryption = true },
+                                // Null hides the row, as for the calendar: a server
+                                // without templates has nothing for it to open.
+                                onTemplates =
+                                    if (hasTemplates) ({ isManagingTemplates = true }) else null,
+                                // The web's page, in the browser: filters have no
+                                // JMAP methods, so there is nothing to show here
+                                // that could be saved (#121).
+                                onFilters =
+                                    webAppBase?.let { base ->
+                                        { uriHandler.openUri(base + WebPages.FILTERS) }
+                                    },
                                 // Null hides the drawer entry outright, which is
                                 // what an instance publishing no calendars
                                 // capability has to look like: a product without a
                                 // calendar, rather than a control that opens an
                                 // empty one.
                                 onCalendar = if (hasCalendar) ({ isCalendaring = true }) else null,
+                                onContacts =
+                                    if (hasContacts) {
+                                        {
+                                            contactOpening = emptyList()
+                                            isInContacts = true
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                onTasks = if (hasTasks) ({ isInTasks = true }) else null,
+                                onSenderContact =
+                                    if (hasContacts) {
+                                        { name, address ->
+                                            contactOpening = listOf(name.orEmpty(), address)
+                                            isInContacts = true
+                                        }
+                                    } else {
+                                        null
+                                    },
                                 onCompose = { composing = ComposeRequest.New },
                                 onReply = { accountKey, emailId, all ->
                                     composing = ComposeRequest.Reply(accountKey, emailId, all)
@@ -507,9 +583,9 @@ private fun PlMailApp(
  * Above the whole app rather than inside a screen, which is what makes the settings screen its own
  * preview: choosing a theme re-themes the thing being chosen from, live.
  *
- * Internal rather than private so [CalendarActivity] can wear it too. The calendar app is a second
- * window onto the same install and has to be the same app to look at; a copy of these four lines
- * over there is how one of the two ends up not following a theme change.
+ * Internal rather than private so the separate apps ([SeparateAppActivity]) can wear it too. Each
+ * is a second window onto the same install and has to be the same app to look at; a copy of these
+ * four lines over there is how one of them ends up not following a theme change.
  */
 @Composable
 internal fun PlMailAppTheme(
@@ -551,6 +627,9 @@ private enum class Screen {
     GESTURES,
     ACCOUNTS,
     ENCRYPTION,
+    TEMPLATES,
+    CONTACTS,
+    TASKS,
 }
 
 /** The key the screens behind the composer keep their state under. */

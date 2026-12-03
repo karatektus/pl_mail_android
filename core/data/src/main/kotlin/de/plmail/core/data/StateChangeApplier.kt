@@ -48,6 +48,11 @@ constructor(
      */
     private val decryptedMail: DecryptedMailKeeper? = null,
     private val inboxes: UnifiedInboxRefresh = UnifiedInboxRefresh {},
+    /**
+     * Reads the tasks again when a push says a `Task` or `TaskList` moved (#130). Compared against
+     * the stored cursors inside the refresh, which asks `/changes` before it reads anything.
+     */
+    private val tasks: TasksPushRefresh = TasksPushRefresh {},
 ) {
 
     /**
@@ -67,10 +72,11 @@ constructor(
      * skipped the one sync that could have found it. The column only became a claim about what has
      * been applied when page loads stopped stepping over it.
      *
-     * Tokens other than `Email` are neither compared nor required. A `Mailbox` or `Thread` state
+     * Tokens other than `Email` and `Thread` are neither compared nor required. A `Mailbox` state
      * moving on its own is rare and cheap to act on, and refusing to sync for it would leave a
      * label renamed in the browser waiting for the next unrelated message; only the mail cursor can
-     * prove there is nothing to fetch, so only it may skip.
+     * prove there is nothing to fetch, so only it may skip — unless a `Thread` state the device has
+     * not reached is announced beside it, which is a conversation moved between tabs (#131).
      */
     suspend fun apply(changed: Map<String, Map<String, String>>) {
         if (changed.isEmpty()) return
@@ -84,6 +90,17 @@ constructor(
         // Once for the whole push: every account names the type when the
         // inboxes move, and every one of them answers with the same list.
         if (changed.values.any { UNIFIED_INBOX_TYPE in it }) runCatching { inboxes.refresh() }
+
+        // Once as well: tasks live in one account, and the refresh finds it itself. Before the
+        // mail loop, whose early returns skip whatever follows them.
+        // Compared with the stored cursors like the mail one, so a server that repeats every
+        // state on every push costs nothing here.
+        val tasksMoved = changed.any { (accountId, states) ->
+            val held = accounts.firstOrNull { it.accountId == accountId }
+            (states[TASK_TYPE] ?: held?.taskState) != held?.taskState ||
+                (states[TASK_LIST_TYPE] ?: held?.taskListState) != held?.taskListState
+        }
+        if (tasksMoved) runCatching { tasks.refreshTasks() }
 
         changed.forEach { (accountId, states) ->
             accounts
@@ -100,7 +117,21 @@ constructor(
 
                     val announced = states[EMAIL_TYPE]
 
-                    if (announced != null && announced == account.emailState) return@forEach
+                    // A Thread state of its own is a conversation that changed
+                    // with none of its messages changing -- above all one moved
+                    // between inbox tabs on the web (#131), which the server
+                    // records against the Thread alone. Skipping on the mail
+                    // cursor then left it in Primary on this phone. Only where
+                    // this device follows threads at all, so an account paged
+                    // before the cursor existed is not synced on every push.
+                    val threadMoved =
+                        states[THREAD_TYPE]?.let {
+                            account.threadState != null && it != account.threadState
+                        } == true
+
+                    if (announced != null && announced == account.emailState && !threadMoved) {
+                        return@forEach
+                    }
 
                     deltaSync.sync(account.uid)
 
@@ -122,9 +153,16 @@ constructor(
         /** The JMAP type name a `StateChange` keys the mail cursor under. */
         const val EMAIL_TYPE = "Email"
 
+        /** The type a conversation that changed without its messages is announced under. */
+        const val THREAD_TYPE = "Thread"
+
         /** The type a change to the reader's inbox tabs is announced under. */
         const val INBOX_TAB_TYPE = "InboxTab"
 
         const val UNIFIED_INBOX_TYPE = "UnifiedInbox"
+
+        const val TASK_TYPE = "Task"
+
+        const val TASK_LIST_TYPE = "TaskList"
     }
 }

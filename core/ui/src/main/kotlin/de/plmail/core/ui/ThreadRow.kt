@@ -48,9 +48,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import de.plmail.core.database.AccountEntity
 import de.plmail.core.database.ThreadEntity
 import de.plmail.core.designsystem.LocalPlMailTheme
-import de.plmail.core.designsystem.PlMailAvatar
 import de.plmail.core.designsystem.PlMailLabelChip
 import de.plmail.core.designsystem.PlMailLabelColor
 import de.plmail.core.designsystem.PlMailSurface
@@ -180,6 +180,12 @@ fun ThreadRow(
      */
     showsAccount: Boolean = false,
     /**
+     * The account this row belongs to, for the colour of its mark (#132): the one the user gave it
+     * on the web, where the server says. Null, or an account without one, is the colour seeded from
+     * the account key, as before.
+     */
+    account: AccountEntity? = null,
+    /**
      * Told the moment a finger lands on the row, before it lifts.
      *
      * A tap takes a hundred milliseconds or more from press to release, and the conversation can
@@ -200,6 +206,7 @@ fun ThreadRow(
             isNew = isNew,
             today = today,
             showsAccount = showsAccount,
+            account = account,
             onPress = onPress,
         )
     }
@@ -226,6 +233,7 @@ private fun ThreadRowContent(
     isNew: Boolean,
     today: LocalDate,
     showsAccount: Boolean,
+    account: AccountEntity?,
     onPress: () -> Unit,
 ) {
     val theme = LocalPlMailTheme.current
@@ -275,9 +283,14 @@ private fun ThreadRowContent(
     // the same hash the avatars use: two accounts open side by side have to be
     // told apart at a glance, and a colour that agreed with nothing else on the
     // row would be a second vocabulary to learn.
+    //
+    // Unless the user gave the account a colour on the web (#132): that one
+    // is the account's everywhere, and a phone painting its own over it is a
+    // second answer to "which account is orange".
     val accountMark =
         if (showsAccount && list.accountCorner) {
-            colors.avatars[avatarIndex(thread.accountKey, colors.avatars.size)]
+            account?.markColor(colors.isDark)
+                ?: colors.avatars[avatarIndex(thread.accountKey, colors.avatars.size)]
         } else {
             null
         }
@@ -318,7 +331,12 @@ private fun ThreadRowContent(
         // 40dp hole that says nothing -- and somebody who turned avatars off did
         // it to get the width back for the subject.
         if (list.avatars) {
-            PlMailAvatar(seed = seed, label = avatarLetter(seed))
+            SenderAvatar(
+                seed = seed,
+                label = avatarLetter(seed),
+                accountKey = thread.accountKey,
+                picture = thread.senderPicture,
+            )
         }
 
         Column(
@@ -856,4 +874,15 @@ private fun NewBadge() {
                 // it.
                 .clearAndSetSemantics {},
     )
+}
+
+/**
+ * The account's own colour for the theme in use, or null where it has none. A value that is not a
+ * `#rrggbb` is none too: the mapper only stores those, and a bad one must not crash a list row.
+ */
+internal fun AccountEntity.markColor(isDark: Boolean): Color? {
+    val hex = (if (isDark) darkColor ?: color else color) ?: return null
+    if (hex.length != 7 || hex[0] != '#') return null
+
+    return hex.substring(1).toLongOrNull(16)?.let { Color(0xFF000000 or it) }
 }

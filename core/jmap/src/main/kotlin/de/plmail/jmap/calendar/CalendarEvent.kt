@@ -27,8 +27,7 @@ import kotlinx.serialization.json.JsonObject
  * back.
  *
  * Spelled in the IETF draft's names (`calendarIds`, `recurrenceRule`, `baseEventId`), which is what
- * the server answers under `urn:ietf:params:jmap:calendars`. A server old enough to speak only
- * plMail's vendor URN is read into the same shape by [CalendarDialect.PLMAIL].
+ * the server answers under `urn:ietf:params:jmap:calendars`.
  */
 @Serializable
 data class CalendarEvent(

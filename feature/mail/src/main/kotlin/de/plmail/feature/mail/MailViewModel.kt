@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import dagger.hilt.android.lifecycle.HiltViewModel
+import de.plmail.core.data.AccountAttention
 import de.plmail.core.data.AccountsRepository
 import de.plmail.core.data.ActionTarget
 import de.plmail.core.data.CategoryArrivals
@@ -32,6 +33,7 @@ import de.plmail.core.data.SwipeActionsRepository
 import de.plmail.core.data.UndoableAction
 import de.plmail.core.data.UnifiedInboxRepository
 import de.plmail.core.data.isStartDestination
+import de.plmail.core.database.AccountEntity
 import de.plmail.core.database.ThreadEntity
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -114,7 +116,7 @@ constructor(
     swipeActions: SwipeActionsRepository,
     private val connectivity: Connectivity,
     outbox: Outbox,
-    accounts: AccountsRepository,
+    private val accounts: AccountsRepository,
     unifiedInboxes: UnifiedInboxRepository,
 ) : ViewModel() {
 
@@ -134,6 +136,35 @@ constructor(
         unifiedInboxes.inboxes
             .map { all -> all.associate { it.id to it.accountKeys } }
             .distinctUntilChanged()
+
+    private val _attention = MutableStateFlow<List<AccountAttention>>(emptyList())
+
+    /**
+     * The accounts that have stopped working badly enough to say so over the list (#121): no new
+     * mail until they are fixed on the web. Read when the list opens and again on every pull.
+     */
+    val attention: StateFlow<List<AccountAttention>> = _attention.asStateFlow()
+
+    /** Where the web app lives, for the banner's link to the health page. Null before pairing. */
+    val webAppBase: StateFlow<String?> =
+        accounts.webAppBase.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = null,
+        )
+
+    init {
+        checkAttention()
+    }
+
+    private fun checkAttention() {
+        viewModelScope.launch {
+            // A failed read keeps what was shown: a banner about a broken
+            // account should not vanish because one session fetch did.
+            runCatching { accounts.attention() }
+                .onSuccess { found -> _attention.value = found.filter { it.interrupts } }
+        }
+    }
 
     private val _isSyncing = MutableStateFlow(false)
 
@@ -166,6 +197,8 @@ constructor(
         if (_isSyncing.value) return
 
         _isSyncing.value = true
+
+        checkAttention()
 
         viewModelScope.launch {
             try {
@@ -238,6 +271,18 @@ constructor(
      * contributed nothing to the current page is still a list where the marks mean something, and
      * deriving this from the rows would flicker the mark on and off as the user scrolled.
      */
+    /** Every account by key: what a row's account mark is coloured from (#132). */
+    val accountsByKey: StateFlow<Map<String, AccountEntity>> =
+        mail
+            .observeAccounts()
+            .map { accounts -> accounts.associateBy { it.uid } }
+            .distinctUntilChanged()
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+                initialValue = emptyMap(),
+            )
+
     val isMerged: StateFlow<Boolean> =
         mail
             .observeAccounts()
@@ -559,15 +604,28 @@ constructor(
         // them.
         // Built again when the accounts of the unified inbox on screen change,
         // because its pager was built over the old ones.
-        combine(shownFeed, inboxTabs.wantsTabs, members) { view, wants, members ->
-                Triple(view, wants, view.inbox?.let { members[it] })
+        // And when an account's Inbox binding arrives (#115): every inbox list
+        // leaves out an account without one, and the pager on screen was built
+        // without it. Only for the inbox lists, which are the ones it changes.
+        combine(shownFeed, inboxTabs.wantsTabs, members, feed.inboxBound) {
+                view,
+                wants,
+                members,
+                bound ->
+                PagerKey(
+                    view,
+                    wants,
+                    view.inbox?.let { members[it] },
+                    bound.takeIf { view !is MailView.Labelled },
+                )
             }
             .distinctUntilChanged { old, new ->
-                old.first.feedId == new.first.feedId &&
-                    old.second == new.second &&
-                    old.third == new.third
+                old.view.feedId == new.view.feedId &&
+                    old.wantsTabs == new.wantsTabs &&
+                    old.members == new.members &&
+                    old.inboxBound == new.inboxBound
             }
-            .flatMapLatest { (view, _, _) -> feed.forView(view) }
+            .flatMapLatest { feed.forView(it.view) }
             .cachedIn(viewModelScope)
 
     /**
@@ -645,3 +703,11 @@ constructor(
         const val STOP_TIMEOUT_MILLIS = 5_000L
     }
 }
+
+/** What the list on screen was built from; a change to any of it builds the list again. */
+private data class PagerKey(
+    val view: MailView,
+    val wantsTabs: Boolean,
+    val members: Set<String>?,
+    val inboxBound: Set<String>?,
+)

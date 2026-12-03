@@ -8,6 +8,11 @@
     <string name="inbox_loading">Récupération de votre courrier…</string>
     <string name="account_unreachable">Impossible de joindre %1$s. Les autres comptes sont à jour.</string>
     <string name="retry">Réessayer</string>
+    <string name="account_attention_reconnect">%1$s doit être reconnecté. Les nouveaux messages n’arriveront pas tant que vous ne vous serez pas reconnecté sur le web.</string>
+    <string name="account_attention_generic">%1$s ne fonctionne plus. Ouvrez plMail sur le web pour voir ce qui ne va pas.</string>
+    <string name="fix_on_web">Corriger sur le web</string>
+    <string name="filters">Filtres</string>
+    <string name="opens_in_browser">S’ouvre dans le navigateur</string>
     <string name="reader_placeholder">Sélectionnez une conversation.</string>
     <string name="show_remote_images">Afficher les images</string>
     <string name="show_original">Afficher l’original</string>
@@ -15,6 +20,7 @@
     <string name="body_not_downloaded">Ce message n’a pas encore été téléchargé.</string>
     <string name="body_is_empty">Ce message n’a pas de texte.</string>
     <string name="action_archive">Archiver</string>
+    <string name="action_not_spam">Pas un spam</string>
     <string name="action_trash">Corbeille</string>
     <string name="action_star">Suivre</string>
     <string name="action_read">Marquer comme lu</string>
@@ -76,6 +82,9 @@
     <string name="notifications">Notifications</string>
     <string name="diagnostics">Diagnostic</string>
     <string name="accounts">Comptes</string>
+    <string name="templates">Modèles</string>
+    <string name="contacts">Contacts</string>
+    <string name="tasks">Tâches</string>
     <string name="encryption">Chiffrement</string>
     <string name="label_new_title">Nouveau libellé</string>
     <string name="label_edit">Modifier le libellé</string>
@@ -126,6 +135,7 @@
     <string name="move_filter">Filtrer les libellés</string>
     <string name="move_no_match">Aucun libellé ne correspond.</string>
     <string name="swipe_confirm_archive">Archiver cette conversation ?</string>
+    <string name="swipe_confirm_not_spam">Déplacer cette conversation des spams vers la boîte de réception ?</string>
     <string name="swipe_confirm_trash">Mettre cette conversation à la corbeille ?</string>
     <string name="swipe_confirm_read">Marquer cette conversation comme lue ?</string>
     <string name="swipe_confirm_unread">Marquer cette conversation comme non lue ?</string>
@@ -162,6 +172,7 @@
     <string name="attachment_download_failed">Impossible de télécharger cette pièce jointe.</string>
     <string name="attachment_save_failed">Impossible d’enregistrer cette pièce jointe.</string>
     <string name="source_show">Afficher la source</string>
+    <string name="sender_contact">Expéditeur dans les contacts</string>
     <string name="source_close">Fermer</string>
     <string name="source_share">Partager</string>
     <string name="source_failed">Impossible de télécharger la source du message.</string>
@@ -249,4 +260,11 @@
     <string name="reader_to">À</string>
     <string name="reader_cc">Cc</string>
     <string name="reader_bcc">Cci</string>
+    <!-- The long-conversation fold (#138). -->
+    <plurals name="fold_count">
+        <item quantity="one">%1$d message précédent</item>
+        <item quantity="many">%1$d messages précédents</item>
+        <item quantity="other">%1$d messages précédents</item>
+    </plurals>
+    <string name="fold_show_label">Afficher les messages repliés</string>
 </resources>

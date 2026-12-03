@@ -7,6 +7,7 @@ import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import de.plmail.core.data.NewMailListener
 import de.plmail.core.data.ReminderListener
+import de.plmail.core.data.ServerUpdateListener
 import javax.inject.Singleton
 
 /**
@@ -30,4 +31,9 @@ abstract class NotificationsModule {
     @IntoSet
     @Singleton
     abstract fun reminderNotifier(real: ReminderNotifier): ReminderListener
+
+    @Binds
+    @IntoSet
+    @Singleton
+    abstract fun serverUpdateNotifier(real: ServerUpdateNotifier): ServerUpdateListener
 }

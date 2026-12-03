@@ -72,12 +72,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.plmail.core.data.Label
 import de.plmail.core.data.MailAction
 import de.plmail.core.database.AttachmentEntity
-import de.plmail.core.designsystem.PlMailAvatar
 import de.plmail.core.designsystem.PlMailDivider
 import de.plmail.core.designsystem.PlMailSurface
 import de.plmail.core.designsystem.PlMailSurfaceKind
 import de.plmail.core.designsystem.PlMailTheme
 import de.plmail.core.ui.R as UiR
+import de.plmail.core.ui.SenderAvatar
 import de.plmail.core.ui.asListDate
 import de.plmail.feature.mail.R
 import de.plmail.feature.mail.SnoozeMenu
@@ -137,6 +137,11 @@ fun ReaderScreen(
     onNext: (() -> Unit)? = null,
     /** The conversation above, on a swipe right. Null as for [onNext]. */
     onPrevious: (() -> Unit)? = null,
+    /**
+     * Opens a message's sender in the contacts (#117): their page, or a new contact for them. Null
+     * where the server has no contacts, which hides the menu entry.
+     */
+    onSenderContact: ((name: String?, address: String) -> Unit)? = null,
     viewModel: ReaderViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -149,14 +154,18 @@ fun ReaderScreen(
     // into this conversation: the view model outlives a swipe, and until it has
     // opened the next one its state still holds the last.
     val listState = rememberLazyListState()
+    // The conversation with its middle folded (#138). The list walks these,
+    // not the messages, so a message's item is its place among them.
+    val entries =
+        remember(state.messages, state.openFolds) { state.messages.folded(state.openFolds) }
     val firstUnread = state.firstUnread
     LaunchedEffect(firstUnread) {
-        val at =
-            state.messages.indexOfFirst {
-                it.email.uid == firstUnread &&
-                    it.email.accountKey == accountKey &&
-                    it.email.threadId == threadId
-            }
+        val at = entries.indexOfFirst { entry ->
+            entry is FoldSegment.Shown &&
+                entry.item.email.uid == firstUnread &&
+                entry.item.email.accountKey == accountKey &&
+                entry.item.email.threadId == threadId
+        }
         if (at >= 0) listState.scrollToItem(at + 1)
     }
 
@@ -303,27 +312,56 @@ fun ReaderScreen(
                     )
                 }
 
-                items(items = state.messages, key = { it.email.uid }) { message ->
-                    Message(
-                        message = message,
-                        isDark = isDark,
-                        palette = palette,
-                        busyAttachments = state.busyAttachments,
-                        onToggle = { viewModel.toggleExpanded(message.email.uid) },
-                        onShowImages = { viewModel.allowRemoteImages(message.email.uid) },
-                        onToggleOriginal = { viewModel.toggleOriginal(message.email.uid) },
-                        onDisplayed = { viewModel.markRead(accountKey, message.email) },
-                        onOpenAttachment = viewModel::openAttachment,
-                        onSaveAttachment = { attachment ->
-                            saving = attachment
-                            savePicker.launch(attachment.name ?: DEFAULT_SAVE_NAME)
-                        },
-                        onShowSource = { viewModel.showSource(message) },
-                        onEditDraft = { onEditDraft(message.email.emailId) },
-                        onDiscardDraft = { viewModel.discardDraft(message) },
-                        onRetryDecryption = { viewModel.retryDecryption(message.email.uid) },
-                        onSwipe = { next -> (if (next) onNext else onPrevious)?.invoke() },
-                    )
+                entries.forEach { entry ->
+                    when (entry) {
+                        is FoldSegment.Folded ->
+                            item(key = entry.foldKey) {
+                                FoldCard(
+                                    messages = entry.items,
+                                    onOpen = { viewModel.openFold(entry.foldKey) },
+                                )
+                            }
+                        is FoldSegment.Shown ->
+                            item(key = entry.item.email.uid) {
+                                val message = entry.item
+                                Message(
+                                    message = message,
+                                    isDark = isDark,
+                                    palette = palette,
+                                    busyAttachments = state.busyAttachments,
+                                    onToggle = { viewModel.toggleExpanded(message.email.uid) },
+                                    onShowImages = {
+                                        viewModel.allowRemoteImages(message.email.uid)
+                                    },
+                                    onToggleOriginal = {
+                                        viewModel.toggleOriginal(message.email.uid)
+                                    },
+                                    onDisplayed = { viewModel.markRead(accountKey, message.email) },
+                                    onOpenAttachment = viewModel::openAttachment,
+                                    onSaveAttachment = { attachment ->
+                                        saving = attachment
+                                        savePicker.launch(attachment.name ?: DEFAULT_SAVE_NAME)
+                                    },
+                                    onShowSource = { viewModel.showSource(message) },
+                                    onSenderContact =
+                                        onSenderContact?.let { open ->
+                                            message.email.fromAddress
+                                                ?.takeIf { it.isNotBlank() }
+                                                ?.let { address ->
+                                                    { open(message.email.fromName, address) }
+                                                }
+                                        },
+                                    onEditDraft = { onEditDraft(message.email.emailId) },
+                                    onDiscardDraft = { viewModel.discardDraft(message) },
+                                    onRetryDecryption = {
+                                        viewModel.retryDecryption(message.email.uid)
+                                    },
+                                    onSwipe = { next ->
+                                        (if (next) onNext else onPrevious)?.invoke()
+                                    },
+                                )
+                            }
+                    }
                 }
             }
         }
@@ -620,6 +658,7 @@ private fun Message(
     onOpenAttachment: (AttachmentEntity) -> Unit,
     onSaveAttachment: (AttachmentEntity) -> Unit,
     onShowSource: () -> Unit,
+    onSenderContact: (() -> Unit)?,
     onEditDraft: () -> Unit,
     onDiscardDraft: () -> Unit,
     onRetryDecryption: () -> Unit,
@@ -680,9 +719,11 @@ private fun Message(
         ) {
             val seed = message.email.fromAddress ?: message.email.fromName.orEmpty()
 
-            PlMailAvatar(
+            SenderAvatar(
                 seed = seed,
                 label = avatarInitial(message.email.fromName, message.email.fromAddress),
+                accountKey = message.email.accountKey,
+                picture = message.email.senderPicture,
             )
 
             Column(modifier = Modifier.weight(1f)) {
@@ -738,9 +779,12 @@ private fun Message(
             // which nobody should have to expand first to find.
             val hasSource = message.isExpanded && message.email.blobId != null
 
-            if (hasSource || message.email.isDraft) {
+            // The sender is offered on a draft too, whose sender is the
+            // user; a contact for yourself is a thing people keep.
+            if (hasSource || message.email.isDraft || onSenderContact != null) {
                 MessageMenu(
                     onShowSource = onShowSource.takeIf { hasSource },
+                    onSenderContact = onSenderContact,
                     draft =
                         if (message.email.isDraft) DraftActions(onEditDraft, onDiscardDraft)
                         else null,
@@ -864,7 +908,11 @@ private class DraftActions(val onEdit: () -> Unit, val onDiscard: () -> Unit)
  * reply.
  */
 @Composable
-private fun MessageMenu(onShowSource: (() -> Unit)?, draft: DraftActions?) {
+private fun MessageMenu(
+    onShowSource: (() -> Unit)?,
+    draft: DraftActions?,
+    onSenderContact: (() -> Unit)? = null,
+) {
     var isOpen by remember { mutableStateOf(false) }
 
     Box {
@@ -889,6 +937,16 @@ private fun MessageMenu(onShowSource: (() -> Unit)?, draft: DraftActions?) {
                     onClick = {
                         isOpen = false
                         actions.onDiscard()
+                    },
+                )
+            }
+
+            onSenderContact?.let { open ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.sender_contact)) },
+                    onClick = {
+                        isOpen = false
+                        open()
                     },
                 )
             }

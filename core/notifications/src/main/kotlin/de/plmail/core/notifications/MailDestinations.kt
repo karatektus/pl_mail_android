@@ -1,6 +1,7 @@
 package de.plmail.core.notifications
 
 import android.app.PendingIntent
+import java.time.LocalDate
 
 /**
  * Where a notification's taps go.
@@ -20,6 +21,14 @@ interface MailDestinations {
     /** Opens the composer, replying to one message. */
     fun reply(accountKey: String, emailId: String): PendingIntent
 
-    /** Opens the calendar, for a reminder that was tapped. */
-    fun openCalendar(): PendingIntent
+    /**
+     * Opens the calendar, for a reminder that was tapped: on [day] in the day view, or wherever it
+     * was when the reminder named no day.
+     */
+    fun openCalendar(day: LocalDate?): PendingIntent
+
+    /**
+     * Opens the tasks on one task, by its JMAP id, for a task's reminder that was tapped (#130).
+     */
+    fun openTask(taskId: String): PendingIntent
 }

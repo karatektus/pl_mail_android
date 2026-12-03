@@ -10,7 +10,6 @@ import de.plmail.core.database.PlMailDatabase
 import de.plmail.core.database.StoreKey
 import de.plmail.core.datastore.CredentialStore
 import de.plmail.jmap.calendar.Calendar
-import de.plmail.jmap.calendar.CalendarDialect
 import de.plmail.jmap.calendar.CalendarEvent
 import de.plmail.jmap.calendar.CalendarEventFilter
 import de.plmail.jmap.calendar.RecurrenceRule
@@ -29,6 +28,7 @@ import de.plmail.jmap.methods.SetError
 import de.plmail.jmap.protocol.AccountId
 import de.plmail.jmap.protocol.CalendarEventId
 import de.plmail.jmap.protocol.CalendarId
+import de.plmail.jmap.protocol.Capability
 import de.plmail.jmap.protocol.JmapError
 import de.plmail.jmap.protocol.MaterialisedHorizon
 import de.plmail.jmap.protocol.RequestBuilder
@@ -914,7 +914,6 @@ constructor(
                             mapOf(
                                 CREATION_ID to stored.toNewEvent(CalendarId(calendar.calendarId))
                             ),
-                        dialect = session.dialect,
                     )
                 )
 
@@ -1051,7 +1050,6 @@ constructor(
                     CalendarEventSet(
                         accountId = accountId,
                         update = mapOf(CalendarEventId(existing.eventId) to stored.toPatch()),
-                        dialect = session.dialect,
                     )
                 )
 
@@ -1111,7 +1109,6 @@ constructor(
                     CalendarEventSet(
                         accountId = accountId,
                         destroy = listOf(CalendarEventId(existing.eventId)),
-                        dialect = session.dialect,
                     )
                 )
 
@@ -1316,7 +1313,6 @@ constructor(
             accountId = accountId,
             queryReference = ids,
             properties = properties,
-            dialect = session.dialect,
         )
 
     /**
@@ -1327,19 +1323,12 @@ constructor(
      * if it is not. Mail is deliberately absent — a calendar request needs nothing from it, and
      * declaring a capability a request does not use is how a client breaks on an instance where
      * that one is switched off.
-     *
-     * Which calendars URN is the session's to say — see [Session.calendarDialect]. Every caller has
-     * already found a calendar account, so the session names one.
      */
     private fun request(session: Session): RequestBuilder =
         RequestBuilder(
-            using = session.dialect.using,
+            using = Capability.USING_CALENDARS,
             maxCallsInRequest = session.core.maxCallsInRequest,
         )
-
-    /** See [request]: only ever read once the session has named a calendar account. */
-    private val Session.dialect: CalendarDialect
-        get() = calendarDialect ?: CalendarDialect.IETF
 
     private companion object {
         const val CREATION_ID = "c1"

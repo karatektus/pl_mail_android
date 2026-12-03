@@ -81,7 +81,7 @@ object Signatures {
     fun signatureIn(bodyHtml: String): String? {
         val found = findBlock(bodyHtml) ?: return null
 
-        return bodyHtml.substring(found.first + OPEN.length, found.last - CLOSE.length)
+        return bodyHtml.substring(found.contentStart, found.last - CLOSE.length)
     }
 
     /**
@@ -95,27 +95,33 @@ object Signatures {
      */
     fun split(bodyHtml: String): Pair<String, String?> {
         val found = findBlock(bodyHtml) ?: return bodyHtml to null
-        val signature = bodyHtml.substring(found.first + OPEN.length, found.last - CLOSE.length)
+        val signature = bodyHtml.substring(found.contentStart, found.last - CLOSE.length)
         val before = bodyHtml.substring(0, found.first).removeSuffix(SEPARATOR)
 
         return before + bodyHtml.substring(found.last) to signature
     }
 
     /**
-     * The half-open range the block occupies, or null.
-     *
-     * Anchored on the opening tag this object writes rather than on the marker alone. A body that
-     * arrived from somewhere spelling the attributes in another order simply reads as having no
-     * block, and the signature is appended — one duplicated sign-off in a corner nobody has
-     * produced yet, rather than a splice at an offset computed from a tag this code did not
-     * recognise.
+     * Where a block sits: [first] to [last] is the whole of it, its content starts at
+     * [contentStart].
      */
-    private fun findBlock(bodyHtml: String): IntRange? {
-        val start = bodyHtml.indexOf(OPEN)
-        if (start < 0) return null
+    private class Block(val first: Int, val contentStart: Int, val last: Int)
+
+    /**
+     * Where the block is, or null.
+     *
+     * Found by the attribute, not by the exact opening tag this object writes (#33). A draft comes
+     * back from the server without `class="pl-signature"` — its sanitiser drops `class` and may
+     * spell the marker `data-pl-signature=""` — and an exact match read every reopened draft as
+     * unsigned and signed it a second time. `data-pl-signature-pinned` alone is not the marker; the
+     * lookahead is what tells the two apart.
+     */
+    private fun findBlock(bodyHtml: String): Block? {
+        val open = OPEN_TAG.find(bodyHtml) ?: return null
+        val start = open.range.first
 
         var depth = 1
-        var cursor = start + OPEN.length
+        var cursor = open.range.last + 1
 
         while (depth > 0) {
             val nextOpen = bodyHtml.indexOf(DIV_OPEN, cursor)
@@ -135,10 +141,14 @@ object Signatures {
             }
         }
 
-        return start..cursor
+        return Block(start, open.range.last + 1, cursor)
     }
 
     private const val DIV_OPEN = "<div"
+
+    /** A `div` carrying the marker, however its attributes are spelt or ordered. */
+    private val OPEN_TAG =
+        Regex("""<div\b[^>]*\s$MARKER(?=[\s=>/])[^>]*>""", RegexOption.IGNORE_CASE)
 
     /**
      * What goes between the body and the signature when one is appended.

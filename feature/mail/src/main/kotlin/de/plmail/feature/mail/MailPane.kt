@@ -78,6 +78,8 @@ fun MailPane(
     onForward: (accountKey: String, emailId: String) -> Unit,
     onEditDraft: (accountKey: String, emailId: String) -> Unit,
     openThread: ThreadTarget? = null,
+    /** A message's sender in the contacts (#117); null where the server has none. */
+    onSenderContact: ((name: String?, address: String) -> Unit)? = null,
     onThreadOpened: () -> Unit = {},
     viewModel: MailViewModel = hiltViewModel(),
 ) {
@@ -272,6 +274,7 @@ fun MailPane(
                                     onReply = { emailId, all -> onReply(account, emailId, all) },
                                     onForward = { emailId -> onForward(account, emailId) },
                                     onEditDraft = { emailId -> onEditDraft(account, emailId) },
+                                    onSenderContact = onSenderContact,
                                     fromBin = view.browsedLabel?.role == TRASH_ROLE,
                                     onAction = { action ->
                                         viewModel.apply(

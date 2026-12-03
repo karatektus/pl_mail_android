@@ -1,6 +1,5 @@
 package de.plmail.jmap.methods
 
-import de.plmail.jmap.calendar.CalendarDialect
 import de.plmail.jmap.calendar.CalendarEvent
 import de.plmail.jmap.calendar.RecurrenceRule
 import de.plmail.jmap.protocol.AccountId
@@ -31,16 +30,12 @@ import kotlinx.serialization.json.put
  * Destroying an event is a real delete, unlike `Email/set` where "destroy" means Trash — there is
  * no calendar bin to recover from, so a destructive control here needs its own confirmation rather
  * than borrowing mail's undo.
- *
- * Creates and patches are built in the draft's names and sent in [dialect]'s, and so is what
- * `created` answers; see [CalendarDialect].
  */
 class CalendarEventSet(
     private val accountId: AccountId,
     private val create: Map<String, NewCalendarEvent> = emptyMap(),
     private val update: Map<CalendarEventId, CalendarEventPatch> = emptyMap(),
     private val destroy: List<CalendarEventId> = emptyList(),
-    private val dialect: CalendarDialect = CalendarDialect.IETF,
 ) : JmapMethod<CalendarEventSetResult> {
 
     override val name = "CalendarEvent/set"
@@ -52,7 +47,7 @@ class CalendarEventSet(
             put(
                 "create",
                 buildJsonObject {
-                    create.forEach { (id, e) -> put(id, dialect.write(e.toJson())) }
+                    create.forEach { (id, e) -> put(id, e.toJson()) }
                 },
             )
         }
@@ -61,7 +56,7 @@ class CalendarEventSet(
             put(
                 "update",
                 buildJsonObject {
-                    update.forEach { (id, patch) -> put(id.value, dialect.write(patch.toJson())) }
+                    update.forEach { (id, patch) -> put(id.value, patch.toJson()) }
                 },
             )
         }
@@ -71,23 +66,8 @@ class CalendarEventSet(
         }
     }
 
-    override fun decode(json: Json, arguments: JsonObject): CalendarEventSetResult {
-        val created = arguments["created"] as? JsonObject
-        val read =
-            if (created == null) arguments
-            else
-                JsonObject(
-                    arguments +
-                        ("created" to
-                            JsonObject(
-                                created.mapValues { (_, e) ->
-                                    (e as? JsonObject)?.let(dialect::read) ?: e
-                                }
-                            ))
-                )
-
-        return json.decodeFromJsonElement(CalendarEventSetResult.serializer(), read)
-    }
+    override fun decode(json: Json, arguments: JsonObject): CalendarEventSetResult =
+        json.decodeFromJsonElement(CalendarEventSetResult.serializer(), arguments)
 }
 
 /**
