@@ -14,6 +14,8 @@ import de.plmail.jmap.mail.Identity
 import de.plmail.jmap.mail.MailThread
 import de.plmail.jmap.mail.Mailbox
 import de.plmail.jmap.protocol.Account
+import de.plmail.jmap.protocol.AccountColor
+import de.plmail.jmap.protocol.Capability
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeParseException
@@ -68,6 +70,8 @@ internal fun String?.toEpochMillis(): Long? {
 /** The account row, from the Session's account entry. */
 fun Account.toEntity(server: String, accountId: String, sortIndex: Int = 0): AccountEntity {
     val uid = StoreKey.account(server, accountId)
+    // The same reading Session.accountColor gives, off the account in hand.
+    val color = accountCapabilities[Capability.ACCOUNT]?.let(AccountColor::from)
 
     return AccountEntity(
         uid = uid,
@@ -77,6 +81,8 @@ fun Account.toEntity(server: String, accountId: String, sortIndex: Int = 0): Acc
         isPersonal = isPersonal,
         isReadOnly = isReadOnly,
         sortIndex = sortIndex,
+        color = color?.light,
+        darkColor = color?.dark,
     )
 }
 

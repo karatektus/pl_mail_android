@@ -97,6 +97,16 @@ data class AccountEntity(
      * True by default, which is what a server older than the switch means.
      */
     val wantsInboxTabs: Boolean = true,
+    /**
+     * The colour the user gave this account on the web, as `#rrggbb`, for the light theme (#132).
+     *
+     * Null where the server does not say, and the app then seeds one from the account key as it did
+     * before. Written from the Session on every directory refresh, so a colour changed on the web
+     * arrives with the next one.
+     */
+    val color: String? = null,
+    /** [color]'s dark-theme shade. The same hex for a colour the user picked themselves. */
+    val darkColor: String? = null,
     val lastSyncedAt: Long? = null,
     /**
      * The last failure, kept so the diagnostics screen can show it. Users self-host: when something

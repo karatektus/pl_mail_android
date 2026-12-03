@@ -30,6 +30,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * `binnedReceivedAt` — and the reply headers the composer reads from the cache: the five
  * `EmailBodyEntity` columns from `hasReplyHeaders` to `references`. See [FromV11].
  *
+ * Version 15 is the accounts' own colours (#132), `AccountEntity.color` and `darkColor`: null until
+ * the next directory refresh writes them from the Session, and null is the colour the app drew
+ * before, so the plain auto-migration is the whole of it.
+ *
  * The exported schemas are checked in, and must be: they are what every auto-migration is written
  * from, so an entity and its exported description drifting apart would produce a migration to a
  * schema that was never true.
@@ -52,13 +56,14 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             InboxTabEntity::class,
             UnifiedInboxEntity::class,
         ],
-    version = 14,
+    version = 15,
     exportSchema = true,
     autoMigrations =
         [
             AutoMigration(from = 11, to = 12, spec = PlMailDatabase.FromV11::class),
             AutoMigration(from = 12, to = 13),
             AutoMigration(from = 13, to = 14, spec = PlMailDatabase.FromV13::class),
+            AutoMigration(from = 14, to = 15),
         ],
 )
 abstract class PlMailDatabase : RoomDatabase() {

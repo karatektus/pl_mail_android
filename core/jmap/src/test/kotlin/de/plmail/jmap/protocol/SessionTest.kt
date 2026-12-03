@@ -152,7 +152,57 @@ class SessionTest {
         assertEquals(16, bare.core.maxCallsInRequest, "the RFC 8620 default")
         assertTrue(bare.core.maxSizeUpload > 0)
     }
+
+    /** #132: the colour the user gave an account on the web, in both of the web's shades. */
+    @Test
+    fun `reads an account's colour off its appearance capability`() {
+        val coloured = withAccountCapability("""{"color":"#C2410C","darkColor":"#fb923c"}""")
+
+        assertEquals(AccountColor(light = "#c2410c", dark = "#fb923c"), coloured.accountColor(ID))
+    }
+
+    @Test
+    fun `a colour of the user's own is one shade for both themes`() {
+        val coloured = withAccountCapability("""{"color":"#123456"}""")
+
+        assertEquals(AccountColor(light = "#123456", dark = "#123456"), coloured.accountColor(ID))
+    }
+
+    /** Older servers say nothing, and nothing malformed may reach a `Color` parser. */
+    @Test
+    fun `no colour, or one that is not a hex, is no colour`() {
+        assertNull(session.accountColor(ID), "the fixture predates account colours")
+        assertNull(withAccountCapability("""{"color":"orange"}""").accountColor(ID))
+        assertNull(withAccountCapability("""{"color":7}""").accountColor(ID))
+        assertEquals(
+            "#123456",
+            withAccountCapability("""{"color":"#123456","darkColor":"#12"}""")
+                .accountColor(ID)
+                ?.dark,
+        )
+    }
+
+    private fun withAccountCapability(json: String): Session {
+        val account = assertNotNull(session.account(ID))
+        val capability = Json.parseToJsonElement(json) as kotlinx.serialization.json.JsonObject
+
+        return session.copy(
+            accounts =
+                session.accounts +
+                    (ID.value to
+                        account.copy(
+                            accountCapabilities =
+                                account.accountCapabilities + (Capability.ACCOUNT to capability)
+                        ))
+        )
+    }
+
+    private companion object {
+        val ID = AccountId("1")
+    }
 }
 
 /** One lenient codec: the compiler rejects a `Json { }` built per call site. */
-private val LENIENT_JSON = Json { ignoreUnknownKeys = true }
+private val LENIENT_JSON = Json {
+    ignoreUnknownKeys = true
+}
