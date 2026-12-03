@@ -259,4 +259,11 @@
     <string name="reader_to">À</string>
     <string name="reader_cc">Cc</string>
     <string name="reader_bcc">Cci</string>
+    <!-- The long-conversation fold (#138). -->
+    <plurals name="fold_count">
+        <item quantity="one">%1$d message précédent</item>
+        <item quantity="many">%1$d messages précédents</item>
+        <item quantity="other">%1$d messages précédents</item>
+    </plurals>
+    <string name="fold_show_label">Afficher les messages repliés</string>
 </resources>
