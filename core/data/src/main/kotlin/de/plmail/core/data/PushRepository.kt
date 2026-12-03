@@ -186,6 +186,39 @@ constructor(
     }
 
     /**
+     * Makes sure the server's subscription asks for every type this app wants woken for, which is
+     * [NewPushSubscription.DEFAULT_TYPES].
+     *
+     * For the device registered before a type joined that list — `Task` and `TaskList` (#130) —
+     * which, live and verified, never registers again: without this it would never hear of a task
+     * changing on the web. An update in place, as [ensureSealingKeys] makes.
+     *
+     * Cheap on every launch: what the subscription was last seen to ask for is remembered, so once
+     * it matches, nothing is sent. A subscription that asks for all types (`types` null) wants
+     * nothing added.
+     */
+    suspend fun ensureTypes() {
+        val wanted = NewPushSubscription.DEFAULT_TYPES
+        val stored = state.state.first()
+        val subscriptionId = stored.subscriptionId ?: return
+
+        if (stored.typesRegistered == "$subscriptionId:${wanted.joinToString(",")}") return
+
+        val info = describe(subscriptionId) ?: return
+        val has = info.types
+
+        if (has != null && !has.containsAll(wanted)) {
+            val client = clients.current() ?: return
+            val request = RequestBuilder()
+            val set = request.add(PushSubscriptionSet.updateTypes(subscriptionId, wanted))
+
+            if (client.send(request).result(set).notUpdated.isNotEmpty()) return
+        }
+
+        state.typesRegistered(subscriptionId, wanted)
+    }
+
+    /**
      * The keys to hand the server, or null when it would refuse them.
      *
      * Asked of the session first. A server that predates sealing refuses `keys` on an FCM

@@ -55,6 +55,7 @@ class PushStateStore @Inject constructor(private val preferences: DataStore<Pref
                 lastError = stored[LAST_ERROR],
                 hasSweptLegacySubscriptions = stored[LEGACY_SWEPT] == true,
                 sealingKeysRegistered = stored[SEALING_KEYS],
+                typesRegistered = stored[TYPES],
             )
         }
 
@@ -150,6 +151,14 @@ class PushStateStore @Inject constructor(private val preferences: DataStore<Pref
         preferences.edit { it[SEALING_KEYS] = "$subscriptionId:$publicKey" }
     }
 
+    /**
+     * The server's subscription [subscriptionId] is known to ask for [types], recorded as
+     * `subscriptionId:Type,Type`, so a launch that finds it unchanged asks the server nothing.
+     */
+    suspend fun typesRegistered(subscriptionId: String, types: List<String>) {
+        preferences.edit { it[TYPES] = "$subscriptionId:${types.joinToString(",")}" }
+    }
+
     suspend fun sweptLegacySubscriptions() {
         preferences.edit { it[LEGACY_SWEPT] = true }
     }
@@ -171,6 +180,7 @@ class PushStateStore @Inject constructor(private val preferences: DataStore<Pref
             store.remove(REGISTERED_AT)
             store.remove(VERIFIED_AT)
             store.remove(SEALING_KEYS)
+            store.remove(TYPES)
         }
     }
 
@@ -199,6 +209,7 @@ class PushStateStore @Inject constructor(private val preferences: DataStore<Pref
         val LAST_ERROR = stringPreferencesKey("push_last_error")
         val LEGACY_SWEPT = booleanPreferencesKey("push_legacy_subscription_swept")
         val SEALING_KEYS = stringPreferencesKey("push_sealing_keys_registered")
+        val TYPES = stringPreferencesKey("push_types_registered")
     }
 }
 
@@ -230,6 +241,11 @@ data class PushState(
      * Compared whole against what the device has now; see [PushStateStore.sealingKeysRegistered].
      */
     val sealingKeysRegistered: String? = null,
+    /**
+     * `subscriptionId:Type,Type` the server was last seen to ask for; see
+     * [PushStateStore.typesRegistered].
+     */
+    val typesRegistered: String? = null,
 ) {
     /**
      * Registered as far as this device can tell. Whether the *server* agrees needs a round trip.
