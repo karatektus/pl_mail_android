@@ -3,6 +3,7 @@ package de.plmail.feature.mail.reader
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import android.webkit.MimeTypeMap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -529,7 +530,12 @@ constructor(
      */
     fun openAttachment(attachment: AttachmentEntity) {
         fetch(attachment, FailedAt.DOWNLOAD) { file ->
-            _open.tryEmit(OpenableFile(file = file, type = attachment.type))
+            val type =
+                openableType(attachment.type, attachment.name ?: file.name) {
+                    MimeTypeMap.getSingleton().getMimeTypeFromExtension(it)
+                }
+
+            _open.tryEmit(OpenableFile(file = file, type = type))
         }
     }
 
