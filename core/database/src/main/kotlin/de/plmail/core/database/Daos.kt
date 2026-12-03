@@ -518,17 +518,64 @@ interface FeedDao {
      * Reads the materialised feed table rather than sorting every cached thread: the feed is the
      * persisted answer to one particular query as far down as it has been paged, which is what
      * makes a cold launch instant.
+     *
+     * Conversations, or single emails where the user reads mail that way (#106).
+     *
+     * An email's row is keyed by its conversation's key, `~`, and the email, and drawn from the
+     * email in the shape of a conversation's row — its own subject, sender, preview, date and
+     * flags, the conversation's labels, snooze and tab — with [ThreadEntity.rowEmailId] naming the
+     * email an action on it is for, and the entry's own key as its uid so two emails of a
+     * conversation are two rows. One query for both, because which kind a list holds is a fact of
+     * its entries: a list is emptied whenever the user switches.
      */
     @Transaction
     @Query(
         """
-        SELECT t.* FROM feed_entries f
+        SELECT CASE WHEN e.uid IS NULL THEN t.uid ELSE f.uid END AS uid,
+            t.accountKey AS accountKey,
+            t.threadId AS threadId,
+            CASE WHEN e.uid IS NULL THEN t.latestReceivedAt ELSE COALESCE(e.receivedAt, f.sortDate) END AS latestReceivedAt,
+            CASE WHEN e.uid IS NULL THEN t.subject ELSE e.subject END AS subject,
+            CASE WHEN e.uid IS NULL THEN t.participantsSummary ELSE COALESCE(NULLIF(e.fromName, ''), e.fromAddress, '') END AS participantsSummary,
+            CASE WHEN e.uid IS NULL THEN t.participantsAddress ELSE e.fromAddress END AS participantsAddress,
+            CASE WHEN e.uid IS NULL THEN t.senderPicture ELSE e.senderPicture END AS senderPicture,
+            CASE WHEN e.uid IS NULL THEN t.snippet ELSE e.preview END AS snippet,
+            CASE WHEN e.uid IS NULL THEN t.messageCount ELSE 1 END AS messageCount,
+            CASE WHEN e.uid IS NULL THEN t.binnedCount ELSE 0 END AS binnedCount,
+            CASE WHEN e.uid IS NULL THEN t.binnedReceivedAt ELSE COALESCE(e.receivedAt, f.sortDate) END AS binnedReceivedAt,
+            CASE WHEN e.uid IS NULL THEN t.isUnread ELSE NOT e.isSeen END AS isUnread,
+            CASE WHEN e.uid IS NULL THEN t.isFlagged ELSE e.isFlagged END AS isFlagged,
+            CASE WHEN e.uid IS NULL THEN t.isPinned ELSE e.isPinned END AS isPinned,
+            e.emailId AS rowEmailId,
+            CASE WHEN e.uid IS NULL THEN t.hasAttachment ELSE e.hasAttachment END AS hasAttachment,
+            t.snoozedUntil AS snoozedUntil,
+            t.category AS category,
+            t.inboxTab AS inboxTab,
+            CASE WHEN e.uid IS NULL THEN t.isNew ELSE t.isNew AND NOT e.isSeen END AS isNew,
+            t.isInInbox AS isInInbox,
+            t.labelKeys AS labelKeys,
+            CASE WHEN e.uid IS NULL THEN t.isEncrypted ELSE e.isEncrypted END AS isEncrypted
+        FROM feed_entries f
         JOIN threads t ON t.accountKey = f.accountKey AND t.threadId = f.threadId
-        WHERE f.feedId = :feedId
-        ORDER BY t.isPinned DESC, f.sortDate DESC, f.uid DESC
+        LEFT JOIN emails e ON instr(f.uid, '~') > 0
+            AND e.accountKey = f.accountKey AND e.emailId = f.emailId
+        WHERE f.feedId = :feedId AND (instr(f.uid, '~') = 0 OR e.uid IS NOT NULL)
+        ORDER BY CASE WHEN e.uid IS NULL THEN t.isPinned ELSE e.isPinned END DESC,
+            f.sortDate DESC, f.uid DESC
         """
     )
     fun pagingSource(feedId: String): PagingSource<Int, ThreadEntity>
+
+    /** One email's row out of one list (#106), where a list shows one row per email. */
+    @Query(
+        "DELETE FROM feed_entries " +
+            "WHERE feedId = :feedId AND accountKey = :accountKey AND emailId = :emailId"
+    )
+    suspend fun clearEmail(feedId: String, accountKey: String, emailId: String)
+
+    /** One email's rows out of every list (#106). */
+    @Query("DELETE FROM feed_entries WHERE accountKey = :accountKey AND emailId = :emailId")
+    suspend fun clearEmailEverywhere(accountKey: String, emailId: String)
 
     @Upsert suspend fun upsertEntries(entries: List<FeedEntryEntity>)
 
@@ -575,6 +622,20 @@ interface FeedDao {
     suspend fun clearThreadFrom(
         accountKey: String,
         threadId: String,
+        feedIds: List<String>,
+        prefix: String,
+    )
+
+    /** [clearThreadFrom] for one email's rows (#106), where a list shows one row per email. */
+    @Query(
+        """
+        DELETE FROM feed_entries WHERE accountKey = :accountKey AND emailId = :emailId
+        AND (feedId IN (:feedIds) OR feedId LIKE :prefix || '%')
+        """
+    )
+    suspend fun clearEmailFrom(
+        accountKey: String,
+        emailId: String,
         feedIds: List<String>,
         prefix: String,
     )
@@ -644,6 +705,22 @@ interface FeedDao {
      */
     @Query("SELECT DISTINCT feedId FROM feed_cursors WHERE accountKey = :accountKey")
     suspend fun feedsPagedBy(accountKey: String): List<String>
+
+    /**
+     * Every row of one account, in every list, and how far each was paged: for a switch that
+     * changes what a row is (#106), after which all of them are paged again.
+     */
+    @Transaction
+    suspend fun clearAccount(accountKey: String) {
+        clearAccountEntries(accountKey)
+        clearAccountCursors(accountKey)
+    }
+
+    @Query("DELETE FROM feed_entries WHERE accountKey = :accountKey")
+    suspend fun clearAccountEntries(accountKey: String)
+
+    @Query("DELETE FROM feed_cursors WHERE accountKey = :accountKey")
+    suspend fun clearAccountCursors(accountKey: String)
 }
 
 @Dao

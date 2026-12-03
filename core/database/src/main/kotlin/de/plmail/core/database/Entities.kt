@@ -104,6 +104,12 @@ data class AccountEntity(
      */
     val wantsInboxTabs: Boolean = true,
     /**
+     * Whether lists show one row per conversation (#106): the Session's list view, a user-level
+     * answer written onto every account. False lists every email on its own row, and actions on a
+     * row act on that email alone. True by default, which is what a server without it means.
+     */
+    @ColumnInfo(defaultValue = "1") val conversationView: Boolean = true,
+    /**
      * The colour the user gave this account on the web, as `#rrggbb`, for the light theme (#132).
      *
      * Null where the server does not say, and the app then seeds one from the account key as it did
@@ -200,6 +206,12 @@ data class ThreadEntity(
     val isFlagged: Boolean = false,
     /** Any of its emails carries `$pinned` (#105): drawn at the top of every list it is in. */
     @ColumnInfo(defaultValue = "0") val isPinned: Boolean = false,
+    /**
+     * The email this row stands for, where a list shows one row per email (#106); null on a
+     * conversation's row. Never stored on a conversation: filled in only by the list query that
+     * draws a single email in the shape of a row.
+     */
+    @ColumnInfo(defaultValue = "NULL") val rowEmailId: String? = null,
     val hasAttachment: Boolean = false,
     /**
      * When a snoozed conversation is due back. The server clears an elapsed snooze, so a value here

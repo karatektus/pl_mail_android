@@ -79,6 +79,12 @@ constructor(
         // Primary holds the whole inbox, as the web's single list does.
         val wantsTabs = database.wantsInboxTabs(accountKey)
 
+        // One row per email where the user turned conversations off (#106), each placed by
+        // its own mailboxes; null in conversation view, where the thread row says it all.
+        val emailBindings =
+            if (database.conversationView(accountKey)) null
+            else database.mailboxes().bindingKeys(accountKey)
+
         database.withTransaction {
             val live =
                 database
@@ -102,6 +108,7 @@ constructor(
                     classifies,
                     tabs,
                     wantsTabs,
+                    emailBindings,
                 )
             }
         }
@@ -117,6 +124,7 @@ constructor(
         classifies: Boolean,
         tabs: Set<String>?,
         wantsTabs: Boolean,
+        emailBindings: Map<String, String>?,
     ) {
         val uid = StoreKey.objectKey(accountKey, threadId)
 
@@ -135,6 +143,13 @@ constructor(
             // row to join to, and a feed row pointing at no thread is a gap in
             // the list rather than an entry in it.
             live.forEach { (feedId, _) -> database.feed().clearThread(feedId, uid) }
+            // And every email row of it, which are keyed past the conversation's (#106).
+            if (emailBindings != null) database.feed().clearThreads(accountKey, listOf(threadId))
+            return
+        }
+
+        if (emailBindings != null) {
+            projectEmails(thread, live, inboxKey, classifies, tabs, wantsTabs, emailBindings)
             return
         }
 
@@ -157,6 +172,44 @@ constructor(
 
             if (isWithinWindow(sortDate, cursor))
                 database.feed().upsertEntries(listOf(entry(feedId, thread, sortDate)))
+        }
+    }
+
+    /**
+     * The email rows of one conversation (#106): each email in the lists its own mailboxes put it
+     * in, and out of the rest. The conversation's category, tab and snooze stand for each of its
+     * emails, as the server files a conversation's mail together.
+     *
+     * Emails no longer in it, deleted or moved to another conversation, need no deleting: the list
+     * query draws an email row only while its email is cached.
+     */
+    private suspend fun projectEmails(
+        thread: ThreadEntity,
+        live: List<Pair<String, FeedCursorEntity?>>,
+        inboxKey: String?,
+        classifies: Boolean,
+        tabs: Set<String>?,
+        wantsTabs: Boolean,
+        bindings: Map<String, String>,
+    ) {
+        database.emails().inThread(thread.accountKey, thread.threadId).forEach { email ->
+            val keys =
+                email.mailboxIds.splitIds().mapNotNull { bindings[it] }.distinct().joinToString(",")
+            val alone =
+                thread.copy(labelKeys = keys, isInInbox = inboxKey != null && inboxKey in keys)
+
+            val targets = targetFeeds(alone, inboxKey, classifies, tabs, wantsTabs)
+            val sortDate = email.receivedAt ?: thread.latestReceivedAt
+
+            live.forEach { (feedId, cursor) ->
+                if (baseFeedId(feedId) !in targets) {
+                    database.feed().clearEmail(feedId, thread.accountKey, email.emailId)
+                } else if (isWithinWindow(sortDate, cursor)) {
+                    database
+                        .feed()
+                        .upsertEntries(listOf(emailEntry(feedId, thread, email.emailId, sortDate)))
+                }
+            }
         }
     }
 
@@ -253,3 +306,19 @@ constructor(
         const val TRASH_ROLE = "trash"
     }
 }
+
+/** One email's row (#106), keyed as [FeedMediator] writes it. */
+internal fun emailEntry(
+    feedId: String,
+    thread: ThreadEntity,
+    emailId: String,
+    sortDate: Long,
+): FeedEntryEntity =
+    FeedEntryEntity(
+        uid = emailEntryUid(feedId, thread.accountKey, thread.threadId, emailId),
+        feedId = feedId,
+        sortDate = sortDate,
+        accountKey = thread.accountKey,
+        threadId = thread.threadId,
+        emailId = emailId,
+    )

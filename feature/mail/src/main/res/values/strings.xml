@@ -378,4 +378,9 @@
         <item quantity="one">You already have %1$d pin. Pinned conversations stay at the top of every list they are in.</item>
         <item quantity="other">You already have %1$d pins. Pinned conversations stay at the top of every list they are in.</item>
     </plurals>
+    <!-- One email of a conversation, opened from a list of single emails (#106). -->
+    <plurals name="reader_whole_conversation">
+        <item quantity="one">Show the whole conversation (%1$d more)</item>
+        <item quantity="other">Show the whole conversation (%1$d more)</item>
+    </plurals>
 </resources>

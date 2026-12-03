@@ -114,12 +114,17 @@ constructor(
      * badge counts them.
      */
     val unread: Flow<Map<String, Int>> =
-        combine(inboxes, database.mailboxes().observeAll()) { all, mailboxes ->
+        combine(inboxes, database.mailboxes().observeAll(), database.accounts().observeAll()) {
+                all,
+                mailboxes,
+                accounts ->
+                // In emails where the user reads single emails (#106).
+                val inEmails = accounts.inEmails()
                 val byAccount =
                     mailboxes
                         .filter { it.role == INBOX_ROLE }
                         .groupBy { it.accountKey }
-                        .mapValues { (_, boxes) -> boxes.sumOf { it.unreadThreads } }
+                        .mapValues { (_, boxes) -> boxes.sumOf { it.unreadShown(inEmails) } }
 
                 all.associate { inbox ->
                     inbox.id to inbox.accountKeys.sumOf { byAccount[it] ?: 0 }

@@ -193,6 +193,11 @@ data class ReaderMessage(
 data class ReaderUiState(
     val subject: String? = null,
     val messages: List<ReaderMessage> = emptyList(),
+    /**
+     * How many more emails the conversation has than the one shown (#106), where it was opened from
+     * a list of single emails; 0 when the whole conversation is shown.
+     */
+    val hiddenCount: Int = 0,
     /** The folds of a long conversation the user has opened, by [foldKey] (#138). */
     val openFolds: Set<String> = emptySet(),
     val isLoading: Boolean = true,
@@ -355,9 +360,16 @@ constructor(
                 initialValue = ReaderHeaderState(),
             )
 
-    fun open(accountKey: String, threadId: String, subject: String?, fromBin: Boolean = false) {
+    fun open(
+        accountKey: String,
+        threadId: String,
+        subject: String?,
+        fromBin: Boolean = false,
+        emailId: String? = null,
+    ) {
         _state.update { ReaderUiState(subject = subject, isLoading = true) }
         this.fromBin = fromBin
+        this.onlyEmail = emailId
         opened.value = OpenedThread(accountKey, threadId)
 
         viewModelScope.launch {
@@ -385,8 +397,25 @@ constructor(
      * from scratch would collapse the message they had just expanded and re-block the pictures they
      * had just allowed — at an unpredictable moment, because it depends on the network.
      */
+    /** The one email to show (#106), until the user asks for the whole conversation. */
+    private var onlyEmail: String? = null
+
+    /** From one email to its whole conversation (#106). */
+    fun showWholeConversation() {
+        val thread = opened.value ?: return
+        onlyEmail = null
+
+        viewModelScope.launch {
+            show(thread.accountKey, thread.threadId, _state.value.subject)
+        }
+    }
+
     private suspend fun show(accountKey: String, threadId: String, subject: String?) {
-        val emails = mail.messagesInThread(accountKey, threadId, fromBin)
+        val all = mail.messagesInThread(accountKey, threadId, fromBin)
+        // The one email, where there is one to show; the conversation where it is gone.
+        val emails =
+            onlyEmail?.let { only -> all.filter { it.emailId == only } }?.takeIf { it.isNotEmpty() }
+                ?: all
         val thread = mail.thread(accountKey, threadId)
         val newest = emails.maxByOrNull { it.receivedAt ?: Long.MIN_VALUE }
         val existing = _state.value.messages.associateBy { it.email.uid }
@@ -447,6 +476,7 @@ constructor(
                         ?: subject?.takeIf { it.isNotBlank() }
                         ?: messages.firstOrNull()?.email?.subject,
                 messages = messages,
+                hiddenCount = all.size - emails.size,
                 isLoading = false,
                 snoozedUntil = thread?.snoozedUntil,
                 // Carried across the rebuild for the same reason expansion is.
