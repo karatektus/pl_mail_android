@@ -87,6 +87,9 @@ abstract class DataModule {
     @Singleton
     abstract fun unifiedInboxRefresh(real: UnifiedInboxRepository): UnifiedInboxRefresh
 
+    /** The one method of [TasksRepository] the push path needs (#130). */
+    @Binds @Singleton abstract fun tasksPushRefresh(real: TasksRepository): TasksPushRefresh
+
     /**
      * The event editor's view of the calendar.
      *

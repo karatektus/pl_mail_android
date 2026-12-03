@@ -48,6 +48,11 @@ constructor(
      */
     private val decryptedMail: DecryptedMailKeeper? = null,
     private val inboxes: UnifiedInboxRefresh = UnifiedInboxRefresh {},
+    /**
+     * Reads the tasks again when a push says a `Task` or `TaskList` moved (#130). Compared against
+     * the stored cursors inside the refresh, which asks `/changes` before it reads anything.
+     */
+    private val tasks: TasksPushRefresh = TasksPushRefresh {},
 ) {
 
     /**
@@ -85,6 +90,17 @@ constructor(
         // Once for the whole push: every account names the type when the
         // inboxes move, and every one of them answers with the same list.
         if (changed.values.any { UNIFIED_INBOX_TYPE in it }) runCatching { inboxes.refresh() }
+
+        // Once as well: tasks live in one account, and the refresh finds it itself. Before the
+        // mail loop, whose early returns skip whatever follows them.
+        // Compared with the stored cursors like the mail one, so a server that repeats every
+        // state on every push costs nothing here.
+        val tasksMoved = changed.any { (accountId, states) ->
+            val held = accounts.firstOrNull { it.accountId == accountId }
+            (states[TASK_TYPE] ?: held?.taskState) != held?.taskState ||
+                (states[TASK_LIST_TYPE] ?: held?.taskListState) != held?.taskListState
+        }
+        if (tasksMoved) runCatching { tasks.refreshTasks() }
 
         changed.forEach { (accountId, states) ->
             accounts
@@ -144,5 +160,9 @@ constructor(
         const val INBOX_TAB_TYPE = "InboxTab"
 
         const val UNIFIED_INBOX_TYPE = "UnifiedInbox"
+
+        const val TASK_TYPE = "Task"
+
+        const val TASK_LIST_TYPE = "TaskList"
     }
 }

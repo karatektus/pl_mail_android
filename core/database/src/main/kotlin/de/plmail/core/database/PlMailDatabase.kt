@@ -34,6 +34,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * the next directory refresh writes them from the Session, and null is the colour the app drew
  * before, so the plain auto-migration is the whole of it.
  *
+ * Version 16 is tasks (#130): the `task_lists` and `tasks` tables and the two task cursors on the
+ * account, all empty until the first refresh, so the plain auto-migration is the whole of it.
+ *
  * The exported schemas are checked in, and must be: they are what every auto-migration is written
  * from, so an entity and its exported description drifting apart would produce a migration to a
  * schema that was never true.
@@ -55,8 +58,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             CalendarOccurrenceEntity::class,
             InboxTabEntity::class,
             UnifiedInboxEntity::class,
+            TaskListEntity::class,
+            TaskEntity::class,
         ],
-    version = 15,
+    version = 16,
     exportSchema = true,
     autoMigrations =
         [
@@ -64,6 +69,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             AutoMigration(from = 12, to = 13),
             AutoMigration(from = 13, to = 14, spec = PlMailDatabase.FromV13::class),
             AutoMigration(from = 14, to = 15),
+            AutoMigration(from = 15, to = 16),
         ],
 )
 abstract class PlMailDatabase : RoomDatabase() {
@@ -87,6 +93,8 @@ abstract class PlMailDatabase : RoomDatabase() {
     abstract fun inboxTabs(): InboxTabDao
 
     abstract fun unifiedInboxes(): UnifiedInboxDao
+
+    abstract fun tasks(): TaskDao
 
     companion object {
         const val NAME = "plmail.db"

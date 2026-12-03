@@ -60,6 +60,8 @@ fun MailShell(
     onFilters: (() -> Unit)? = null,
     /** Contacts (#117); null where the server serves none. */
     onContacts: (() -> Unit)? = null,
+    /** Tasks (#130); null where the server serves none. */
+    onTasks: (() -> Unit)? = null,
     /** A message's sender in the contacts (#117); null where the server serves none. */
     onSenderContact: ((name: String?, address: String) -> Unit)? = null,
     /** Null where this install has no calendar. See [LabelSidebar]. */
@@ -204,6 +206,13 @@ fun MailShell(
                     },
                 onContacts =
                     onContacts?.let { open ->
+                        {
+                            scope.launch { drawer.close() }
+                            open()
+                        }
+                    },
+                onTasks =
+                    onTasks?.let { open ->
                         {
                             scope.launch { drawer.close() }
                             open()

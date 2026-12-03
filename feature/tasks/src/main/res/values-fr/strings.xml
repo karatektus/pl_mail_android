@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tasks_my_day">Ma journée</string>
+    <string name="tasks_back">Retour</string>
+    <string name="tasks_offline">Hors connexion. Affichage des dernières tâches chargées.</string>
+    <string name="tasks_my_day_empty">Rien à faire aujourd’hui</string>
+    <string name="tasks_list_empty">Aucune tâche dans cette liste</string>
+    <string name="tasks_overdue">En retard</string>
+    <string name="tasks_today">Aujourd’hui</string>
+    <plurals name="tasks_done_count">
+        <item quantity="one">%1$d terminée</item>
+        <item quantity="many">%1$d terminées</item>
+        <item quantity="other">%1$d terminées</item>
+    </plurals>
+    <string name="tasks_expanded">Développé</string>
+    <string name="tasks_collapsed">Réduit</string>
+    <string name="tasks_show_steps">Afficher les étapes</string>
+    <string name="tasks_hide_steps">Masquer les étapes</string>
+    <plurals name="tasks_steps_progress">
+        <item quantity="one">%1$d étape sur %2$d</item>
+        <item quantity="many">%1$d étapes sur %2$d</item>
+        <item quantity="other">%1$d étapes sur %2$d</item>
+    </plurals>
+    <string name="tasks_repeats">Se répète</string>
+    <string name="tasks_due_today">Aujourd’hui</string>
+    <string name="tasks_due_tomorrow">Demain</string>
+    <string name="tasks_due_on">Échéance le %1$s</string>
+    <string name="tasks_overdue_since">Échéance dépassée le %1$s</string>
+    <string name="tasks_mark_done">Marquer « %1$s » comme terminée</string>
+    <string name="tasks_mark_open">Marquer « %1$s » comme non terminée</string>
+    <string name="tasks_add_today">Ajouter une tâche pour aujourd’hui</string>
+    <string name="tasks_add_to">Ajouter une tâche à %1$s</string>
+    <string name="tasks_add">Ajouter</string>
+</resources>

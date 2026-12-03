@@ -149,6 +149,38 @@ class StateChangeApplierTest {
         assertEquals(0, transport.calls, "nothing else moved")
     }
 
+    /**
+     * Tasks (#130) are read again when their state moved, and only then: a server that repeats
+     * every state on every push must not cost a task refresh per mail.
+     */
+    @Test
+    fun `tasks are read again only when their state moved`() = runTest {
+        database.seedAccount(emailState = "s5")
+        database.accounts().setTaskStates(testAccountKey, "l1", "t1")
+
+        var refreshed = 0
+        val transport = quiet()
+        val applier =
+            StateChangeApplier(
+                database,
+                syncStack(database, transport),
+                bodyPrefetcher(database, transport),
+                tasks = { refreshed++ },
+            )
+
+        applier.apply(
+            mapOf(TEST_ACCOUNT_ID to mapOf("Email" to "s5", "Task" to "t1", "TaskList" to "l1"))
+        )
+        assertEquals(0, refreshed, "both task cursors are where the push says")
+
+        applier.apply(mapOf(TEST_ACCOUNT_ID to mapOf("Email" to "s5", "Task" to "t2")))
+        assertEquals(1, refreshed)
+
+        applier.apply(mapOf(TEST_ACCOUNT_ID to mapOf("Email" to "s5", "TaskList" to "l2")))
+        assertEquals(2, refreshed)
+        assertEquals(0, transport.calls, "the mail was current throughout")
+    }
+
     // -- helpers -----------------------------------------------------------
 
     private suspend fun applier(transport: RecordingTransport) =

@@ -80,6 +80,12 @@ data class AccountEntity(
     val calendarState: String? = null,
     val calendarEventState: String? = null,
     /**
+     * The task cursors (#130), `TaskList` and `Task`. Like the calendar ones, they decide whether
+     * the tasks are read again, never what: a change read in full is a few hundred rows.
+     */
+    val taskListState: String? = null,
+    val taskState: String? = null,
+    /**
      * The `InboxTab` state the cached tabs were read at, or null when this account has none.
      *
      * Null is also what an account on a server without the inbox-tabs extension keeps for ever, and
@@ -691,3 +697,60 @@ data class UnifiedInboxEntity(
     val isOther: Boolean = false,
     val accountKeys: String = "",
 )
+
+/**
+ * A task list (#130), as `TaskList/get` serves it. Keyed by account and id, as the calendars are.
+ */
+@Entity(tableName = "task_lists", indices = [Index("accountKey")])
+data class TaskListEntity(
+    @PrimaryKey val uid: String,
+    val accountKey: String,
+    val listId: String,
+    val name: String,
+    val color: String? = null,
+    val sortOrder: Int = 0,
+    /** Where a new task lands when nothing else is said. */
+    val isDefault: Boolean = false,
+    val mayWrite: Boolean = true,
+    /** A remote (Microsoft To Do, CalDAV) stands behind the list and owns its name. */
+    val isSynced: Boolean = false,
+)
+
+/**
+ * A task (#130). Steps are tasks too, with [parentId] naming the task they belong to.
+ *
+ * Dates are kept as the server's LocalDateTime strings ("2026-12-03T00:00:00"), which sort as text
+ * and compare as text against a day's bounds; [showWithoutTime] says the time means nothing.
+ */
+@Entity(
+    tableName = "tasks",
+    indices = [Index("accountKey"), Index("listId"), Index("parentId")],
+)
+data class TaskEntity(
+    @PrimaryKey val uid: String,
+    val accountKey: String,
+    val taskId: String,
+    val listId: String?,
+    val title: String,
+    val description: String = "",
+    val start: String? = null,
+    val due: String? = null,
+    val timeZone: String? = null,
+    val showWithoutTime: Boolean = false,
+    /** `needs-action`, `in-process`, `completed` or `cancelled`. */
+    val progress: String,
+    /** When it was completed, UTC ("2026-12-03T09:14:00Z"), for a completed task. */
+    val completedAt: String? = null,
+    /** The reminder's instant, UTC, when there is one. */
+    val remindAt: String? = null,
+    val priority: Int = 0,
+    val isRepeating: Boolean = false,
+    val sortOrder: Int = 0,
+    /** The task this is a step of, or null for a task of its own. */
+    val parentId: String? = null,
+    /** The repeating task this finished entry was left by. */
+    val occurrenceOf: String? = null,
+) {
+    val isDone: Boolean
+        get() = progress == "completed" || progress == "cancelled"
+}
