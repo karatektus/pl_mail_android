@@ -80,6 +80,12 @@ data class AccountEntity(
     val calendarState: String? = null,
     val calendarEventState: String? = null,
     /**
+     * The task cursors (#130), `TaskList` and `Task`. Like the calendar ones, they decide whether
+     * the tasks are read again, never what: a change read in full is a few hundred rows.
+     */
+    val taskListState: String? = null,
+    val taskState: String? = null,
+    /**
      * The `InboxTab` state the cached tabs were read at, or null when this account has none.
      *
      * Null is also what an account on a server without the inbox-tabs extension keeps for ever, and
@@ -97,6 +103,16 @@ data class AccountEntity(
      * True by default, which is what a server older than the switch means.
      */
     val wantsInboxTabs: Boolean = true,
+    /**
+     * The colour the user gave this account on the web, as `#rrggbb`, for the light theme (#132).
+     *
+     * Null where the server does not say, and the app then seeds one from the account key as it did
+     * before. Written from the Session on every directory refresh, so a colour changed on the web
+     * arrives with the next one.
+     */
+    val color: String? = null,
+    /** [color]'s dark-theme shade. The same hex for a colour the user picked themselves. */
+    val darkColor: String? = null,
     val lastSyncedAt: Long? = null,
     /**
      * The last failure, kept so the diagnostics screen can show it. Users self-host: when something
@@ -161,6 +177,8 @@ data class ThreadEntity(
      * they changed how their client spells it.
      */
     val participantsAddress: String? = null,
+    /** The newest sender's picture, the one the row's avatar shows; see `EmailEntity`. */
+    val senderPicture: String? = null,
     val snippet: String = "",
     val messageCount: Int = 1,
     /**
@@ -323,6 +341,12 @@ data class EmailEntity(
     val signatureState: String? = null,
     val signer: String? = null,
     val decryptedOnServer: Boolean = false,
+    /**
+     * The sender's picture as a path on the server (pl_mail#639), or null for initials. Kept as the
+     * server's path, never as bytes: the image loader caches those by this path, which changes
+     * whenever the picture does.
+     */
+    val senderPicture: String? = null,
 ) {
     /**
      * Whether the text has to be decrypted on this device: encrypted, and no readable copy kept.
@@ -673,3 +697,62 @@ data class UnifiedInboxEntity(
     val isOther: Boolean = false,
     val accountKeys: String = "",
 )
+
+/**
+ * A task list (#130), as `TaskList/get` serves it. Keyed by account and id, as the calendars are.
+ */
+@Entity(tableName = "task_lists", indices = [Index("accountKey")])
+data class TaskListEntity(
+    @PrimaryKey val uid: String,
+    val accountKey: String,
+    val listId: String,
+    val name: String,
+    val color: String? = null,
+    val sortOrder: Int = 0,
+    /** Where a new task lands when nothing else is said. */
+    val isDefault: Boolean = false,
+    val mayWrite: Boolean = true,
+    /** A remote (Microsoft To Do, CalDAV) stands behind the list and owns its name. */
+    val isSynced: Boolean = false,
+)
+
+/**
+ * A task (#130). Steps are tasks too, with [parentId] naming the task they belong to.
+ *
+ * Dates are kept as the server's LocalDateTime strings ("2026-12-03T00:00:00"), which sort as text
+ * and compare as text against a day's bounds; [showWithoutTime] says the time means nothing.
+ */
+@Entity(
+    tableName = "tasks",
+    indices = [Index("accountKey"), Index("listId"), Index("parentId")],
+)
+data class TaskEntity(
+    @PrimaryKey val uid: String,
+    val accountKey: String,
+    val taskId: String,
+    val listId: String?,
+    val title: String,
+    val description: String = "",
+    val start: String? = null,
+    val due: String? = null,
+    val timeZone: String? = null,
+    val showWithoutTime: Boolean = false,
+    /** `needs-action`, `in-process`, `completed` or `cancelled`. */
+    val progress: String,
+    /** When it was completed, UTC ("2026-12-03T09:14:00Z"), for a completed task. */
+    val completedAt: String? = null,
+    /** The reminder's instant, UTC, when there is one. */
+    val remindAt: String? = null,
+    val priority: Int = 0,
+    val isRepeating: Boolean = false,
+    /** `daily`, `weekly`, `monthly`, `yearly`, `custom` for any other rule, or null. */
+    val repeat: String? = null,
+    val sortOrder: Int = 0,
+    /** The task this is a step of, or null for a task of its own. */
+    val parentId: String? = null,
+    /** The repeating task this finished entry was left by. */
+    val occurrenceOf: String? = null,
+) {
+    val isDone: Boolean
+        get() = progress == "completed" || progress == "cancelled"
+}

@@ -10,6 +10,11 @@
 
     <string name="account_unreachable">%1$s ist nicht erreichbar. Die anderen Konten sind aktuell.</string>
     <string name="retry">Erneut versuchen</string>
+    <string name="account_attention_reconnect">%1$s muss neu verbunden werden. Neue Mails kommen erst wieder an, wenn du dich im Web erneut anmeldest.</string>
+    <string name="account_attention_generic">%1$s funktioniert nicht mehr. Öffne plMail im Web, um zu sehen, was los ist.</string>
+    <string name="fix_on_web">Im Web beheben</string>
+    <string name="filters">Filter</string>
+    <string name="opens_in_browser">Öffnet sich im Browser</string>
 
     <string name="reader_placeholder">Wähle eine Unterhaltung.</string>
     <string name="show_remote_images">Bilder anzeigen</string>
@@ -19,6 +24,7 @@
     <string name="body_is_empty">Diese Nachricht enthält keinen Text.</string>
     <string name="body_is_clipped">Diese Nachricht ist zu lang, um sie hier ganz anzuzeigen. Der Rest steht im Quelltext.</string>
     <string name="action_archive">Archivieren</string>
+    <string name="action_not_spam">Kein Spam</string>
     <string name="action_trash">In den Papierkorb</string>
     <string name="action_star">Markieren</string>
     <string name="action_read">Als gelesen markieren</string>
@@ -75,6 +81,9 @@
     <string name="notifications">Benachrichtigungen</string>
     <string name="diagnostics">Diagnose</string>
     <string name="accounts">Konten</string>
+    <string name="templates">Vorlagen</string>
+    <string name="contacts">Kontakte</string>
+    <string name="tasks">Aufgaben</string>
     <string name="encryption">Verschlüsselung</string>
     <string name="label_new_title">Neues Label</string>
     <string name="label_edit">Label bearbeiten</string>
@@ -121,6 +130,7 @@
     <string name="move_filter">Labels filtern</string>
     <string name="move_no_match">Kein Label passt.</string>
     <string name="swipe_confirm_archive">Diese Unterhaltung archivieren?</string>
+    <string name="swipe_confirm_not_spam">Diese Unterhaltung aus dem Spam in den Posteingang verschieben?</string>
     <string name="swipe_confirm_trash">Diese Unterhaltung in den Papierkorb verschieben?</string>
     <string name="swipe_confirm_read">Diese Unterhaltung als gelesen markieren?</string>
     <string name="swipe_confirm_unread">Diese Unterhaltung als ungelesen markieren?</string>
@@ -155,6 +165,7 @@
     <string name="attachment_save_failed">Der Anhang konnte nicht gespeichert werden.</string>
 
     <string name="source_show">Quelltext anzeigen</string>
+    <string name="sender_contact">Absender in Kontakten</string>
     <string name="source_close">Schließen</string>
     <string name="source_share">Teilen</string>
     <string name="source_failed">Der Quelltext konnte nicht geladen werden.</string>
@@ -252,4 +263,10 @@
     <string name="reader_to">An</string>
     <string name="reader_cc">Cc</string>
     <string name="reader_bcc">Bcc</string>
+    <!-- The long-conversation fold (#138). -->
+    <plurals name="fold_count">
+        <item quantity="one">1 frühere Nachricht</item>
+        <item quantity="other">%1$d frühere Nachrichten</item>
+    </plurals>
+    <string name="fold_show_label">Die eingeklappten Nachrichten anzeigen</string>
 </resources>

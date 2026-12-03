@@ -7,7 +7,6 @@
       the two from the start rather than discovering the overflow at the end.
     -->
 
-    <string name="calendar_app_name">plMail Kalender</string>
     <string name="unlock_title">Verschlüsselte Mails öffnen</string>
     <string name="unlock_subtitle">Bestätige, dass du es bist, um deine Schlüssel auf diesem Gerät zu nutzen</string>
 </resources>

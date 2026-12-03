@@ -4,13 +4,15 @@
     <string name="app_name" translatable="false">plMail</string>
 
     <!--
-      What the calendar's own launcher icon is called, when the user has asked
-      for one. Translatable, unlike app_name, because half of it is a word: the
-      product's name stays put and "Calendar" is the part a German home screen
-      has to say in German. Kept short on purpose; a launcher gives a label
-      about twelve characters before it ellipsises.
+      What the separate apps are called under their launcher icons. Names
+      rather than words, like app_name, so not translated: "plMail Calendar"
+      was cut off by every launcher at about ten characters, and a name in the
+      product's own pattern is short enough to be read whole.
     -->
-    <string name="calendar_app_name">plMail Calendar</string>
+    <string name="calendar_app_name" translatable="false">plCal</string>
+    <string name="tasks_app_name" translatable="false">plTasks</string>
+    <string name="contacts_app_name" translatable="false">plContacts</string>
+
     <string name="unlock_title">Open your encrypted mail</string>
     <string name="unlock_subtitle">Confirm it is you to use your keys on this device</string>
 </resources>

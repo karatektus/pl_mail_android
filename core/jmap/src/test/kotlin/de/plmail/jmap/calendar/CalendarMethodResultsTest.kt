@@ -23,20 +23,17 @@ import kotlin.test.assertTrue
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * Decoding real calendar responses, as a server that speaks only plMail's vendor calendars URN
- * sends them.
+ * Decoding real calendar responses.
  *
- * Every fixture here came off the live 8002 stack, from before the server spoke the IETF URN, so
- * every event method is read through [CalendarDialect.PLMAIL] — which makes this the suite for that
- * fallback too: each assertion reads the draft's names off a vendor-shaped answer. The assertions
- * worth having are the ones that contradict the shape a reader would assume from the mail surface:
- * an event whose `timeZone` key is absent entirely, an `isRecurring` that is not `recurrenceRule !=
- * null`, and a `state` that is a constant rather than a cursor.
+ * Every fixture here came off the live 8002 stack, captured in plMail's old vendor shape and
+ * converted to the draft's (see the fixtures' README). The assertions worth having are the ones
+ * that contradict the shape a reader would assume from the mail surface: an event whose `timeZone`
+ * key is absent entirely, an `isRecurring` that is not `recurrenceRule != null`, and a `state` that
+ * is a constant rather than a cursor.
  */
 class CalendarMethodResultsTest {
 
     private val account = AccountId("1")
-    private val vendor = CalendarDialect.PLMAIL
     private val window = CalendarEventFilter("2026-08-01T00:00:00", "2026-09-01T00:00:00")
 
     private fun results(fixture: String) =
@@ -50,7 +47,7 @@ class CalendarMethodResultsTest {
         results("calendar-get.json").result(handle(CalendarGet(account), "c0"))
 
     private fun eventGet(fixture: String, callId: String) =
-        results(fixture).result(handle(CalendarEventGet(account, dialect = vendor), callId))
+        results(fixture).result(handle(CalendarEventGet(account), callId))
 
     // --- Calendar/get ---
 
@@ -131,7 +128,7 @@ class CalendarMethodResultsTest {
     fun `the back-referenced get answers the query's own ids`() {
         val results = results("event-query-get.json")
         val requested = results.result(handle(CalendarEventQuery(account, window), "q0")).ids
-        val returned = results.result(handle(CalendarEventGet(account, dialect = vendor), "g0"))
+        val returned = results.result(handle(CalendarEventGet(account), "g0"))
 
         assertEquals(requested, returned.list.map { it.id })
         assertEquals(
@@ -178,7 +175,7 @@ class CalendarMethodResultsTest {
             results.result(
                 handle(CalendarEventQuery(account, window, expandRecurrences = true), "q0")
             )
-        val events = results.result(handle(CalendarEventGet(account, dialect = vendor), "g0"))
+        val events = results.result(handle(CalendarEventGet(account), "g0"))
 
         assertEquals(5, query.total, "three standups, a dentist and an all-day party")
         assertEquals(query.ids, events.list.map { it.id })
@@ -216,7 +213,7 @@ class CalendarMethodResultsTest {
         // response, so a month would draw nothing.
         val occurrence =
             results("event-query-get-expanded.json")
-                .result(handle(CalendarEventGet(account, dialect = vendor), "g0"))
+                .result(handle(CalendarEventGet(account), "g0"))
                 .list
                 .first { it.isOccurrence }
 
@@ -255,15 +252,15 @@ class CalendarMethodResultsTest {
     }
 
     @Test
-    fun `an occurrence id is refused by set, per object, naming seriesId`() {
+    fun `an occurrence id is refused by set, per object, naming baseEventId`() {
         val set =
             results("event-query-get-expanded.json")
-                .result(handle(CalendarEventSet(account, dialect = vendor), "instance-set"))
+                .result(handle(CalendarEventSet(account), "instance-set"))
 
         val error = set.notUpdated.getValue("10867_20260807T080000Z")
 
         assertEquals("invalidArguments", error.type)
-        assertContains(error.description!!, "seriesId")
+        assertContains(error.description!!, "baseEventId")
     }
 
     // --- The event object ---
@@ -318,7 +315,7 @@ class CalendarMethodResultsTest {
         val dentist = events.single { it.id.value == "10865" }
 
         assertTrue(standup.isRecurring)
-        assertEquals(true, standup.publishedRecurring, "the vendor shape says so outright")
+        assertEquals(true, standup.publishedRecurring, "the server says so outright")
         assertEquals("weekly", standup.recurrenceRule?.frequency)
         assertEquals(listOf("mo", "we", "fr"), standup.recurrenceRule?.byDay?.map { it.day })
 
@@ -338,7 +335,7 @@ class CalendarMethodResultsTest {
     }
 
     @Test
-    fun `the vendor shape is read into the draft's names`() {
+    fun `an event is filed by the draft's calendarIds map`() {
         val standup = eventGet("event-query-get.json", "g0").list.first()
 
         assertEquals(mapOf("10542" to true), standup.calendarIds)
@@ -358,9 +355,7 @@ class CalendarMethodResultsTest {
 
     @Test
     fun `a create echoes only what the server decided`() {
-        val set =
-            results("event-set-create.json")
-                .result(handle(CalendarEventSet(account, dialect = vendor), "s0"))
+        val set = results("event-set-create.json").result(handle(CalendarEventSet(account), "s0"))
 
         assertEquals(setOf("e1", "e2", "e3", "e4"), set.created.keys)
 
@@ -380,7 +375,7 @@ class CalendarMethodResultsTest {
             results("event-errors-update-destroy.json")
                 .result(
                     handle(
-                        CalendarEventSet(account, dialect = vendor),
+                        CalendarEventSet(account),
                         "upd",
                     )
                 )
@@ -395,7 +390,7 @@ class CalendarMethodResultsTest {
             results("event-errors-update-destroy.json")
                 .result(
                     handle(
-                        CalendarEventSet(account, dialect = vendor),
+                        CalendarEventSet(account),
                         "upd",
                     )
                 )
@@ -451,7 +446,7 @@ class CalendarMethodResultsTest {
             results("event-errors-update-destroy.json")
                 .result(
                     handle(
-                        CalendarEventSet(account, dialect = vendor),
+                        CalendarEventSet(account),
                         "bad-props",
                     )
                 )
@@ -470,7 +465,7 @@ class CalendarMethodResultsTest {
             results("event-errors-update-destroy.json")
                 .result(
                     handle(
-                        CalendarEventSet(account, dialect = vendor),
+                        CalendarEventSet(account),
                         "bad-start",
                     )
                 )

@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -179,9 +180,10 @@ constructor(
      * The Inbox binding is part of the filter because categories are an *inbox* idea: the server
      * classifies mail as it arrives and never stops, so a conversation moved to Trash keeps its
      * category, and a tab without the mailbox condition would show the bin's promotions alongside
-     * the inbox's. When the binding is not known yet the category stands alone, and the window for
-     * that is narrow: `feed` syncs mailboxes before it builds a single pager, so it is the
-     * first-run corner rather than the ordinary path.
+     * the inbox's. **An account whose binding is not known is left out**, never paged without it
+     * (#115): with no mailbox condition the list was the account's whole mailbox, Trash included,
+     * and on an account whose `Identity/get` kept failing that was not a first-run corner but every
+     * launch. The list is built again when the binding arrives — see [inboxBound].
      *
      * **Primary on a server with no classifier is the whole inbox**, and the category condition is
      * dropped rather than answered. That is what lets [MailView.START] be a constant instead of
@@ -197,40 +199,13 @@ constructor(
         pageSize: Int = PAGE_SIZE,
         inbox: String? = null,
     ): Flow<PagingData<ThreadEntity>> =
-        feed(MailView.Category(category, inbox).feedId, pageSize, inbox = inbox) { accountKey, _ ->
-            val inbox =
-                database.mailboxes().byRole(accountKey, INBOX_ROLE)?.let {
-                    EmailFilter.InMailbox(MailboxId(it.mailboxId))
-                }
-
-            // Read per pager rather than held: it flips at most once in an
-            // install's life, on the sync that first brings back a classified
-            // conversation, and a pager built before that is rebuilt when the
-            // user next switches view.
-            //
-            // The same where the user has asked for one list: Primary is then
-            // the whole inbox, unfiltered, as the web's single list is. Read per
-            // account because it is kept per account row; it is the same answer
-            // on every one of them.
-            if (
-                category == MailCategory.PRIMARY &&
-                    (!database.classifies(accountKey) || !database.wantsInboxTabs(accountKey))
-            ) {
-                return@feed inbox
-            }
-
-            // The reader's arrangement where the server has one, because that is
-            // what the web lists under this tab: without it Promotions would go on
-            // holding the mail one of their filters filed in a tab of their own,
-            // and Primary would lose a category they switched off. The tabs are
-            // read from the cache, which the directory refresh fills before a
-            // pager is built.
-            val inCategory =
-                if (database.enabledTabKeys(accountKey) != null)
-                    EmailFilter.ThreadInboxTab(category.wire)
-                else EmailFilter.ThreadCategory(category.wire)
-
-            inbox?.let { EmailFilter.And(listOf(it, inCategory)) } ?: inCategory
+        feed(
+            MailView.Category(category, inbox).feedId,
+            pageSize,
+            skipAccountsWithoutFilter = true,
+            inbox = inbox,
+        ) { accountKey, _ ->
+            database.categoryFilter(accountKey, category)
         }
 
     /**
@@ -255,9 +230,11 @@ constructor(
 
             val inTab = EmailFilter.ThreadInboxTab(view.key)
 
+            // Left out without its Inbox binding, as in [category] (#115): the
+            // tab alone is every folder's mail filed under it, Trash included.
             database.mailboxes().byRole(accountKey, INBOX_ROLE)?.let {
                 EmailFilter.And(listOf(EmailFilter.InMailbox(MailboxId(it.mailboxId)), inTab))
-            } ?: inTab
+            }
         }
 
     /**
@@ -275,6 +252,22 @@ constructor(
             byAccount[accountKey]?.let { EmailFilter.InMailbox(MailboxId(it)) }
         }
     }
+
+    /**
+     * The accounts whose Inbox binding is cached: the ones an inbox list can page (#115).
+     *
+     * Every inbox list leaves out an account without one, and a pager reads which accounts it pages
+     * when it is built — so the list on screen is built again when this changes, or an account
+     * whose mailboxes arrived after it would stay missing until the user switched list.
+     */
+    val inboxBound: Flow<Set<String>> =
+        database
+            .mailboxes()
+            .observeAll()
+            .map { boxes ->
+                boxes.filter { it.role == INBOX_ROLE }.mapTo(mutableSetOf()) { it.accountKey }
+            }
+            .distinctUntilChanged()
 
     /** Whichever list the sidebar has selected. One entry point, so the caller has no `when`. */
     fun forView(view: MailView, pageSize: Int = PAGE_SIZE): Flow<PagingData<ThreadEntity>> =
@@ -594,10 +587,15 @@ constructor(
                 val (identities, tabs) = rest
                 val accountKey = StoreKey.account(server, accountId.value)
                 val boxes = results.resultOrNull(mailboxes) ?: return@forEach
-                val addresses = results.resultOrNull(identities) ?: return@forEach
 
+                // The mailboxes whatever the identities did (#115). Both used to
+                // have to answer, so an account whose Identity/get failed never
+                // had its Inbox binding stored -- and its inbox was paged as the
+                // whole mailbox. The composer keeps the identities it had.
                 mail.replaceMailboxes(accountKey, boxes.list)
-                mail.replaceIdentities(accountKey, addresses.list)
+                results.resultOrNull(identities)?.let {
+                    mail.replaceIdentities(accountKey, it.list)
+                }
 
                 // An account that stopped advertising the extension -- a server
                 // rolled back -- goes back to the five built-ins rather than
@@ -699,3 +697,51 @@ private suspend fun <T> kotlinx.coroutines.flow.FlowCollector<T>.emitAll(source:
 
 /** Mailboxes, identities and inbox tabs: what one account asks for in a directory refresh. */
 private const val CALLS_PER_ACCOUNT = 3
+
+/**
+ * What one account's part of an inbox category list is paged with, or null where the account is
+ * left out of it. See [FeedRepository.category] for the rules; a function of its own so the rule
+ * that matters most here (#115: never the whole mailbox) can be tested without a pager.
+ */
+internal suspend fun PlMailDatabase.categoryFilter(
+    accountKey: String,
+    category: MailCategory,
+): EmailFilter? {
+    // An account whose Inbox binding is not known yet is left out of
+    // the list rather than paged without it (#115). Unfiltered, the
+    // "inbox" was that account's whole mailbox -- Trash included, so
+    // a deleted message stayed in it -- and the rows stayed after the
+    // binding arrived. The list is built again when it does: see
+    // [inboxBound].
+    val inbox =
+        mailboxes().byRole(accountKey, "inbox")?.let {
+            EmailFilter.InMailbox(MailboxId(it.mailboxId))
+        } ?: return null
+
+    // Read per pager rather than held: it flips at most once in an
+    // install's life, on the sync that first brings back a classified
+    // conversation, and a pager built before that is rebuilt when the
+    // user next switches view.
+    //
+    // The same where the user has asked for one list: Primary is then
+    // the whole inbox, unfiltered, as the web's single list is. Read per
+    // account because it is kept per account row; it is the same answer
+    // on every one of them.
+    if (
+        category == MailCategory.PRIMARY && (!classifies(accountKey) || !wantsInboxTabs(accountKey))
+    ) {
+        return inbox
+    }
+
+    // The reader's arrangement where the server has one, because that is
+    // what the web lists under this tab: without it Promotions would go on
+    // holding the mail one of their filters filed in a tab of their own,
+    // and Primary would lose a category they switched off. The tabs are
+    // read from the cache, which the directory refresh fills before a
+    // pager is built.
+    val inCategory =
+        if (enabledTabKeys(accountKey) != null) EmailFilter.ThreadInboxTab(category.wire)
+        else EmailFilter.ThreadCategory(category.wire)
+
+    return EmailFilter.And(listOf(inbox, inCategory))
+}

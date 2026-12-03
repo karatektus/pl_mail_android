@@ -171,7 +171,7 @@ internal fun ThreadEntity.inboxFeedId(
     }
 
 /** The lists the inbox is divided into: a built-in category's, or a tab of the reader's own. */
-private fun isInboxFeed(feedId: String): Boolean =
+internal fun isInboxFeed(feedId: String): Boolean =
     MailCategory.entries.any { it.feedId == feedId } ||
         feedId.startsWith(TAB_FEED_PREFIX) ||
         feedId.startsWith(INBOX_SCOPE_PREFIX)

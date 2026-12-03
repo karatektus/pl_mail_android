@@ -3,15 +3,20 @@ package de.plmail.feature.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -20,22 +25,27 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.plmail.core.data.AccountSummary
+import de.plmail.core.data.WebPages
 import de.plmail.core.designsystem.PaneTone
 import de.plmail.core.designsystem.PlMailDivider
 import de.plmail.core.designsystem.PlMailPane
@@ -132,6 +142,7 @@ fun AccountsScreen(onBack: () -> Unit, viewModel: AccountsViewModel = hiltViewMo
                     isLast = index == state.accounts.lastIndex,
                     onMove = { by -> viewModel.move(account.accountKey, by) },
                     onNotifying = { viewModel.setNotifying(account.accountKey, it) },
+                    webAppBase = state.webAppBase,
                 )
 
                 if (index != state.accounts.lastIndex) PlMailDivider()
@@ -147,6 +158,7 @@ private fun AccountRow(
     isLast: Boolean,
     onMove: (Int) -> Unit,
     onNotifying: (Boolean) -> Unit,
+    webAppBase: String?,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(vertical = PlMailTheme.spacing.small),
@@ -217,6 +229,8 @@ private fun AccountRow(
 
         account.serverWindow?.let { ServerWindow(it) }
 
+        webAppBase?.let { base -> OnTheWeb(account, base) }
+
         // Read out of composition, because a semantics block is not a composable
         // scope and cannot reach a string resource from inside itself.
         val notifyLabel = stringResource(R.string.accounts_notify_a11y, account.name)
@@ -262,6 +276,50 @@ private fun AccountRow(
                 text = stringResource(R.string.accounts_muted_explains),
                 tone = PaneTone.INFO,
             )
+        }
+    }
+}
+
+/**
+ * The account's settings that only the web has (#121): services, folders, Gmailify, instant
+ * delivery — and, when the server says the account has stopped working, the health page that
+ * repairs it.
+ *
+ * Links rather than screens. None of these has a JMAP method, so a copy here could show them and
+ * never save them; the browser is the honest place to send someone. Both say they leave the app.
+ */
+@Composable
+private fun OnTheWeb(account: AccountSummary, base: String) {
+    val uriHandler = LocalUriHandler.current
+    val leaves = stringResource(R.string.accounts_opens_in_browser)
+    val settingsLabel = stringResource(R.string.accounts_on_web_a11y, account.name)
+
+    Row(horizontalArrangement = Arrangement.spacedBy(PlMailTheme.spacing.small)) {
+        if (account.serverWindow?.needsAttention == true) {
+            Button(
+                onClick = { uriHandler.openUri(base + WebPages.HEALTH) },
+                modifier =
+                    Modifier.semantics {
+                        stateDescription = leaves
+                    },
+            ) {
+                Text(stringResource(R.string.accounts_fix_on_web))
+            }
+        }
+
+        if (account.accountId.isNotBlank()) {
+            TextButton(
+                onClick = { uriHandler.openUri(base + WebPages.account(account.accountId)) },
+                modifier = Modifier.semantics { contentDescription = settingsLabel },
+            ) {
+                Text(stringResource(R.string.accounts_on_web))
+                Spacer(Modifier.width(PlMailTheme.spacing.tiny))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
         }
     }
 }

@@ -271,6 +271,7 @@ constructor(
     @param:ApplicationContext private val context: Context,
     private val channels: MailChannels,
     private val destinations: MailDestinations,
+    private val icon: NotificationIcon = NotificationIcon.Envelope,
 ) {
 
     private val manager = NotificationManagerCompat.from(context)
@@ -294,6 +295,7 @@ constructor(
                 groupKey(message.accountKey),
                 destinations,
                 buttons,
+                icon,
             ),
         )
     }
@@ -332,7 +334,7 @@ constructor(
         manager.notifySafely(
             notificationId(message),
             NotificationCompat.Builder(context, channelId)
-                .setSmallIcon(R.drawable.ic_notification_mail)
+                .setSmallIcon(icon.small())
                 .setStyle(style)
                 .setContentTitle(message.sender)
                 .setContentText(text)

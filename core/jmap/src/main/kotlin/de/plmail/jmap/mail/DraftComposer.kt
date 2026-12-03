@@ -106,7 +106,7 @@ object DraftComposer {
                 subject = replySubject(original.subject),
                 inReplyTo = original.messageIdHeader()?.let { listOf(it) },
                 references = referencesFor(original),
-                quotedHtml = quote(attribution, original.bodyForQuoting()),
+                quotedHtml = Quotes.block(quote(attribution, original.bodyForQuoting())),
             )
         }
 
@@ -139,7 +139,7 @@ object DraftComposer {
             subject = replySubject(original.subject),
             inReplyTo = original.messageIdHeader()?.let { listOf(it) },
             references = referencesFor(original),
-            quotedHtml = quote(attribution, original.bodyForQuoting()),
+            quotedHtml = Quotes.block(quote(attribution, original.bodyForQuoting())),
         )
     }
 
@@ -153,7 +153,7 @@ object DraftComposer {
     fun forward(original: Email, labels: ForwardLabels, sentAt: String): ComposedDraft =
         ComposedDraft(
             subject = forwardSubject(original.subject),
-            quotedHtml = forwardBlock(original, labels, sentAt),
+            quotedHtml = Quotes.block(forwardBlock(original, labels, sentAt)),
         )
 
     /**

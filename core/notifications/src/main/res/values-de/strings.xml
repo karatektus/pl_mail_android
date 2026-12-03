@@ -37,4 +37,6 @@
     -->
     <string name="channel_reminders">Erinnerungen</string>
     <string name="channel_reminders_description">Kalendererinnerungen, zu der Zeit, die du am Termin eingestellt hast.</string>
+    <string name="channel_server_updates">Server-Updates</string>
+    <string name="channel_server_updates_description">Für den Server, den du verwaltest, gibt es ein neueres plMail.</string>
 </resources>

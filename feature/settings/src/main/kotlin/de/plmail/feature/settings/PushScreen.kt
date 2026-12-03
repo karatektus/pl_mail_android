@@ -316,9 +316,14 @@ private val PushChoice.description: Int
 /**
  * Why an option cannot be picked, phrased as the thing to do about it.
  *
- * Eight strings rather than one, because they point at four different places: this phone, this
+ * Nine strings rather than one, because they point at four different places: this phone, this
  * build, the server's admin page, and the server's version. A single "not available" would be
  * accurate and useless.
+ *
+ * `PACKAGE_MISMATCH` is the one whose sentence is incomplete on its own: it ends by pointing at the
+ * detail line below it, which is where the two package names are. Neither half is actionable alone
+ * — a name with no explanation reads as noise, and an explanation with no names leaves the admin
+ * guessing which app to create.
  */
 private val PushUnavailable.explanation: Int
     get() =
@@ -326,6 +331,7 @@ private val PushUnavailable.explanation: Int
             PushUnavailable.SERVER_TOO_OLD -> R.string.push_reason_server_too_old
             PushUnavailable.SERVER_DISABLED -> R.string.push_reason_server_disabled
             PushUnavailable.SERVER_CONFIG_INCOMPLETE -> R.string.push_reason_server_config
+            PushUnavailable.PACKAGE_MISMATCH -> R.string.push_reason_package_mismatch
             PushUnavailable.NOT_IN_THIS_BUILD -> R.string.push_reason_not_in_build
             PushUnavailable.NO_PLAY_SERVICES -> R.string.push_reason_no_play_services
             PushUnavailable.INIT_FAILED -> R.string.push_reason_init_failed

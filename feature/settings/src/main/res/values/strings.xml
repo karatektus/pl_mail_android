@@ -69,6 +69,7 @@
     <string name="push_reason_server_too_old">This server does not know about Firebase yet. Updating plMail on the server adds the option.</string>
     <string name="push_reason_server_disabled">Firebase is switched off on this server. Turn it on under Push in the server\'s admin settings.</string>
     <string name="push_reason_server_config">This server\'s Firebase configuration is incomplete, so it cannot be started.</string>
+    <string name="push_reason_package_mismatch">This server\'s Firebase project is registered for a different Android package, and Firebase refuses a registration that does not match it. Its administrator needs to add an Android app for the second package below.</string>
     <string name="push_reason_not_in_build">This is the Google-free build, which contains no Firebase code at all. That is deliberate.</string>
     <string name="push_reason_no_play_services">This device has no usable Google Play services.</string>
     <string name="push_reason_init_failed">Firebase could not be started with this server\'s configuration.</string>
@@ -248,12 +249,14 @@
     <string name="appearance_pane_sample">This is what a pane looks like.</string>
 
     <!--
-      The calendar's own launcher icon. Titled for the home screen rather than
-      for the calendar, because that is where the change shows up and where
+      The separate apps' own launcher icons. Titled for the home screen rather than
+      for the apps, because that is where the change shows up and where
       somebody looking for it will have been looking.
     -->
     <string name="appearance_home_screen">Home screen</string>
     <string name="appearance_calendar_icon">Show calendar as its own app</string>
+    <string name="appearance_tasks_icon">Show tasks as their own app</string>
+    <string name="appearance_contacts_icon">Show contacts as their own app</string>
     <!--
       Long, and every clause of it is there to stop a support question. The
       delay is real and is the launcher\'s rather than ours; the separate
@@ -262,7 +265,7 @@
       because it is this phone\'s package manager that holds it, unlike
       everything else on this screen.
     -->
-    <string name="appearance_calendar_icon_body">Adds a second icon that opens the calendar on its own, with its own entry in your recent apps. It can take a moment to appear — some launchers only notice after they next reload. The calendar stays in the menu either way, and this applies to this device only.</string>
+    <string name="appearance_separate_app_body">Each adds a second icon that opens that part of plMail on its own, with its own entry in your recent apps. An icon can take a moment to appear — some launchers only notice after they next reload. Everything stays in the menu either way, and this applies to this device only.</string>
 
     <string name="accounts">Accounts</string>
     <string name="accounts_title">Accounts</string>
@@ -306,6 +309,10 @@
     <string name="accounts_attention_reconnect">This account needs reconnecting. Sign in again in plMail on the web — new mail will not arrive until you do.</string>
     <string name="accounts_attention_push">Push is not working for this account. Mail still arrives, but on the periodic check rather than immediately.</string>
     <string name="accounts_attention_generic">This account needs attention. Open plMail on the web to see what is wrong.</string>
+    <string name="accounts_fix_on_web">Fix on the web</string>
+    <string name="accounts_on_web">Settings on the web</string>
+    <string name="accounts_on_web_a11y">Settings for %1$s on the web, opens in the browser</string>
+    <string name="accounts_opens_in_browser">Opens in the browser</string>
 
     <string name="accounts_server_backfill_all">It has fetched all of it.</string>
     <plurals name="accounts_server_backfill_reached">

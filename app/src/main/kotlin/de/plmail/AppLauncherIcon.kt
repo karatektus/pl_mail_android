@@ -18,13 +18,13 @@ import javax.inject.Singleton
  * and there is no API that hands it a bitmap instead. What can be changed is which component is
  * offering a launcher entry — so there is an `<activity-alias>` in front of `MainActivity` for
  * every motif in every paint, [LauncherIcon.all], and this class turns exactly one of them on. See
- * the manifest for what an alias can and cannot override; `AppCalendarLauncherIcon` is the same
+ * the manifest for what an alias can and cannot override; `AppSeparateAppIcons` is the same
  * mechanism used for a different purpose and its docblock is the longer treatment.
  *
  * In `:app` because that is the only module that can name a component in `:app`'s manifest. Unlike
- * [CalendarLauncherIcon][de.plmail.core.data.CalendarLauncherIcon] there is no interface over it:
- * that one exists because a settings screen in a lower module has to offer the toggle, and nothing
- * outside this module ever asks about the icon. The user picks it in the browser.
+ * [SeparateAppIcons][de.plmail.core.data.SeparateAppIcons] there is no interface over it: that one
+ * exists because a settings screen in a lower module has to offer the toggle, and nothing outside
+ * this module ever asks about the icon. The user picks it in the browser.
  *
  * **`PackageManager` holds the answer and nothing here caches it.** A copy in DataStore would be a
  * second answer that can disagree with the launcher, silently — and the state survives reboots and
@@ -67,7 +67,7 @@ class AppLauncherIcon @Inject constructor(@param:ApplicationContext private val 
      * three hundred-odd aliases are off already, and writing DISABLED over them would be a binder
      * call and a package-change broadcast each, to say nothing.
      *
-     * **`DONT_KILL_APP`**, for the reason `AppCalendarLauncherIcon` gives: the alternative is the
+     * **`DONT_KILL_APP`**, for the reason `AppSeparateAppIcons` gives: the alternative is the
      * system stopping our process to apply the change, which from a running mail app is the app
      * vanishing for no reason the user can connect to anything they did.
      *
@@ -102,8 +102,8 @@ class AppLauncherIcon @Inject constructor(@param:ApplicationContext private val 
      * **The launcher's own question, asked of our package only.** A launcher decides what to draw
      * by resolving `MAIN` + `LAUNCHER`; asking the same thing, limited to this package, returns
      * exactly the aliases that are on the home screen — and nothing else, because nothing else in
-     * the manifest carries that filter except the calendar's alias, which is not in [byAlias] and
-     * falls out of the lookup.
+     * the manifest carries that filter except the separate apps' aliases, which are not in
+     * [byAlias] and fall out of the lookup.
      *
      * It replaces a `getComponentEnabledSetting` per alias, which was thirty-two binder calls on
      * every appearance read while there were thirty-two aliases and would be three hundred and

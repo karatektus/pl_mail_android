@@ -31,6 +31,8 @@ internal fun conversationNotification(
     destinations: MailDestinations,
     /** The two buttons beside Reply, as chosen in Settings → Notifications (#93). */
     buttons: ShadeActions = ShadeActions(),
+    /** The status-bar icon: the reader's launcher icon's silhouette (#114). */
+    icon: NotificationIcon = NotificationIcon.Envelope,
 ): Notification {
     val notificationId = notificationId(message)
     val sender = Person.Builder().setName(message.sender).build()
@@ -55,7 +57,7 @@ internal fun conversationNotification(
 
     val builder =
         NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.drawable.ic_notification_mail)
+            .setSmallIcon(icon.small())
             .setStyle(style)
             .setContentTitle(message.sender)
             .setContentText(if (message.isEncrypted) encrypted else subject)

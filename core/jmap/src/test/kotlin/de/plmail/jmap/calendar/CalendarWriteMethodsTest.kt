@@ -68,14 +68,14 @@ class CalendarWriteMethodsTest {
         // The opposite of the push URN, which the server advertises and refuses
         // in `using`. Omitting this one fails the calendar call; including mail
         // declares a capability the request never uses.
-        val request = RequestBuilder(CalendarDialect.IETF.using).apply { add(CalendarGet(account)) }
+        val request = RequestBuilder(Capability.USING_CALENDARS).apply { add(CalendarGet(account)) }
 
         val using = request.build()["using"]!!.jsonArray.map { it.jsonPrimitive.content }
 
         assertEquals(listOf(Capability.CORE, "urn:ietf:params:jmap:calendars"), using)
         assertFalse(using.contains(Capability.MAIL))
         assertFalse(using.contains(Capability.PUSH))
-        assertFalse(using.contains(Capability.PLMAIL_CALENDARS))
+        assertFalse(using.contains("urn:plmail:params:jmap:calendars"))
     }
 
     // --- query ---

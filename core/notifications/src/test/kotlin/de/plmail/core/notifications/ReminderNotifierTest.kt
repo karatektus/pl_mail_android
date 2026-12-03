@@ -42,7 +42,10 @@ class ReminderNotifierTest {
 
         override fun reply(accountKey: String, emailId: String): PendingIntent = broadcast("reply")
 
-        override fun openCalendar(): PendingIntent = broadcast("calendar")
+        override fun openCalendar(day: java.time.LocalDate?): PendingIntent =
+            broadcast("calendar:$day")
+
+        override fun openTask(taskId: String): PendingIntent = broadcast("task:$taskId")
 
         private fun broadcast(key: String): PendingIntent {
             val context = ApplicationProvider.getApplicationContext<Context>()
@@ -96,8 +99,9 @@ class ReminderNotifierTest {
             assertEquals(dentist.body, NotificationCompat.getContentText(notification).toString())
             assertEquals("reminders", notification.channelId)
             assertEquals(Notification.CATEGORY_REMINDER, notification.category)
+            // No day in a reminder without a url: the calendar opens where it was.
             assertEquals(
-                "calendar",
+                "calendar:null",
                 shadowOf(assertNotNull(notification.contentIntent)).savedIntent.action,
             )
             assertNotNull(manager.getNotificationChannel("reminders"))
@@ -123,5 +127,33 @@ class ReminderNotifierTest {
         )
 
         assertEquals(2, posted().size)
+    }
+
+    /** A tap opens the reminder's own day, which the server names in `url`. */
+    @Test
+    fun `a tap opens the day the reminder is about`() = runTest {
+        notifier.onReminder(dentist.copy(url = "/calendar/day/2026-10-16"))
+
+        val tap = assertNotNull(posted().single().contentIntent)
+
+        assertEquals("calendar:2026-10-16", shadowOf(tap).savedIntent.action)
+    }
+
+    /** A task's reminder names its task, and a tap opens that task rather than the calendar. */
+    @Test
+    fun `a task's reminder opens the task`() = runTest {
+        notifier.onReminder(
+            Reminder(
+                title = "Pay rent",
+                body = "Due 2026-12-03",
+                tag = "task/42/2026-12-03T08:00:00Z",
+                url = "/tasks",
+                taskId = "42",
+            )
+        )
+
+        val tap = assertNotNull(posted().single().contentIntent)
+
+        assertEquals("task:42", shadowOf(tap).savedIntent.action)
     }
 }

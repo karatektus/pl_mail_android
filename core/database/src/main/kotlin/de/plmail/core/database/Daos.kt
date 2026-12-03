@@ -70,6 +70,11 @@ interface AccountDao {
     @Query("UPDATE accounts SET calendarEventState = :state WHERE uid = :uid")
     suspend fun setCalendarEventState(uid: String, state: String?)
 
+    @Query(
+        "UPDATE accounts SET taskListState = :listState, taskState = :taskState WHERE uid = :uid"
+    )
+    suspend fun setTaskStates(uid: String, listState: String?, taskState: String?)
+
     /**
      * A sync that worked. Clears the last error, because it is no longer true.
      *
@@ -165,6 +170,12 @@ interface MailboxDao {
 @Dao
 interface ThreadDao {
     @Query("SELECT * FROM threads WHERE uid = :uid") suspend fun byUid(uid: String): ThreadEntity?
+
+    /** Moves every row that showed [path] to [picture]; see `SenderPictures`. */
+    @Query(
+        "UPDATE threads SET senderPicture = :picture WHERE accountKey = :accountKey AND senderPicture = :path"
+    )
+    suspend fun replacePicture(accountKey: String, path: String, picture: String?)
 
     @Query("SELECT * FROM threads WHERE uid = :uid") fun observe(uid: String): Flow<ThreadEntity?>
 
@@ -302,6 +313,20 @@ interface ThreadDao {
 @Dao
 interface EmailDao {
     @Query("SELECT * FROM emails WHERE uid = :uid") suspend fun byUid(uid: String): EmailEntity?
+
+    /** The emails whose sender picture is [path]: the ones to ask again when it is replaced. */
+    @Query("SELECT emailId FROM emails WHERE accountKey = :accountKey AND senderPicture = :path")
+    suspend fun idsWithPicture(accountKey: String, path: String): List<String>
+
+    @Query(
+        "UPDATE emails SET senderPicture = :picture WHERE accountKey = :accountKey AND emailId = :emailId"
+    )
+    suspend fun setPicture(accountKey: String, emailId: String, picture: String?)
+
+    @Query(
+        "UPDATE emails SET senderPicture = :picture WHERE accountKey = :accountKey AND senderPicture = :path"
+    )
+    suspend fun replacePicture(accountKey: String, path: String, picture: String?)
 
     @Query(
         "SELECT * FROM emails WHERE threadId = :threadId AND accountKey = :accountKey ORDER BY receivedAt"
@@ -878,4 +903,46 @@ interface UnifiedInboxDao {
 
     @Query("DELETE FROM unified_inboxes WHERE serverId = :serverId")
     suspend fun deleteForServer(serverId: String)
+}
+
+/** Task lists and tasks (#130). */
+@Dao
+interface TaskDao {
+    @Query("SELECT * FROM task_lists ORDER BY sortOrder, name")
+    fun observeLists(): Flow<List<TaskListEntity>>
+
+    /** Every task, steps included; the screens sort and group them. */
+    @Query("SELECT * FROM tasks ORDER BY sortOrder, title")
+    fun observeTasks(): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks WHERE uid = :uid") suspend fun byUid(uid: String): TaskEntity?
+
+    @Upsert suspend fun upsertTasks(tasks: List<TaskEntity>)
+
+    /** A task and its steps, gone from the cache until the server says otherwise. */
+    @Query(
+        "DELETE FROM tasks WHERE uid = :uid OR (accountKey = :accountKey AND parentId = :taskId)"
+    )
+    suspend fun deleteWithSteps(uid: String, accountKey: String, taskId: String)
+
+    @Query("DELETE FROM task_lists WHERE accountKey = :accountKey")
+    suspend fun clearLists(accountKey: String)
+
+    @Query("DELETE FROM tasks WHERE accountKey = :accountKey")
+    suspend fun clearTasks(accountKey: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertLists(lists: List<TaskListEntity>)
+
+    /**
+     * Everything the account has, swapped in one transaction, so a screen never sees the lists of
+     * one read beside the tasks of another.
+     */
+    @Transaction
+    suspend fun replace(accountKey: String, lists: List<TaskListEntity>, tasks: List<TaskEntity>) {
+        clearLists(accountKey)
+        clearTasks(accountKey)
+        insertLists(lists)
+        upsertTasks(tasks)
+    }
 }

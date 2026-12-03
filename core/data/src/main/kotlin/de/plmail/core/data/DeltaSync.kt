@@ -199,11 +199,20 @@ constructor(
                 val email = results.resultOrNull(emails) ?: return@forEach
                 val thread = threads?.let { results.resultOrNull(it) ?: return@forEach }
 
+                // A conversation the server updated is not quiet either (#131):
+                // moving one between inbox tabs on the web touches the Thread
+                // and no message, so Email/changes is empty while the tab the
+                // conversation belongs in has moved. Settling here moved the
+                // thread cursor past that change, and Primary went on listing
+                // the conversation for good.
                 val isQuiet =
                     email.changed.isEmpty() &&
                         email.destroyed.isEmpty() &&
                         !email.hasMoreChanges &&
-                        (thread == null || (thread.destroyed.isEmpty() && !thread.hasMoreChanges))
+                        (thread == null ||
+                            (thread.destroyed.isEmpty() &&
+                                thread.updated.isEmpty() &&
+                                !thread.hasMoreChanges))
 
                 if (!isQuiet) return@forEach
 

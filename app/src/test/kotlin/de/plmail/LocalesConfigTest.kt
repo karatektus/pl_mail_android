@@ -26,8 +26,8 @@ import org.w3c.dom.Element
  * the merged resources, because that is where somebody adds a translation, and the point is to fail
  * on the commit that forgets the other half.
  *
- * The merged manifest is found the way [CalendarLauncherManifestTest] finds it, and that file
- * carries the explanation of why.
+ * The merged manifest is found the way [SeparateAppManifestTest] finds it, and that file carries
+ * the explanation of why.
  */
 class LocalesConfigTest {
 
@@ -153,7 +153,7 @@ class LocalesConfigTest {
         /** Relative to the module directory, which is a test task's working directory. */
         const val LOCALES_CONFIG = "src/main/res/xml/locales_config.xml"
 
-        /** See [CalendarLauncherManifestTest] for why this is a path and not a dotted name. */
+        /** See [SeparateAppManifestTest] for why this is a path and not a dotted name. */
         const val TEST_CONFIG = "com/android/tools/test_config.properties"
 
         /**
