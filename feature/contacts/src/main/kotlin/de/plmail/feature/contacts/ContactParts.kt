@@ -1,12 +1,18 @@
 package de.plmail.feature.contacts
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -21,10 +27,11 @@ import de.plmail.jmap.contacts.ContactLabel
 import de.plmail.jmap.contacts.DateLabel
 
 /**
- * A contact's avatar: the coloured initials, with the photo laid over them when there is one — so a
- * photo still loading and no photo at all look the same, as for [de.plmail.core.ui.SenderAvatar].
- * Coloured by the first address, as the mail list colours a sender, so a person keeps their colour
- * between a conversation and their contact page.
+ * A contact's avatar: the coloured initials until the photo is on screen — so a photo still loading
+ * and no photo at all look the same, as for [de.plmail.core.ui.SenderAvatar] — and then the photo
+ * alone on a plain circle, so a transparent one does not show the initials through it. Coloured by
+ * the first address, as the mail list colours a sender, so a person keeps their colour between a
+ * conversation and their contact page.
  */
 @Composable
 internal fun ContactAvatar(
@@ -37,18 +44,31 @@ internal fun ContactAvatar(
     val seed = card.emails.firstOrNull()?.address ?: card.displayName
     val sized = if (size != null) modifier.size(size) else modifier
 
+    var isShown by remember(card.id, card.updated) { mutableStateOf(false) }
+
     Box(modifier = sized) {
+        // Measured either way, so the box keeps the avatar's size; drawn only without a photo.
         PlMailAvatar(
             seed = seed,
             label = card.initials,
-            modifier = if (size != null) Modifier.size(size) else Modifier,
+            modifier =
+                (if (size != null) Modifier.size(size) else Modifier).alpha(
+                    if (isShown) 0f else 1f
+                ),
         )
+        if (isShown) {
+            Box(Modifier.matchParentSize().clip(CircleShape).background(PlMailTheme.colors.raised))
+        }
         AsyncImage(
             model = ContactPhotoUri.of(card.id, card.updated),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.matchParentSize().clip(CircleShape),
-            onSuccess = { onPhoto() },
+            onSuccess = {
+                isShown = true
+                onPhoto()
+            },
+            onError = { isShown = false },
         )
     }
 }
