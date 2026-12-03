@@ -132,7 +132,9 @@
     <string name="appearance_pane_sample">Voici à quoi ressemble un panneau.</string>
     <string name="appearance_home_screen">Écran d’accueil</string>
     <string name="appearance_calendar_icon">Afficher l’agenda comme une application à part</string>
-    <string name="appearance_calendar_icon_body">Ajoute une seconde icône qui ouvre directement l’agenda, avec sa propre entrée dans vos applications récentes. Elle peut mettre un moment à apparaître : certains lanceurs ne la voient qu’après leur prochain rechargement. L’agenda reste dans le menu dans tous les cas, et ce réglage ne concerne que cet appareil.</string>
+    <string name="appearance_tasks_icon">Afficher les tâches comme une application à part</string>
+    <string name="appearance_contacts_icon">Afficher les contacts comme une application à part</string>
+    <string name="appearance_separate_app_body">Chacune ajoute une seconde icône qui ouvre directement cette partie de plMail, avec sa propre entrée dans vos applications récentes. Une icône peut mettre un moment à apparaître : certains lanceurs ne la voient qu’après leur prochain rechargement. Tout reste dans le menu dans tous les cas, et ce réglage ne concerne que cet appareil.</string>
     <string name="accounts">Comptes</string>
     <string name="accounts_title">Comptes</string>
     <string name="accounts_none">Aucun compte n’a encore été synchronisé.</string>

@@ -14,11 +14,11 @@ import org.w3c.dom.Element
 /**
  * The launcher-icon aliases, read out of the manifest the build actually produces.
  *
- * The same argument `CalendarLauncherManifestTest` makes, and the same merged file: every claim
- * this feature rests on is a manifest attribute, and every one of them fails silently. An alias
- * missing its `android:icon` shows the default icon and looks like a sync that has not run. Two
- * aliases enabled ships two icons. **None enabled ships an app with no way to open it** — a build
- * that installs, passes every other test, and cannot be launched.
+ * The same argument `SeparateAppManifestTest` makes, and the same merged file: every claim this
+ * feature rests on is a manifest attribute, and every one of them fails silently. An alias missing
+ * its `android:icon` shows the default icon and looks like a sync that has not run. Two aliases
+ * enabled ships two icons. **None enabled ships an app with no way to open it** — a build that
+ * installs, passes every other test, and cannot be launched.
  *
  * The aliases are generated at build time into a manifest overlay, one per motif and paint, and the
  * merged manifest is the first place they exist beside the activity they target — which is why this
@@ -47,7 +47,7 @@ class LauncherIconManifestTest {
                 "$TEST_CONFIG names no android_merged_manifest"
             }
 
-        // See CalendarLauncherManifestTest: the path AGP writes is relative to
+        // See SeparateAppManifestTest: the path AGP writes is relative to
         // the module directory, which is a test task's working directory.
         val file = File(path).absoluteFile
         assertTrue(file.isFile, "expected a merged manifest at $file")
@@ -245,10 +245,10 @@ class LauncherIconManifestTest {
         const val MAIN = "android.intent.action.MAIN"
         const val LAUNCHER = "android.intent.category.LAUNCHER"
 
-        /** See CalendarLauncherManifestTest: the namespace, not `BuildConfig.APPLICATION_ID`. */
+        /** See SeparateAppManifestTest: the namespace, not `BuildConfig.APPLICATION_ID`. */
         const val NAMESPACE = "de.plmail"
 
-        /** A path and not a dotted name. See CalendarLauncherManifestTest. */
+        /** A path and not a dotted name. See SeparateAppManifestTest. */
         const val TEST_CONFIG = "com/android/tools/test_config.properties"
     }
 }

@@ -156,7 +156,9 @@
 
     <string name="appearance_home_screen">Startbildschirm</string>
     <string name="appearance_calendar_icon">Kalender als eigene App anzeigen</string>
-    <string name="appearance_calendar_icon_body">Fügt ein zweites Symbol hinzu, das den Kalender für sich öffnet, mit einem eigenen Eintrag unter den zuletzt verwendeten Apps. Es kann einen Moment dauern, bis es erscheint – manche Startbildschirme bemerken es erst beim nächsten Neuladen. Der Kalender bleibt in beiden Fällen im Menü, und die Einstellung gilt nur für dieses Gerät.</string>
+    <string name="appearance_tasks_icon">Aufgaben als eigene App anzeigen</string>
+    <string name="appearance_contacts_icon">Kontakte als eigene App anzeigen</string>
+    <string name="appearance_separate_app_body">Jede fügt ein zweites Symbol hinzu, das diesen Teil von plMail für sich öffnet, mit einem eigenen Eintrag unter den zuletzt verwendeten Apps. Es kann einen Moment dauern, bis ein Symbol erscheint – manche Startbildschirme bemerken es erst beim nächsten Neuladen. Im Menü bleibt alles in jedem Fall erreichbar, und die Einstellung gilt nur für dieses Gerät.</string>
 
     <string name="accounts">Konten</string>
     <string name="accounts_title">Konten</string>

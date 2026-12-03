@@ -317,24 +317,41 @@
             android:windowSoftInputMode="adjustResize" />
 
         <!--
-          Its own label and its own icon, both in resources so German gets the
-          word it actually uses. Declared here in src/main rather than per
-          flavour, so foss and google both have it without either being able to
-          drift from the other.
+          THE ALIASES ARE GENERATED, one per paint of the wax seal for each of
+          the calendar, tasks and contacts (see LauncherIconsConventionPlugin):
+          each separate app wears the seal with its own glyph, in the colours
+          of the icon the user picked for the mail, and switching the mail's
+          icon repaints them. Each has the shape described above — exported,
+          disabled until the settings toggle enables it, targeting the activity
+          that owns the task — plus its own label, @string/calendar_app_name and
+          its siblings. The calendar's alias in the seal's own colours keeps the
+          bare name CalendarLauncher it had before there were paints, so an icon
+          already on a home screen survives the update.
         -->
-        <activity-alias
-            android:name=".CalendarLauncher"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_calendar"
-            android:label="@string/calendar_app_name"
-            android:roundIcon="@mipmap/ic_launcher_calendar_round"
-            android:targetActivity=".CalendarActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
+
+        <!--
+          Tasks and contacts as their own apps, built exactly as the calendar
+          is above and for every reason given there: an activity to own a task
+          of its own, behind generated aliases off until the user asks. Their
+          own affinities, so the three never share a task with each other.
+        -->
+        <activity
+            android:name=".TasksActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity=":tasks"
+            android:theme="@style/Theme.PlMail"
+            android:windowSoftInputMode="adjustResize" />
+
+
+        <activity
+            android:name=".ContactsActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity=":contacts"
+            android:theme="@style/Theme.PlMail"
+            android:windowSoftInputMode="adjustResize" />
+
 
         <!--
           THE LAUNCHER ICON, one alias per icon the user can pick.
@@ -367,8 +384,8 @@
           rather than in the generator, because this is where somebody reading
           the manifest will look:
 
-          What an alias can and cannot do is set out at length on
-          CalendarLauncher above and applies here unchanged: name,
+          What an alias can and cannot do is set out at length on the
+          calendar app above and applies here unchanged: name,
           targetActivity, label, icon, roundIcon, permission, exported and
           enabled are the whole of an alias's attribute set, and everything
           else — taskAffinity, launchMode — is inherited from the target and is
@@ -395,7 +412,7 @@
           them enabled, and the enabled state is stored against the name. The
           others are LogoLauncher<Motif><Paint>.
 
-          label is inherited on purpose, unlike CalendarLauncher's. These are all
+          label is inherited on purpose, unlike the separate apps'. These are all
           the mail app; a label on each would be @string/app_name written three
           hundred more times, and three hundred more places to forget it.
 

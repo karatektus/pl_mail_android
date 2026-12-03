@@ -248,12 +248,14 @@
     <string name="appearance_pane_sample">This is what a pane looks like.</string>
 
     <!--
-      The calendar's own launcher icon. Titled for the home screen rather than
-      for the calendar, because that is where the change shows up and where
+      The separate apps' own launcher icons. Titled for the home screen rather than
+      for the apps, because that is where the change shows up and where
       somebody looking for it will have been looking.
     -->
     <string name="appearance_home_screen">Home screen</string>
     <string name="appearance_calendar_icon">Show calendar as its own app</string>
+    <string name="appearance_tasks_icon">Show tasks as their own app</string>
+    <string name="appearance_contacts_icon">Show contacts as their own app</string>
     <!--
       Long, and every clause of it is there to stop a support question. The
       delay is real and is the launcher\'s rather than ours; the separate
@@ -262,7 +264,7 @@
       because it is this phone\'s package manager that holds it, unlike
       everything else on this screen.
     -->
-    <string name="appearance_calendar_icon_body">Adds a second icon that opens the calendar on its own, with its own entry in your recent apps. It can take a moment to appear — some launchers only notice after they next reload. The calendar stays in the menu either way, and this applies to this device only.</string>
+    <string name="appearance_separate_app_body">Each adds a second icon that opens that part of plMail on its own, with its own entry in your recent apps. An icon can take a moment to appear — some launchers only notice after they next reload. Everything stays in the menu either way, and this applies to this device only.</string>
 
     <string name="accounts">Accounts</string>
     <string name="accounts_title">Accounts</string>

@@ -39,6 +39,14 @@ abstract class GenerateLauncherIcons : DefaultTask() {
     abstract val motifs: DirectoryProperty
 
     /**
+     * `app/src/launcher/companion/`: one template per separate app, `<app>.xml`, painted with the
+     * wax seal's paints. See [LauncherIconMatrix.SEPARATE_APP_MOTIF].
+     */
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val companions: DirectoryProperty
+
+    /**
      * The committed default icon, read only to prove the default motif's template still draws the
      * same thing. See [LauncherIconMatrix.sameDrawing].
      */
@@ -61,6 +69,7 @@ abstract class GenerateLauncherIcons : DefaultTask() {
         val pkg = namespace.get()
         val table = matrix.readTable(paints.get().asFile)
         val icons = matrix.icons(table, pkg)
+        val separateApps = matrix.separateAppIcons(table, pkg)
 
         val templates = motifs.get().asFile
         val stray =
@@ -72,6 +81,21 @@ abstract class GenerateLauncherIcons : DefaultTask() {
         val drawable = File(res, "drawable").apply { mkdirs() }
         val mipmap = File(res, "mipmap-anydpi").apply { mkdirs() }
         val colours = sortedMapOf<String, String>()
+
+        /** The tile under [resource]: a colour resource, or a drawable for a ramp. */
+        fun tile(motif: LauncherIconMatrix.Motif, paint: String, resource: String, what: String) =
+            when (val value = motif.paints.getValue(paint).getValue("background")) {
+                is LauncherIconMatrix.Paint.Solid -> {
+                    colours["${resource}_background"] = value.hex
+                    "@color/${resource}_background"
+                }
+                is LauncherIconMatrix.Paint.Ramp -> {
+                    File(drawable, "${resource}_background.xml")
+                        .writeText(matrix.backgroundVector(value, header("the tile under $what")))
+                    "@drawable/${resource}_background"
+                }
+                null -> error("unreachable: the table checks every background is drawn")
+            }
 
         for (motif in table) {
             val template = File(templates, "${motif.wire}.xml")
@@ -116,32 +140,54 @@ abstract class GenerateLauncherIcons : DefaultTask() {
                         )
                     )
 
-                val background =
-                    when (val paint = motif.paints.getValue(icon.paint).getValue("background")) {
-                        is LauncherIconMatrix.Paint.Solid -> {
-                            colours["${icon.resource}_background"] = paint.hex
-                            "@color/${icon.resource}_background"
-                        }
-                        is LauncherIconMatrix.Paint.Ramp -> {
-                            File(drawable, "${icon.resource}_background.xml")
-                                .writeText(
-                                    matrix.backgroundVector(paint, header("the tile under $what"))
-                                )
-                            "@drawable/${icon.resource}_background"
-                        }
-                        null -> error("unreachable: the table checks every background is drawn")
-                    }
+                val background = tile(motif, icon.paint, icon.resource, what)
 
                 File(mipmap, "${icon.resource}.xml")
                     .writeText(
                         matrix.adaptiveIcon(
-                            icon,
+                            icon.resource,
                             background,
                             monochrome(icon.motif),
                             header("the adaptive icon $what, worn by ${icon.alias}"),
                         )
                     )
             }
+        }
+
+        // The separate apps: the seal's every paint, with each app's glyph in place of the letters.
+        val seal = table.single { it.wire == LauncherIconMatrix.SEPARATE_APP_MOTIF }
+        val companionTemplates = companions.get().asFile
+        val strayCompanions =
+            companionTemplates.listFiles().orEmpty().map { it.name }.toSet() -
+                LauncherIconMatrix.SEPARATE_APPS.map { "$it.xml" }.toSet()
+        check(strayCompanions.isEmpty()) {
+            "$companionTemplates has templates for no separate app: $strayCompanions"
+        }
+
+        for (icon in separateApps) {
+            val template = File(companionTemplates, "${icon.app}.xml")
+            check(template.isFile) { "${icon.app} has no template at $template" }
+            val what = "the ${icon.app} app in ${icon.paint}"
+
+            File(drawable, "${icon.resource}_foreground.xml")
+                .writeText(
+                    matrix.paintTemplate(
+                        template.readText(),
+                        seal,
+                        icon.paint,
+                        header("$what, painted from companion/${template.name}"),
+                    )
+                )
+
+            File(mipmap, "${icon.resource}.xml")
+                .writeText(
+                    matrix.adaptiveIcon(
+                        icon.resource,
+                        tile(seal, icon.paint, icon.resource, what),
+                        "@drawable/ic_launcher_${icon.app}_monochrome",
+                        header("the adaptive icon $what, worn by ${icon.alias}"),
+                    )
+                )
         }
 
         File(res, "values")
@@ -166,8 +212,10 @@ abstract class GenerateLauncherIcons : DefaultTask() {
             .writeText(
                 matrix.manifest(
                     icons,
+                    separateApps,
                     listOf(
-                        "The launcher-icon aliases, one per motif and paint, ${icons.size} of them:",
+                        "The launcher-icon aliases, one per motif and paint, ${icons.size} of them,",
+                        "and the separate apps' aliases, one per app and paint, ${separateApps.size}:",
                         "GENERATED at build time by build-logic's LauncherIconsConventionPlugin",
                         "from tools/logo-paints.json and merged in from an overlay, never committed.",
                         "THE LAUNCHER ICON in src/main/AndroidManifest.xml explains each attribute.",
@@ -182,6 +230,7 @@ abstract class GenerateLauncherIcons : DefaultTask() {
             .writeText(
                 matrix.kotlinTable(
                     icons,
+                    separateApps,
                     pkg,
                     "// GENERATED at build time by build-logic's LauncherIconsConventionPlugin from\n" +
                         "// tools/logo-paints.json. Not committed and not to be edited: change the table.",

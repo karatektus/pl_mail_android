@@ -80,6 +80,9 @@ class LauncherIconsConventionPlugin : Plugin<Project> {
                                 description = "Paints every launcher icon for ${variant.name}."
                                 paints.set(layout.settingsDirectory.file("tools/logo-paints.json"))
                                 motifs.set(layout.projectDirectory.dir("src/launcher/motif"))
+                                companions.set(
+                                    layout.projectDirectory.dir("src/launcher/companion")
+                                )
                                 defaultForeground.set(
                                     layout.projectDirectory.file(
                                         "src/main/res/drawable/ic_launcher_foreground.xml"

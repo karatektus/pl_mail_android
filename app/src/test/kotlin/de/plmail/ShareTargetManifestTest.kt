@@ -19,9 +19,9 @@ import org.w3c.dom.Element
  * indistinguishable from the user not looking properly, and that is exactly how `ACTION_SEND` came
  * to be missing from this manifest for the whole of the app's life so far.
  *
- * The merged manifest rather than the source one, found the way `CalendarLauncherManifestTest`
- * finds it and for the same reason: the path AGP writes is per variant, so this runs over four
- * merged manifests and the two flavours are checked rather than assumed to agree.
+ * The merged manifest rather than the source one, found the way `SeparateAppManifestTest` finds it
+ * and for the same reason: the path AGP writes is per variant, so this runs over four merged
+ * manifests and the two flavours are checked rather than assumed to agree.
  */
 class ShareTargetManifestTest {
 
@@ -171,7 +171,7 @@ class ShareTargetManifestTest {
     private companion object {
         const val NAMESPACE = "de.plmail"
 
-        /** A path and not a dotted name; see `CalendarLauncherManifestTest` for why. */
+        /** A path and not a dotted name; see `SeparateAppManifestTest` for why. */
         const val TEST_CONFIG = "com/android/tools/test_config.properties"
     }
 }
