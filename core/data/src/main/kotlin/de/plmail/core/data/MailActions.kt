@@ -248,6 +248,25 @@ constructor(
 
                     is MailAction.Star -> database.threads().setFlagged(threadUid, action.flagged)
 
+                    // The row moves to the top, or back among the dates, at once; the emails
+                    // follow so a sync that rebuilds the row from them agrees.
+                    is MailAction.Pin -> {
+                        database.threads().setPinned(threadUid, action.pinned)
+
+                        val messages =
+                            database.emails().inThread(target.accountKey, target.threadId)
+                        val changed =
+                            if (action.pinned) {
+                                listOfNotNull(pinTarget(messages)?.takeIf { !it.isPinned }).map {
+                                    it.copy(isPinned = true)
+                                }
+                            } else {
+                                messages.filter { it.isPinned }.map { it.copy(isPinned = false) }
+                            }
+
+                        if (changed.isNotEmpty()) database.emails().upsert(changed)
+                    }
+
                     // Whole conversation, or the one message the reader has
                     // just shown. The thread's own unread flag is *recomputed*
                     // rather than assigned in the second case: a thread with
@@ -650,14 +669,27 @@ constructor(
                     forAccount
                         .flatMap { target ->
                             target.emailId?.let { listOf(it) }
-                                // The cache as well, for a conversation the
-                                // server no longer knows by that id: what this
-                                // phone has seen of it is still worth moving.
-                                ?: (members[target.threadId].orEmpty() +
-                                    database
-                                        .emails()
-                                        .inThread(target.accountKey, target.threadId)
-                                        .map { it.emailId })
+                                // A pin goes on one email of the conversation, which pins all of
+                                // it: setting it on each would pin each one on its own (#105).
+                                ?: if (action is MailAction.Pin && action.pinned) {
+                                    listOfNotNull(
+                                        pinTarget(
+                                                database
+                                                    .emails()
+                                                    .inThread(target.accountKey, target.threadId)
+                                            )
+                                            ?.emailId ?: members[target.threadId]?.lastOrNull()
+                                    )
+                                } else {
+                                    // The cache as well, for a conversation the
+                                    // server no longer knows by that id: what this
+                                    // phone has seen of it is still worth moving.
+                                    members[target.threadId].orEmpty() +
+                                        database
+                                            .emails()
+                                            .inThread(target.accountKey, target.threadId)
+                                            .map { it.emailId }
+                                }
                         }
                         .distinct()
                         .map(::EmailId)
@@ -802,6 +834,7 @@ constructor(
     private suspend fun patchFor(action: MailAction, accountKey: String): EmailPatch? =
         when (action) {
             is MailAction.Star -> EmailPatch.build { flagged(action.flagged) }
+            is MailAction.Pin -> EmailPatch.build { pinned(action.pinned) }
             is MailAction.MarkRead -> EmailPatch.build { seen(action.seen) }
 
             // Archiving removes Inbox and adds nothing. Adding an Archive label
@@ -997,3 +1030,10 @@ internal suspend fun PlMailDatabase.clearFromInboxLists(accountKey: String, thre
             prefix = INBOX_SCOPE_PREFIX,
         )
 }
+
+/**
+ * The email a conversation's pin goes on (#105): its newest that is not a draft, as the server puts
+ * a conversation's pin on its newest received email. Null when the cache holds none of it.
+ */
+internal fun pinTarget(messages: List<EmailEntity>): EmailEntity? =
+    messages.filter { !it.isDraft }.maxByOrNull { it.receivedAt ?: Long.MIN_VALUE }

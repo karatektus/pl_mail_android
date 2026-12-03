@@ -86,6 +86,18 @@ object Capability {
     const val NOTIFICATIONS = "urn:plmail:params:jmap:notifications"
 
     /**
+     * Pins (#105, pl_mail#654): the keyword `$pinned` and the sort property `pinned`, with the
+     * user's choices about them. At the top of the Session only. Absent, pinning is hidden.
+     */
+    const val PINS = "urn:plmail:params:jmap:pins"
+
+    /**
+     * Whether the user reads mail as conversations or as single emails (#106, pl_mail#615): `{
+     * conversationView }`. At the top of the Session only. Absent means conversations.
+     */
+    const val LIST_VIEW = "urn:plmail:params:jmap:listview"
+
+    /**
      * The reader's unified inboxes (pl_mail#265): `UnifiedInbox/get` and `/changes`. Advertised at
      * the top of the Session, with the `icons` an inbox can wear, and on every account. Its absence
      * is a server older than the extension, and the app then draws one inbox over every account.

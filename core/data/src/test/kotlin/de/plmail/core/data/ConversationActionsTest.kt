@@ -72,6 +72,34 @@ class ConversationActionsTest {
         assertTrue(asked.single().contains("\"m1\""), asked.toString())
     }
 
+    /** #105: one email carries a conversation's pin; on each, each would be pinned on its own. */
+    @Test
+    fun `pinning a conversation sets the pin on its newest email only`() = runTest {
+        seed()
+        val transport = serving()
+
+        actions(transport).apply(MailAction.Pin(true), listOf(ActionTarget(testAccountKey, "t1")))
+
+        val set = sent(transport).last { it.contains("\"Email/set\"") }
+        assertTrue(set.contains("\"m1\":{\"keywords/\$pinned\":true}"), set)
+        assertTrue(!set.contains("\"m2\"") && !set.contains("\"m3\""), set)
+        assertTrue(database.threads().pinnedCount() == 1, "the row moves to the top at once")
+    }
+
+    /** #105: clearing the pin wherever it is takes off whatever pinned the conversation. */
+    @Test
+    fun `unpinning a conversation clears the pin on all of it`() = runTest {
+        seed()
+        val transport = serving()
+
+        actions(transport).apply(MailAction.Pin(false), listOf(ActionTarget(testAccountKey, "t1")))
+
+        val set = sent(transport).last { it.contains("\"Email/set\"") }
+        listOf("m1", "m2", "m3").forEach {
+            assertTrue(set.contains("\"$it\":{\"keywords/\$pinned\":null}"), "$it in $set")
+        }
+    }
+
     /** Undoing a trash. Adding Inbox alone left the messages in the bin as well. */
     @Test
     fun `back to the inbox takes the bin, spam and archive off`() = runTest {

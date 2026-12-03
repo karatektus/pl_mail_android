@@ -337,6 +337,7 @@ constructor(
 
                         ReaderHeaderState(
                             isStarred = thread?.isFlagged == true,
+                            isPinned = thread?.isPinned == true,
                             labels = known.filter { it.key in carried && !it.isSystem },
                             snoozedUntil = thread?.snoozedUntil,
                             messageCount = thread?.messagesShown(fromBin) ?: 0,

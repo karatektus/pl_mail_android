@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Snooze
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Icon
@@ -64,6 +66,8 @@ import java.time.format.FormatStyle
  */
 data class ReaderHeaderState(
     val isStarred: Boolean = false,
+    /** Pinned to the top of its lists (#105). */
+    val isPinned: Boolean = false,
     /** The user's own labels on this conversation, in sidebar order. Never a system role. */
     val labels: List<Label> = emptyList(),
     val snoozedUntil: Long? = null,
@@ -106,6 +110,8 @@ internal fun ReaderHeader(
     subject: String,
     state: ReaderHeaderState,
     onStar: (Boolean) -> Unit,
+    /** Pins or unpins the conversation (#105); null where the server offers no pins. */
+    onPin: ((Boolean) -> Unit)?,
     onOpenLabel: (Label) -> Unit,
     onRemoveLabel: (Label) -> Unit,
     onAddLabel: () -> Unit,
@@ -131,6 +137,20 @@ internal fun ReaderHeader(
                         .padding(top = spacing.small)
                         .semantics { heading() },
             )
+
+            if (onPin != null) {
+                IconButton(onClick = { onPin(!state.isPinned) }) {
+                    Icon(
+                        imageVector =
+                            if (state.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                        contentDescription =
+                            stringResource(
+                                if (state.isPinned) R.string.action_unpin else R.string.action_pin
+                            ),
+                        tint = if (state.isPinned) colors.accent else colors.inkSoft,
+                    )
+                }
+            }
 
             IconButton(onClick = { onStar(!state.isStarred) }) {
                 Icon(

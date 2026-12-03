@@ -132,6 +132,13 @@ class FeedMediator(
             val batch = feed.next(state.config.pageSize)
             if (batch.failures.isNotEmpty()) onFailures(batch.failures)
 
+            // The pinned conversations, however far back, on a refresh: they are drawn first,
+            // so they belong on page one before paging has reached their dates (#105). A source
+            // that cannot say has none, and the list is no worse than before pins.
+            val pinned =
+                if (loadType == LoadType.REFRESH) sources.flatMap { source -> pinnedOf(source) }
+                else emptyList()
+
             val held = database.withTransaction {
                 // Only when the pull actually answered, and only on a refresh.
                 //
@@ -156,7 +163,7 @@ class FeedMediator(
                     database.feed().clearCursors(feedId)
                 }
 
-                database.feed().upsertEntries(batch.rows.map { it.toEntry(feedId) })
+                database.feed().upsertEntries((batch.rows + pinned).map { it.toEntry(feedId) })
                 feed.cursors.forEach { database.feed().upsertCursor(it.toEntity(feedId)) }
 
                 // Counted rather than derived from `batch.rows.size`: an
@@ -180,6 +187,15 @@ class FeedMediator(
             MediatorResult.Error(failed)
         }
     }
+
+    private suspend fun pinnedOf(source: FeedSource): List<FeedRow> =
+        try {
+            source.pinned()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (unreachable: Exception) {
+            emptyList()
+        }
 
     /**
      * Pages one account again from the top, leaving every other account's rows where they are.
@@ -239,9 +255,12 @@ class FeedMediator(
                 return
             }
 
+            // Asked before the transaction, never inside it: a request must not hold the database.
+            val pinned = pinnedOf(source)
+
             database.withTransaction {
                 database.feed().clearAccountFromFeed(feedId, accountKey)
-                database.feed().upsertEntries(rows.map { it.toEntry(feedId) })
+                database.feed().upsertEntries((rows + pinned).map { it.toEntry(feedId) })
                 database.feed().upsertCursor(cursor.toEntity(feedId))
             }
 

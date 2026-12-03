@@ -113,6 +113,8 @@ fun ReaderScreen(
     onEditDraft: (emailId: String) -> Unit = {},
     /** Opened from Trash: shows the messages thrown away rather than the ones kept. */
     fromBin: Boolean = false,
+    /** Whether the server offers pins (#105); the pin button is hidden without them. */
+    canPin: Boolean = false,
     /** Null where the list is already on screen beside this, and there is nothing to go back to. */
     onBack: (() -> Unit)? = null,
     /**
@@ -305,6 +307,10 @@ fun ReaderScreen(
                                 ?: stringResource(UiR.string.no_subject),
                         state = header,
                         onStar = { onAction(MailAction.Star(flagged = it)) },
+                        onPin =
+                            if (canPin) {
+                                { onAction(MailAction.Pin(pinned = it)) }
+                            } else null,
                         onOpenLabel = onOpenLabel,
                         onRemoveLabel = { onAction(MailAction.SetLabel(it, applied = false)) },
                         onAddLabel = onLabel,

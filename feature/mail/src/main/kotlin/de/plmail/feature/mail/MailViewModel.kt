@@ -26,6 +26,7 @@ import de.plmail.core.data.MailTab
 import de.plmail.core.data.MailView
 import de.plmail.core.data.MessageLoader
 import de.plmail.core.data.Outbox
+import de.plmail.core.data.Pins
 import de.plmail.core.data.RecentMoves
 import de.plmail.core.data.ShownThreads
 import de.plmail.core.data.SwipeActions
@@ -118,7 +119,19 @@ constructor(
     outbox: Outbox,
     private val accounts: AccountsRepository,
     unifiedInboxes: UnifiedInboxRepository,
+    private val pins: Pins,
 ) : ViewModel() {
+
+    /** Whether the server offers pins (#105); without them, pinning is hidden. */
+    private val _pinsOffered = MutableStateFlow(false)
+    val pinsOffered: StateFlow<Boolean> = _pinsOffered.asStateFlow()
+
+    /**
+     * A pin waiting on "Pin anyway?" (#105): the conversations it is for and how many the user
+     * already has. Null when nothing is being asked.
+     */
+    private val _pinQuestion = MutableStateFlow<PinQuestion?>(null)
+    val pinQuestion: StateFlow<PinQuestion?> = _pinQuestion.asStateFlow()
 
     /**
      * The unified inboxes the navigation draws (pl_mail#265), for the title over one of their
@@ -154,6 +167,8 @@ constructor(
         )
 
     init {
+        viewModelScope.launch { _pinsOffered.value = pins.offered() }
+
         checkAttention()
     }
 
@@ -238,6 +253,13 @@ constructor(
         clearSelection()
 
         viewModelScope.launch {
+            // Past the user's own count of pins, ask before adding one: the server never
+            // refuses a pin, so the question is the app's to put (#105).
+            if (action is MailAction.Pin && action.pinned && pins.asksFirst()) {
+                _pinQuestion.value = PinQuestion(targets, pins.count())
+                return@launch
+            }
+
             // Remembered for the top of the sheet next time. Only a label the
             // user made: the Inbox is always the first row anyway.
             (action as? MailAction.MoveTo)
@@ -249,6 +271,20 @@ constructor(
 
             announcements.announce(actions.apply(action, targets))
         }
+    }
+
+    /** "Pin anyway": the pin the question was about, made. */
+    fun confirmPin() {
+        val question = _pinQuestion.value ?: return
+        _pinQuestion.value = null
+
+        viewModelScope.launch {
+            announcements.announce(actions.apply(MailAction.Pin(true), question.targets))
+        }
+    }
+
+    fun dismissPinQuestion() {
+        _pinQuestion.value = null
     }
 
     fun undo(undoable: UndoableAction) {
@@ -711,3 +747,6 @@ private data class PagerKey(
     val members: Set<String>?,
     val inboxBound: Set<String>?,
 )
+
+/** "Pin anyway?" (#105): what would be pinned, and how many pins there already are. */
+data class PinQuestion(val targets: List<ActionTarget>, val pinned: Int)
