@@ -74,7 +74,11 @@ import java.time.format.FormatStyle
  * it; the field at the foot adds one to the list on screen, or due today from My Day.
  */
 @Composable
-fun TasksScreen(onBack: () -> Unit, viewModel: TasksViewModel = hiltViewModel()) {
+fun TasksScreen(
+    /** Null when this is its own app: no arrow, and back from the first page leaves the app. */
+    onBack: (() -> Unit)?,
+    viewModel: TasksViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbars = remember { SnackbarHostState() }
     val offline = stringResource(R.string.tasks_offline)
@@ -109,7 +113,7 @@ fun TasksScreen(onBack: () -> Unit, viewModel: TasksViewModel = hiltViewModel())
 internal fun TasksContent(
     state: TasksUiState,
     snackbars: SnackbarHostState,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onShow: (TaskView) -> Unit,
     onRefresh: () -> Unit,
     onToggle: (TaskEntity, Boolean) -> Unit,
@@ -134,11 +138,13 @@ internal fun TasksContent(
                     ),
                 title = { Text(state.title ?: stringResource(R.string.tasks_my_day)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            stringResource(R.string.tasks_back),
-                        )
+                    if (onBack != null) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                stringResource(R.string.tasks_back),
+                            )
+                        }
                     }
                 },
             )

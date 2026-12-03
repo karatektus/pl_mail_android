@@ -52,7 +52,7 @@ import de.plmail.jmap.protocol.ContactId
 internal fun ContactsListScreen(
     state: ContactsUiState,
     snackbars: SnackbarHostState,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onQuery: (String) -> Unit,
     onRetry: () -> Unit,
     onOpen: (ContactId) -> Unit,
@@ -71,11 +71,13 @@ internal fun ContactsListScreen(
                 colors = barColors(),
                 title = { Text(stringResource(R.string.contacts_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            stringResource(R.string.contacts_back),
-                        )
+                    if (onBack != null) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                stringResource(R.string.contacts_back),
+                            )
+                        }
                     }
                 },
                 actions = {

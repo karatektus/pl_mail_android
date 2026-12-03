@@ -22,7 +22,7 @@ class ContactsActivity : SeparateAppActivity() {
         setContent {
             PlMailAppTheme {
                 WhenPaired(onNotPaired = ::openOnboarding) {
-                    ContactsScreen(onBack = ::finish, onWrite = ::write)
+                    ContactsScreen(onBack = null, onWrite = ::write)
                 }
             }
         }

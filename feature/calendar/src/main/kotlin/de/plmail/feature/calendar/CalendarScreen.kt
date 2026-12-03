@@ -78,7 +78,8 @@ data class EditorSession(val serial: Int, val request: EditorRequest)
  */
 @Composable
 fun CalendarScreen(
-    onBack: () -> Unit,
+    /** Null when this is its own app: no arrow, and back from the first page leaves the app. */
+    onBack: (() -> Unit)?,
     dayRequest: DayRequest? = null,
     onDayShown: () -> Unit = {},
     viewModel: CalendarViewModel = hiltViewModel(),

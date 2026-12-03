@@ -19,9 +19,8 @@ class TasksActivity : SeparateAppActivity() {
 
         setContent {
             PlMailAppTheme {
-                // finish() and not finishAndRemoveTask(), for the reason
-                // CalendarActivity gives: an app backed out of is still in Recents.
-                WhenPaired(onNotPaired = ::openOnboarding) { TasksScreen(onBack = ::finish) }
+                // No arrow, for the reason CalendarActivity gives.
+                WhenPaired(onNotPaired = ::openOnboarding) { TasksScreen(onBack = null) }
             }
         }
     }

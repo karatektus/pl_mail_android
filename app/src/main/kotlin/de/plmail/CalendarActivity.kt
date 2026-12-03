@@ -50,12 +50,11 @@ class CalendarActivity : SeparateAppActivity() {
         setContent {
             PlMailAppTheme {
                 WhenPaired(onNotPaired = ::openOnboarding) {
-                    // The app bar's arrow means the same thing the gesture does
-                    // in a task of one screen: leave. finish() and not
-                    // finishAndRemoveTask(), because a user who backs out of an
-                    // app expects to find it again in Recents.
+                    // No arrow: this is an app of its own, with nothing behind
+                    // it to go back to. The gesture on the board falls through
+                    // and finishes the activity, as leaving any app does.
                     CalendarScreen(
-                        onBack = ::finish,
+                        onBack = null,
                         dayRequest = dayRequest,
                         onDayShown = { dayRequest = null },
                     )

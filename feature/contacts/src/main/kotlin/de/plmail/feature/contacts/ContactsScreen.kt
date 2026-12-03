@@ -33,7 +33,8 @@ data class ContactOpening(val name: String?, val address: String)
  */
 @Composable
 fun ContactsScreen(
-    onBack: () -> Unit,
+    /** Null when this is its own app: no arrow, and back from the first page leaves the app. */
+    onBack: (() -> Unit)?,
     onWrite: (address: String) -> Unit,
     opening: ContactOpening? = null,
     viewModel: ContactsViewModel = hiltViewModel(),
@@ -52,7 +53,7 @@ fun ContactsScreen(
     }
 
     fun pop() {
-        if (stack.size > 1) stack = stack.dropLast(1) else onBack()
+        if (stack.size > 1) stack = stack.dropLast(1) else onBack?.invoke()
     }
 
     // The sender's page, or a new contact for them — decided once the book is read, which is
@@ -121,7 +122,13 @@ fun ContactsScreen(
     }
 
     // The editor asks before it throws away a change, and handles Back itself.
-    BackHandler(enabled = stack.last() !is ContactsPage.Editor) { pop() }
+    // Not on the list when this is its own app: back there falls through to the
+    // activity, which finishes, as leaving any app does.
+    BackHandler(
+        enabled = stack.last() !is ContactsPage.Editor && (stack.size > 1 || onBack != null)
+    ) {
+        pop()
+    }
 
     when (val page = stack.last()) {
         ContactsPage.List ->

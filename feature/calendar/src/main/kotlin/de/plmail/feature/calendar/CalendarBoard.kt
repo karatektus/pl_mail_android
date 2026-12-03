@@ -87,7 +87,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun CalendarBoard(
     state: CalendarState,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onRefresh: () -> Unit,
     onWindowShown: () -> Unit,
     onChoose: (CalendarViewMode) -> Unit,
@@ -127,11 +127,13 @@ internal fun CalendarBoard(
                     ),
                 title = { Text(stringResource(R.string.calendar_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.calendar_back),
-                        )
+                    if (onBack != null) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.calendar_back),
+                            )
+                        }
                     }
                 },
                 actions = {
