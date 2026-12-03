@@ -30,6 +30,7 @@ import de.plmail.feature.compose.templates.TemplateMarkup
 import de.plmail.jmap.mail.DraftComposer
 import de.plmail.jmap.mail.Email
 import de.plmail.jmap.mail.EmailAddress
+import de.plmail.jmap.mail.Quotes
 import de.plmail.jmap.mail.Signatures
 import de.plmail.jmap.methods.Template
 import de.plmail.jmap.methods.TemplateFields
@@ -1018,9 +1019,12 @@ constructor(
                     }
                     return
                 }
-        // The sign-off comes out of the body and is held beside it, as for
-        // every other draft. A draft saved without one stays without one.
-        val (typed, signature) = Signatures.split(reopened.draft.bodyHtml)
+        // The quote and the sign-off come out of the body and are held beside
+        // it, as for every other draft, so the editor never rewrites them
+        // (#33). The quote first: a plMail signature inside the quoted mail
+        // is somebody else's, not this draft's.
+        val (aboveQuote, quoted) = Quotes.split(reopened.draft.bodyHtml)
+        val (typed, signature) = Signatures.split(aboveQuote)
         val draft = reopened.draft.copy(bodyHtml = typed)
 
         val encryption = reopened.encryption
@@ -1032,6 +1036,7 @@ constructor(
             it.copy(
                 draft = draft,
                 signatureHtml = signature.orEmpty(),
+                quotedHtml = quoted,
                 encryptionMode =
                     if (encryption == ReopenedEncryption.OPENED) EncryptionMode.ON
                     else it.encryptionMode,
