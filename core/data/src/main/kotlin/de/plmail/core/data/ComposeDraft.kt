@@ -141,7 +141,16 @@ data class StagedAttachment(
      */
     val sourceType: String? = null,
     val sourceName: String? = null,
+    /**
+     * The Content-ID the body shows this image by, as `<img src="cid:…">` (#153), or null for a
+     * file attached to the message. Such an image is in the text, not in the attachment list.
+     */
+    val cid: String? = null,
 ) {
+    /** An image in the body (#153) rather than an attachment. */
+    val isInline: Boolean
+        get() = cid != null
+
     /** The type of the file at [uri]. */
     val originalType: String
         get() = sourceType ?: type

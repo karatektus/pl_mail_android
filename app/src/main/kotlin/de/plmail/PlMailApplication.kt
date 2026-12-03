@@ -11,6 +11,8 @@ import dagger.hilt.android.HiltAndroidApp
 import de.plmail.core.data.AppLocaleOverride
 import de.plmail.core.data.ContactPhotoFetcher
 import de.plmail.core.data.ContactsRepository
+import de.plmail.core.data.DraftImageFetcher
+import de.plmail.core.data.DraftImages
 import de.plmail.core.data.SenderPictureFetcher
 import de.plmail.core.data.SenderPictures
 import javax.inject.Inject
@@ -53,6 +55,8 @@ class PlMailApplication : Application(), SingletonImageLoader.Factory {
 
     @Inject lateinit var contacts: ContactsRepository
 
+    @Inject lateinit var draftImages: DraftImages
+
     /**
      * The app's one image loader, which draws sender pictures (#118) and contact photos (#117).
      *
@@ -65,6 +69,8 @@ class PlMailApplication : Application(), SingletonImageLoader.Factory {
             .components {
                 add(SenderPictureFetcher.Factory(senderPictures))
                 add(ContactPhotoFetcher.Factory(contacts))
+                // Images in a draft's text that are on the server (#153).
+                add(DraftImageFetcher.Factory(draftImages))
                 add(SvgDecoder.Factory())
             }
             .build()

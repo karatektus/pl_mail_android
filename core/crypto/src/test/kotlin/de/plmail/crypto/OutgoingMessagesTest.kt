@@ -120,6 +120,37 @@ class OutgoingMessagesTest {
         )
     }
 
+    /** #153: an image in the text goes beside the HTML, as the web app's mime.js writes it. */
+    @Test
+    fun `an image in the text is inline in the HTML's related part`() {
+        val withImage =
+            content()
+                .copy(
+                    html = "<p>Look:</p><img src=\"cid:pic@plmail\">",
+                    files =
+                        content().files +
+                            OutgoingFile(
+                                "pic.png",
+                                "image/png",
+                                byteArrayOf(1, 2, 3),
+                                "pic@plmail",
+                            ),
+                )
+
+        val entity =
+            OutgoingMessages.entity(withImage, protectHeaders = false).toString(Charsets.UTF_8)
+
+        val related = entity.indexOf("Content-Type: multipart/related")
+        val image = entity.indexOf("Content-ID: <pic@plmail>")
+        val attachment = entity.indexOf("Content-Disposition: attachment")
+
+        assertTrue(related in 0 until image, entity)
+        assertTrue(entity.contains("type=\"text/html\""), entity)
+        assertTrue(entity.contains("Content-Disposition: inline"), entity)
+        assertTrue(attachment > image, "the attachment stays in the mixed part: $entity")
+        assertEquals(1, Regex("Content-ID:").findAll(entity).count())
+    }
+
     @Test
     fun `long subjects become several encoded words, folded`() {
         val encoded = OutgoingMessages.encodedText("Ü".repeat(60))

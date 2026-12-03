@@ -353,7 +353,11 @@ constructor(
      * whole-value, so re-stating a dozen blob ids on every keystroke would be pure cost, and an
      * absent key means "leave them alone".
      */
-    override suspend fun save(draft: ComposeDraft): ComposeDraft {
+    // An image taken out of the text is taken out of the message (#153).
+    override suspend fun save(draft: ComposeDraft): ComposeDraft =
+        saveWhole(draft.withoutUnusedImages())
+
+    private suspend fun saveWhole(draft: ComposeDraft): ComposeDraft {
         val account =
             database.accounts().byUid(draft.accountKey)
                 ?: error("This account is no longer connected.")
@@ -450,6 +454,7 @@ constructor(
                     scaled?.name ?: attachment.originalName,
                     scaled?.type ?: attachment.originalType,
                     scaled?.bytes ?: content,
+                    cid = attachment.cid,
                 )
             }
 
@@ -1046,6 +1051,8 @@ constructor(
                     blobId = BlobId(existing),
                     type = attachment.type,
                     name = attachment.name,
+                    cid = attachment.cid,
+                    isInline = attachment.isInline,
                 )
             }
 
@@ -1073,6 +1080,8 @@ constructor(
             // disagreeing with it here achieves nothing.
             type = blob.type,
             name = scaled?.name ?: attachment.originalName,
+            cid = attachment.cid,
+            isInline = attachment.isInline,
         )
     }
 
@@ -1218,6 +1227,16 @@ private fun String.withSignatureMarker(): String =
  * as an attachment shows the user a file they never attached and cannot meaningfully remove.
  */
 /**
+ * [this] without the images in the text that the text no longer shows (#153): deleted in the
+ * editor, or in a quote that was removed. The body here is the whole message, quote included.
+ */
+internal fun ComposeDraft.withoutUnusedImages(): ComposeDraft {
+    val kept = attachments.filter { !it.isInline || "cid:${it.cid}" in bodyHtml }
+
+    return if (kept.size == attachments.size) this else copy(attachments = kept)
+}
+
+/**
  * The server's attachments, still pointing at the files this phone attached them from (#100).
  *
  * The server lists them in the order they were sent. Matched by position, and only where the counts
@@ -1228,30 +1247,42 @@ internal fun List<StagedAttachment>.keepingOriginals(
     sent: List<StagedAttachment>,
     draft: ComposeDraft,
 ): List<StagedAttachment> {
-    if (size != sent.size) return this
+    // Images in the text by their Content-ID, which the server keeps (#153); attachments by
+    // position among themselves.
+    val inlineSent = sent.filter { it.isInline }.associateBy { it.cid }
+    val attachedSent = sent.filterNot { it.isInline }
+    val attachedSaved = filterNot { it.isInline }
+    val positional = attachedSaved.size == attachedSent.size
 
-    return zip(sent) { saved, source ->
-        if (source.uri == null) {
-            saved.copy(sizedFor = source.sizedFor)
-        } else {
-            saved.copy(
-                uri = source.uri,
-                sizedFor =
-                    draft.imageSize.maxSide?.takeIf {
-                        ImageScaler.isScalable(source.originalType)
-                    },
-                // The original's own type and name, for the next scaling to start from.
-                sourceType = source.originalType.takeIf { it != saved.type },
-                sourceName = source.originalName.takeIf { it != saved.name },
-            )
+    return map { saved ->
+        val source =
+            if (saved.isInline) inlineSent[saved.cid]
+            else if (positional) attachedSent[attachedSaved.indexOf(saved)] else null
+
+        when {
+            source == null -> saved
+            source.uri == null -> saved.copy(sizedFor = source.sizedFor)
+            else ->
+                saved.copy(
+                    uri = source.uri,
+                    sizedFor =
+                        draft.imageSize.maxSide?.takeIf {
+                            ImageScaler.isScalable(source.originalType)
+                        },
+                    // The original's own type and name, for the next scaling to start from.
+                    sourceType = source.originalType.takeIf { it != saved.type },
+                    sourceName = source.originalName.takeIf { it != saved.name },
+                )
         }
     }
 }
 
 internal fun List<de.plmail.jmap.mail.EmailBodyPart>.toStaged(): List<StagedAttachment> =
-    filterNot {
-        it.isInline
-    }
+// An image the body shows by `cid:` is kept, as an image in the text (#153); an inline part
+// nothing names is still left out.
+filter {
+    !it.isInline || !it.cid.isNullOrBlank()
+}
     .mapNotNull { part ->
         val blobId = part.blobId?.value ?: return@mapNotNull null
 
@@ -1260,6 +1291,7 @@ internal fun List<de.plmail.jmap.mail.EmailBodyPart>.toStaged(): List<StagedAtta
             type = part.type,
             size = part.size,
             blobId = blobId,
+            cid = part.cid?.takeIf { part.isInline && it.isNotBlank() },
         )
     }
 

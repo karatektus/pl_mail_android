@@ -67,4 +67,47 @@ class ImageScalerTest {
         assertEquals("IMG.HEIC", kept.originalName)
         assertEquals("image/jpeg", kept.type)
     }
+
+    /** #153: an image deleted from the text leaves the message; one still shown stays. */
+    @Test
+    fun `images no longer in the text are dropped at save, attachments never`() {
+        val draft =
+            ComposeDraft(
+                accountKey = "a",
+                identityId = "i",
+                bodyHtml = "<p><img src=\"cid:kept\"></p>",
+                attachments =
+                    listOf(
+                        StagedAttachment("k.png", "image/png", 1, cid = "kept"),
+                        StagedAttachment("g.png", "image/png", 1, cid = "gone"),
+                        StagedAttachment("f.pdf", "application/pdf", 1),
+                    ),
+            )
+
+        assertEquals(
+            listOf("k.png", "f.pdf"),
+            draft.withoutUnusedImages().attachments.map { it.name },
+        )
+    }
+
+    /** #153: images in the text are matched back by Content-ID, files by position. */
+    @Test
+    fun `a save keeps each image's file by its Content-ID`() {
+        val picked =
+            listOf(
+                StagedAttachment("f.pdf", "application/pdf", 9, uri = "content://f"),
+                StagedAttachment("p.jpg", "image/jpeg", 9, uri = "content://p", cid = "pic"),
+            )
+        // The server lists the image first.
+        val saved =
+            listOf(
+                StagedAttachment("p.jpg", "image/jpeg", 5, blobId = "b2", cid = "pic"),
+                StagedAttachment("f.pdf", "application/pdf", 9, blobId = "b1"),
+            )
+        val draft = ComposeDraft(accountKey = "a", identityId = "i")
+
+        val kept = saved.keepingOriginals(picked, draft)
+
+        assertEquals(listOf("content://p", "content://f"), kept.map { it.uri })
+    }
 }

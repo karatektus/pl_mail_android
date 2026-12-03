@@ -38,6 +38,7 @@ import de.plmail.jmap.methods.TemplateFields
 import de.plmail.jmap.methods.TemplatePlacement
 import de.plmail.jmap.methods.TemplateRecipient
 import java.time.Instant
+import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -292,6 +293,34 @@ constructor(
         if (uris.isEmpty()) return
 
         edit { draft -> draft.copy(attachments = draft.attachments + uris.map(compose::describe)) }
+    }
+
+    /**
+     * Puts picked images into the text at the caret (#153), each as `<img src="cid:…">` with the
+     * file staged beside it under that Content-ID. Read at send time like any attachment, and at
+     * the image size the message is set to.
+     */
+    fun insertImages(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+
+        val images =
+            uris
+                .map(compose::describe)
+                .filter { it.type.startsWith("image/") }
+                .map { it.copy(cid = "${UUID.randomUUID()}@plmail") }
+        if (images.isEmpty()) return
+
+        edit { draft -> draft.copy(attachments = draft.attachments + images) }
+
+        _state.update { state ->
+            state.copy(
+                pendingInsert =
+                    PendingEdit(
+                        (state.pendingInsert?.serial ?: 0) + 1,
+                        images.joinToString("") { "<p><img src=\"cid:${it.cid}\"></p>" },
+                    )
+            )
+        }
     }
 
     fun detach(attachment: StagedAttachment) {
@@ -945,6 +974,9 @@ constructor(
                         subject = composed.subject.orEmpty(),
                         inReplyTo = composed.inReplyTo,
                         references = composed.references,
+                        // The images the quote shows, by blob id, so they show in the
+                        // answer too (#153) rather than as broken pictures.
+                        attachments = original.attachments.inlineImagesIn(composed.quotedHtml),
                     ),
                 // Above the quote, which is where [outgoing] puts it. A sign-off
                 // under somebody else's message is a sign-off nobody reads.
@@ -998,8 +1030,10 @@ constructor(
                         // encrypted original are inside its ciphertext, so they
                         // come from what was decrypted.
                         attachments =
-                            decrypted?.attachments?.map(compose::outgoingAttachment)
-                                ?: original.attachments.toStagedAttachments(),
+                            (decrypted?.attachments?.map(compose::outgoingAttachment)
+                                ?: original.attachments.toStagedAttachments()) +
+                                // And the images its text shows (#153).
+                                original.attachments.inlineImagesIn(composed.quotedHtml),
                     ),
                 signatureHtml = identity.htmlSignature,
                 quotedHtml = composed.quotedHtml,
@@ -1421,5 +1455,26 @@ private fun List<de.plmail.jmap.mail.EmailBodyPart>.toStagedAttachments(): List<
             type = part.type,
             size = part.size,
             blobId = blobId,
+        )
+    }
+
+/**
+ * The images [html] shows by `cid:` among [this] message's parts (#153), to go with a quote of it:
+ * on the server already, so carried by blob id and never downloaded to be sent back.
+ */
+internal fun List<de.plmail.jmap.mail.EmailBodyPart>.inlineImagesIn(
+    html: String
+): List<StagedAttachment> = filter {
+    it.isInline && !it.cid.isNullOrBlank() && "cid:${it.cid}" in html
+}
+    .mapNotNull { part ->
+        val blobId = part.blobId?.value ?: return@mapNotNull null
+
+        StagedAttachment(
+            name = part.name.orEmpty().ifBlank { "image" },
+            type = part.type,
+            size = part.size,
+            blobId = blobId,
+            cid = part.cid,
         )
     }
