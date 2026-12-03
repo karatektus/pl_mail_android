@@ -198,6 +198,8 @@ data class ThreadEntity(
     @ColumnInfo(defaultValue = "0") val binnedReceivedAt: Long = 0,
     val isUnread: Boolean = false,
     val isFlagged: Boolean = false,
+    /** Any of its emails carries `$pinned` (#105): drawn at the top of every list it is in. */
+    @ColumnInfo(defaultValue = "0") val isPinned: Boolean = false,
     val hasAttachment: Boolean = false,
     /**
      * When a snoozed conversation is due back. The server clears an elapsed snooze, so a value here
@@ -328,6 +330,8 @@ data class EmailEntity(
     val isFlagged: Boolean = false,
     val isDraft: Boolean = false,
     val isAnswered: Boolean = false,
+    /** Carries `$pinned` (#105): pinned on its own, or the pinned conversation's newest. */
+    @ColumnInfo(defaultValue = "0") val isPinned: Boolean = false,
     val hasAttachment: Boolean = false,
     /** Mailbox (binding) ids, comma-separated. */
     val mailboxIds: String = "",

@@ -219,6 +219,21 @@ data class Session(
         get() = capabilities[Capability.KEYS]?.let(KeysCapability::from)
 
     /**
+     * The user's pins and their choices about them (#105), or null where pinning is not offered.
+     */
+    val pins: PinsCapability?
+        get() = capabilities[Capability.PINS]?.let(PinsCapability::from)
+
+    /**
+     * Whether lists show one row per conversation (#106). True unless the server says false: a
+     * server without the extension lists conversations, as every one did before it.
+     */
+    val conversationView: Boolean
+        get() =
+            (capabilities[Capability.LIST_VIEW]?.get("conversationView") as? JsonPrimitive)
+                ?.booleanOrNull != false
+
+    /**
      * Whether [id] keeps a decrypted copy of encrypted mail on the server, which the app then has
      * to provide (`DecryptedMail/pending` and `/store`). False wherever the server does not say.
      */

@@ -187,6 +187,12 @@ interface ThreadDao {
     @Query("UPDATE threads SET isFlagged = :flagged WHERE uid = :uid")
     suspend fun setFlagged(uid: String, flagged: Boolean)
 
+    @Query("UPDATE threads SET isPinned = :pinned WHERE uid = :uid")
+    suspend fun setPinned(uid: String, pinned: Boolean)
+
+    /** How many conversations this phone knows to be pinned, for "pin anyway?" (#105). */
+    @Query("SELECT COUNT(*) FROM threads WHERE isPinned = 1") suspend fun pinnedCount(): Int
+
     @Query("UPDATE threads SET snoozedUntil = :until WHERE uid = :uid")
     suspend fun setSnoozedUntil(uid: String, until: Long?)
 
@@ -519,7 +525,7 @@ interface FeedDao {
         SELECT t.* FROM feed_entries f
         JOIN threads t ON t.accountKey = f.accountKey AND t.threadId = f.threadId
         WHERE f.feedId = :feedId
-        ORDER BY f.sortDate DESC, f.uid DESC
+        ORDER BY t.isPinned DESC, f.sortDate DESC, f.uid DESC
         """
     )
     fun pagingSource(feedId: String): PagingSource<Int, ThreadEntity>

@@ -107,6 +107,11 @@ class EmailPatch private constructor(private val fields: Map<String, JsonElement
         fun flagged(value: Boolean) = keyword(Keyword.FLAGGED, value)
 
         /**
+         * Pins this one email, or takes off whatever pinned it, its conversation's pin included.
+         */
+        fun pinned(value: Boolean) = keyword(Keyword.PINNED, value)
+
+        /**
          * A header the composer owns, on a draft.
          *
          * The server refuses these on anything that is not a draft — a received message's body is a

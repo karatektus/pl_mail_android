@@ -40,6 +40,18 @@ sealed interface MailAction {
             get() = Star(!flagged)
     }
 
+    /**
+     * Pinning a conversation to the top of every list it is in, or taking the pin off (#105).
+     *
+     * Pinning sets `$pinned` on one email, the conversation's newest that is not a draft, which
+     * pins the conversation in every list as the server describes it; unpinning clears it on every
+     * email of the conversation, which takes off whatever pinned it.
+     */
+    data class Pin(val pinned: Boolean) : MailAction {
+        override val inverse: MailAction
+            get() = Pin(!pinned)
+    }
+
     data class MarkRead(val seen: Boolean) : MailAction {
         override val inverse: MailAction
             get() = MarkRead(!seen)

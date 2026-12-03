@@ -369,4 +369,13 @@
         <item quantity="other">%1$d earlier messages</item>
     </plurals>
     <string name="fold_show_label">Show the folded messages</string>
+    <!-- Pins (#105). -->
+    <string name="action_pin">Pin</string>
+    <string name="action_unpin">Unpin</string>
+    <string name="pin_anyway_title">Pin anyway?</string>
+    <string name="pin_anyway">Pin anyway</string>
+    <plurals name="pin_anyway_body">
+        <item quantity="one">You already have %1$d pin. Pinned conversations stay at the top of every list they are in.</item>
+        <item quantity="other">You already have %1$d pins. Pinned conversations stay at the top of every list they are in.</item>
+    </plurals>
 </resources>

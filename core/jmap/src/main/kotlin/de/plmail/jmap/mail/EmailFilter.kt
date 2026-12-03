@@ -206,7 +206,13 @@ enum class Keyword(val wire: String) {
     SEEN("\$seen"),
     FLAGGED("\$flagged"),
     DRAFT("\$draft"),
-    ANSWERED("\$answered");
+    ANSWERED("\$answered"),
+
+    /**
+     * plMail's pin (#105, #106): on an email pinned on its own, or on the newest received email of
+     * a pinned conversation. Only on a server with [de.plmail.jmap.protocol.Capability.PINS].
+     */
+    PINNED("\$pinned");
 
     companion object {
         fun fromWire(value: String): Keyword? = entries.firstOrNull { it.wire == value }

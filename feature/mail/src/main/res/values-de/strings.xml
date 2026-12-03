@@ -269,4 +269,13 @@
         <item quantity="other">%1$d frühere Nachrichten</item>
     </plurals>
     <string name="fold_show_label">Die eingeklappten Nachrichten anzeigen</string>
+    <!-- Pins (#105). -->
+    <string name="action_pin">Anheften</string>
+    <string name="action_unpin">Lösen</string>
+    <string name="pin_anyway_title">Trotzdem anheften?</string>
+    <string name="pin_anyway">Trotzdem anheften</string>
+    <plurals name="pin_anyway_body">
+        <item quantity="one">Du hast schon %1$d angeheftete Unterhaltung. Angeheftete Unterhaltungen bleiben oben in jeder Liste, in der sie sind.</item>
+        <item quantity="other">Du hast schon %1$d angeheftete Unterhaltungen. Angeheftete Unterhaltungen bleiben oben in jeder Liste, in der sie sind.</item>
+    </plurals>
 </resources>

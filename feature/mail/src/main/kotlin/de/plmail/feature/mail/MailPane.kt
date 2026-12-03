@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
@@ -33,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -120,6 +123,8 @@ fun MailPane(
     val labels by viewModel.labels.collectAsStateWithLifecycle()
     val labelSheet by viewModel.labelSheet.collectAsStateWithLifecycle()
     val moveSheet by viewModel.moveSheet.collectAsStateWithLifecycle()
+    val pinQuestion by viewModel.pinQuestion.collectAsStateWithLifecycle()
+    val pinsOffered by viewModel.pinsOffered.collectAsStateWithLifecycle()
     val tabs by viewModel.tabs.collectAsStateWithLifecycle()
     val snackbars = remember { SnackbarHostState() }
 
@@ -276,6 +281,7 @@ fun MailPane(
                                     onEditDraft = { emailId -> onEditDraft(account, emailId) },
                                     onSenderContact = onSenderContact,
                                     fromBin = view.browsedLabel?.role == TRASH_ROLE,
+                                    canPin = pinsOffered,
                                     onAction = { action ->
                                         viewModel.apply(
                                             action,
@@ -332,6 +338,32 @@ fun MailPane(
         SnackbarHost(
             hostState = snackbars,
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
+        )
+    }
+
+    pinQuestion?.let { question ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissPinQuestion,
+            title = { Text(stringResource(R.string.pin_anyway_title)) },
+            text = {
+                Text(
+                    pluralStringResource(
+                        R.plurals.pin_anyway_body,
+                        question.pinned,
+                        question.pinned,
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::confirmPin) {
+                    Text(stringResource(R.string.pin_anyway))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissPinQuestion) {
+                    Text(stringResource(R.string.label_cancel))
+                }
+            },
         )
     }
 

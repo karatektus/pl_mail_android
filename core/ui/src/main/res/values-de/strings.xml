@@ -19,4 +19,5 @@
         <item quantity="other">und %1$d weitere</item>
     </plurals>
     <string name="a11y_separator">, </string>
+    <string name="a11y_pinned">angeheftet</string>
 </resources>

@@ -51,4 +51,5 @@
       language a screen reader pauses on.
     -->
     <string name="a11y_separator">, </string>
+    <string name="a11y_pinned">pinned</string>
 </resources>

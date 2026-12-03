@@ -20,4 +20,5 @@
         <item quantity="other">et %1$d autres</item>
     </plurals>
     <string name="a11y_separator">, </string>
+    <string name="a11y_pinned">épinglé</string>
 </resources>
