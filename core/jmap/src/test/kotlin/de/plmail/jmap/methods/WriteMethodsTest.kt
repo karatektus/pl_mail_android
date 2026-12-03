@@ -81,12 +81,12 @@ class WriteMethodsTest {
     }
 
     @Test
-    fun `only the four supported keywords are expressible`() {
+    fun `only the supported keywords are expressible`() {
         // There is no way to construct an invented keyword through this API,
         // which is the point — the server rejects unknown ones and they would
-        // not round-trip anyway.
+        // not round-trip anyway. `$pinned` is plMail's own (#105).
         assertEquals(
-            listOf("\$seen", "\$flagged", "\$draft", "\$answered"),
+            listOf("\$seen", "\$flagged", "\$draft", "\$answered", "\$pinned"),
             Keyword.entries.map { it.wire },
         )
     }
