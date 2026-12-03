@@ -31,6 +31,12 @@ class OpenableTypeTest {
     }
 
     @Test
+    fun `an old spelling of PDF is offered as a PDF`() {
+        assertEquals("application/pdf", of("application/x-pdf", "invoice.pdf"))
+        assertEquals("application/pdf", of("application/acrobat", null))
+    }
+
+    @Test
     fun `an unknown extension keeps the generic type`() {
         assertEquals("application/octet-stream", of("application/octet-stream", "data.xyz"))
         assertEquals("application/octet-stream", of("", "no-extension"))
