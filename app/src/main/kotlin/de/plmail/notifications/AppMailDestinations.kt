@@ -10,6 +10,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import de.plmail.CalendarActivity
 import de.plmail.MainActivity
+import de.plmail.TasksActivity
 import de.plmail.core.notifications.MailDestinations
 import java.time.LocalDate
 import javax.inject.Inject
@@ -46,6 +47,22 @@ constructor(@param:ApplicationContext private val context: Context) : MailDestin
             CALENDAR_REQUEST + (day?.toEpochDay()?.toInt() ?: 0),
             Intent(context, CalendarActivity::class.java).apply {
                 if (day != null) putExtra(CalendarActivity.EXTRA_DAY, day.toString())
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    /**
+     * The tasks as their own app, [TasksActivity], opened on one task. One request code per task,
+     * for the reason [openCalendar] gives: a shared one would make every task reminder in the shade
+     * open the newest one's task.
+     */
+    override fun openTask(taskId: String): PendingIntent =
+        PendingIntent.getActivity(
+            context,
+            "task#$taskId".hashCode(),
+            Intent(context, TasksActivity::class.java).apply {
+                putExtra(TasksActivity.EXTRA_TASK, taskId)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,

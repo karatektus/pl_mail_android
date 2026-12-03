@@ -79,16 +79,27 @@ import java.time.format.FormatStyle
 fun TasksScreen(
     /** Null when this is its own app: no arrow, and back from the first page leaves the app. */
     onBack: (() -> Unit)?,
+    /** A task to open, from a tapped reminder; [onTaskShown] clears it once asked for. */
+    taskRequest: TaskRequest? = null,
+    onTaskShown: () -> Unit = {},
     viewModel: TasksViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbars = remember { SnackbarHostState() }
+    val gone = stringResource(R.string.tasks_reminder_gone)
+
+    LaunchedEffect(taskRequest) {
+        val request = taskRequest ?: return@LaunchedEffect
+        viewModel.openTask(request.taskId)
+        onTaskShown()
+    }
     val offline = stringResource(R.string.tasks_offline)
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
                 TasksEvent.Offline -> snackbars.showSnackbar(offline)
+                TasksEvent.TaskGone -> snackbars.showSnackbar(gone)
                 is TasksEvent.Failed -> snackbars.showSnackbar(event.message)
             }
         }
@@ -551,3 +562,9 @@ private fun QuickAdd(hint: String, onAdd: (String) -> Unit) {
         )
     }
 }
+
+/**
+ * A task to open, from a tapped reminder. [serial] tells two taps on the same task apart, so the
+ * second opens it again after the first was closed.
+ */
+data class TaskRequest(val taskId: String, val serial: Int)

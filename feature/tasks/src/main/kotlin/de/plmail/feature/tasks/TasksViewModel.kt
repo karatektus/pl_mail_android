@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -68,6 +69,9 @@ data class TaskEditorState(
 
 sealed interface TasksEvent {
     data class Failed(val message: String) : TasksEvent
+
+    /** A reminder's task that is no longer there: deleted, or moved out of reach, since. */
+    data object TaskGone : TasksEvent
 
     data object Offline : TasksEvent
 }
@@ -164,6 +168,31 @@ constructor(
         val dueDay = today().takeIf { state.value.view == TaskView.MyDay }
 
         viewModelScope.launch { report(tasks.add(title, target.listId, dueDay = dueDay)) }
+    }
+
+    /**
+     * Opens the task a tapped reminder is about (#130), by its JMAP id, once the cache has it.
+     *
+     * The reminder can be newer than the cache — a task set up on the web a minute ago — so a task
+     * not there yet is waited for through the refresh under way, or one started for it; only when
+     * that has had its say is it reported gone.
+     */
+    fun openTask(taskId: String) {
+        viewModelScope.launch {
+            val find =
+                combine(cache, refreshing) { (_, all), busy ->
+                    all.firstOrNull { it.taskId == taskId } to busy
+                }
+
+            var (task, busy) = find.first { (task, busy) -> task != null || !busy }
+
+            if (task == null && !busy) {
+                refresh()
+                task = find.first { (task, busy) -> task != null || !busy }.first
+            }
+
+            if (task != null) open(task) else _events.send(TasksEvent.TaskGone)
+        }
     }
 
     /** Opens [task] in the editor, a step's task when a step is tapped. */

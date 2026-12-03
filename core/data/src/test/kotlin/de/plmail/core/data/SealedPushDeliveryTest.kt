@@ -254,6 +254,36 @@ class SealedPushDeliveryTest {
         }
     }
 
+    /** A task's reminder carries the task's id beside the calendar's fields (#130). */
+    @Test
+    fun `a task's reminder names its task`() = runTest {
+        val shown = mutableListOf<Reminder>()
+        val push =
+            repository(
+                server(sealing = true),
+                PushStateStore(InMemoryPreferences()),
+                PushKeyStore(InMemoryPreferences(), PlainCipher),
+                reminders =
+                    setOf(
+                        object : ReminderListener {
+                            override suspend fun onReminder(reminder: Reminder) {
+                                shown += reminder
+                            }
+                        }
+                    ),
+            )
+
+        push.deliver(
+            """{"@type":"CalendarAlert","title":"Pay rent","body":"Due 2026-12-03","url":"/tasks",""" +
+                """"tag":"task/42/2026-12-03T08:00:00Z","accountId":"1","taskId":"42",""" +
+                """"uid":"u-42","recurrenceId":null,"alertId":"reminder"}""",
+            PushDelivery.UNIFIEDPUSH,
+        )
+
+        assertEquals("42", shown.single().taskId)
+        assertNull(shown.single().day)
+    }
+
     /**
      * The other payload the server seals (pl_mail's `UpdateNotifier`, administrators only): handed
      * to the update listeners, logged by its type, and not mistaken for a reminder.

@@ -65,7 +65,11 @@ constructor(
                 .setContentText(reminder.body.ifBlank { null })
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setContentIntent(destinations.openCalendar(reminder.day))
+                // A task's reminder opens the task; a calendar's, its day.
+                .setContentIntent(
+                    reminder.taskId?.let(destinations::openTask)
+                        ?: destinations.openCalendar(reminder.day)
+                )
                 .setAutoCancel(true)
                 .build()
 

@@ -67,6 +67,8 @@ class InlineReplyNotificationTest {
         override fun openCalendar(day: java.time.LocalDate?): PendingIntent =
             broadcast("calendar:$day")
 
+        override fun openTask(taskId: String): PendingIntent = broadcast("task:$taskId")
+
         private fun broadcast(key: String): PendingIntent {
             val context = ApplicationProvider.getApplicationContext<Context>()
 

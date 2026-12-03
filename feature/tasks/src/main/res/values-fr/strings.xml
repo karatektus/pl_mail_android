@@ -72,4 +72,5 @@
     <string name="tasks_editor_discard">Abandonner</string>
     <string name="tasks_editor_keep_editing">Continuer</string>
     <string name="tasks_editor_done">Terminé</string>
+    <string name="tasks_reminder_gone">Cette tâche n’existe plus.</string>
 </resources>

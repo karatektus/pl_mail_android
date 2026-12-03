@@ -4,7 +4,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
 /**
- * A calendar reminder the server pushed: the one kind of push that is the news itself.
+ * A calendar or task reminder the server pushed: the one kind of push that is the news itself.
  *
  * Everything else that arrives says only that a state token moved and leaves the app to ask what
  * changed. A reminder cannot work that way — one that makes you open the app to find out what it is
@@ -16,8 +16,16 @@ import java.time.format.DateTimeParseException
  *   must replace the notification rather than add a second.
  * - [url] is the web app's path for the occurrence's day, `/calendar/day/2026-10-16`. The app reads
  *   the date out of it, [day], and opens its own calendar there.
+ * - [taskId] is set on a task's reminder (#130): the task's JMAP id, which the server sends beside
+ *   the calendar's fields so a tap can open the task itself. [url] is then the web's `/tasks`.
  */
-data class Reminder(val title: String, val body: String, val tag: String, val url: String? = null) {
+data class Reminder(
+    val title: String,
+    val body: String,
+    val tag: String,
+    val url: String? = null,
+    val taskId: String? = null,
+) {
 
     /**
      * The day the reminder is about, or null when the server sent no date the app can read — in

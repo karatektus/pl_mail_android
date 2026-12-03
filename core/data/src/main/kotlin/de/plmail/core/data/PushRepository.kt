@@ -602,6 +602,12 @@ constructor(
                                 body = (fields["body"] as? JsonPrimitive)?.content.orEmpty(),
                                 tag = tag,
                                 url = (fields["url"] as? JsonPrimitive)?.content,
+                                // A task's reminder names its task (#130); a calendar's does not.
+                                taskId =
+                                    (fields["taskId"] as? JsonPrimitive)
+                                        ?.takeIf { it.isString }
+                                        ?.content
+                                        ?.takeIf { it.isNotBlank() },
                             )
                         )
                     }

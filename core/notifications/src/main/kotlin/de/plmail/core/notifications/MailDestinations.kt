@@ -26,4 +26,9 @@ interface MailDestinations {
      * was when the reminder named no day.
      */
     fun openCalendar(day: LocalDate?): PendingIntent
+
+    /**
+     * Opens the tasks on one task, by its JMAP id, for a task's reminder that was tapped (#130).
+     */
+    fun openTask(taskId: String): PendingIntent
 }
