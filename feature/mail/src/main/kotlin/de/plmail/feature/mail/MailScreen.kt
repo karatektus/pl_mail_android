@@ -166,6 +166,7 @@ fun MailScreen(
     val webAppBase by viewModel.webAppBase.collectAsStateWithLifecycle()
     val uriHandler = LocalUriHandler.current
     val selection by viewModel.selection.collectAsStateWithLifecycle()
+    val pinsOffered by viewModel.pinsOffered.collectAsStateWithLifecycle()
     val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
     // Empty on every list but Primary -- the ViewModel decides that, so this
     // screen has no rule about where a digest belongs.
@@ -315,6 +316,9 @@ fun MailScreen(
                     // "snooze" on the Snoozed list is a control whose effect is
                     // to replace a time the user cannot see with another one.
                     isSnoozed = label?.role == SNOOZED_ROLE,
+                    // Unpin when every chosen conversation is pinned, pin otherwise;
+                    // nothing on a server without pins (#105).
+                    pin = if (pinsOffered) !threads.allPinned(selection) else null,
                 )
             }
         },
@@ -1013,6 +1017,8 @@ private fun SelectionBar(
     onMove: () -> Unit,
     onSnooze: (Instant?) -> Unit,
     isSnoozed: Boolean,
+    /** True offers Pin, false Unpin, null neither (#105). */
+    pin: Boolean? = null,
 ) {
     var isMenuOpen by remember { mutableStateOf(false) }
     var isSnoozeOpen by remember { mutableStateOf(false) }
@@ -1089,6 +1095,21 @@ private fun SelectionBar(
                         onAction(MailAction.Star(flagged = true))
                     },
                 )
+                if (pin != null) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                stringResource(
+                                    if (pin) R.string.action_pin else R.string.action_unpin
+                                )
+                            )
+                        },
+                        onClick = {
+                            isMenuOpen = false
+                            onAction(MailAction.Pin(pinned = pin))
+                        },
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.action_spam)) },
                     onClick = {
@@ -1151,6 +1172,12 @@ private fun ThreadEntity.target(): ActionTarget =
  */
 private fun LazyPagingItems<ThreadEntity>.targetsFor(selection: Set<String>): List<ActionTarget> =
     (0 until itemCount).mapNotNull { peek(it) }.filter { it.uid in selection }.map { it.target() }
+
+private fun LazyPagingItems<ThreadEntity>.allPinned(selection: Set<String>): Boolean =
+    (0 until itemCount)
+        .mapNotNull { peek(it) }
+        .filter { it.uid in selection }
+        .let { chosen -> chosen.isNotEmpty() && chosen.all { it.isPinned } }
 
 private const val TRASH_ROLE = "trash"
 

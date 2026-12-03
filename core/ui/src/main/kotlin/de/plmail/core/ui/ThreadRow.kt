@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Lock
@@ -572,6 +573,17 @@ private fun ThreadRowContent(
                 // End-to-end encrypted (#9): the newest message is, as in the
                 // web app's list. Its preview is blank by design, and the lock
                 // is what says the blank is not an empty message.
+                // Pinned to the top of the list (#105), first among the marks
+                // because it is the one that explains where the row is.
+                if (thread.isPinned) {
+                    Icon(
+                        imageVector = Icons.Filled.PushPin,
+                        contentDescription = null,
+                        modifier = Modifier.size(AFFORDANCE),
+                        tint = colors.accent,
+                    )
+                }
+
                 if (thread.isEncrypted) {
                     Icon(
                         imageVector = Icons.Outlined.Lock,
@@ -827,6 +839,7 @@ private fun ThreadEntity.spoken(
             if (isEncrypted) add(stringResource(R.string.a11y_encrypted))
             if (hasAttachment) add(stringResource(R.string.a11y_has_attachment))
             if (isFlagged) add(stringResource(R.string.a11y_starred))
+            if (isPinned) add(stringResource(R.string.a11y_pinned))
             // The names only. A colour is not something a screen reader can
             // usefully say — "Work, blue" describes the chip rather than the
             // conversation — and the same label is the same label whatever it

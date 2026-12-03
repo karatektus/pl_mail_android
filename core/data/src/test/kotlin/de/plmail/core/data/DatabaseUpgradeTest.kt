@@ -214,6 +214,6 @@ class DatabaseUpgradeTest {
         val SCHEMAS = File("../database/schemas/de.plmail.core.database.PlMailDatabase")
 
         /** The version the app opens at, which `PlMailDatabase` declares. */
-        const val CURRENT = 17
+        const val CURRENT = 18
     }
 }

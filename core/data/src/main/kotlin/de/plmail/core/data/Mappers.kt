@@ -185,6 +185,7 @@ fun Email.toEntity(accountKey: String): EmailEntity {
         size = size,
         isSeen = isSeen,
         isFlagged = isFlagged,
+        isPinned = isPinned,
         isDraft = isDraft,
         isAnswered = isAnswered,
         hasAttachment = hasAttachment,
@@ -309,6 +310,8 @@ fun MailThread.toEntity(
         // when a new reply lands in an otherwise-read conversation.
         isUnread = messages.any { !it.isSeen },
         isFlagged = messages.any { it.isFlagged },
+        // A conversation is pinned when any of its emails is, as the server describes it.
+        isPinned = messages.any { it.isPinned },
         hasAttachment = messages.any { it.hasAttachment },
         isEncrypted = newest?.isEncrypted == true,
         snoozedUntil = snoozedUntil.toEpochMillis(),

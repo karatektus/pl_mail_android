@@ -141,6 +141,9 @@ data class Email(
     val isAnswered: Boolean
         get() = hasKeyword(Keyword.ANSWERED)
 
+    val isPinned: Boolean
+        get() = hasKeyword(Keyword.PINNED)
+
     fun hasKeyword(keyword: Keyword): Boolean = keywords[keyword.wire] == true
 
     /**

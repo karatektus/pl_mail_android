@@ -268,4 +268,14 @@
         <item quantity="other">%1$d messages précédents</item>
     </plurals>
     <string name="fold_show_label">Afficher les messages repliés</string>
+    <!-- Pins (#105). -->
+    <string name="action_pin">Épingler</string>
+    <string name="action_unpin">Désépingler</string>
+    <string name="pin_anyway_title">Épingler quand même ?</string>
+    <string name="pin_anyway">Épingler quand même</string>
+    <plurals name="pin_anyway_body">
+        <item quantity="one">Vous avez déjà %1$d épingle. Les conversations épinglées restent en haut de chaque liste où elles se trouvent.</item>
+        <item quantity="many">Vous avez déjà %1$d épingles. Les conversations épinglées restent en haut de chaque liste où elles se trouvent.</item>
+        <item quantity="other">Vous avez déjà %1$d épingles. Les conversations épinglées restent en haut de chaque liste où elles se trouvent.</item>
+    </plurals>
 </resources>

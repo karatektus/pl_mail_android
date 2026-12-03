@@ -35,6 +35,14 @@ interface FeedSource {
     val accountKey: String
 
     suspend fun page(atOrBefore: Long?, alreadyEmitted: Set<String>, limit: Int): FeedPage
+
+    /**
+     * The pinned conversations in this list (#105), however old: drawn first, so they belong on
+     * page one even when the date-ordered pages have not reached them. Outside the merge and its
+     * cursors, which they would otherwise drag back to the oldest pin. Empty by default, and on a
+     * server without pins.
+     */
+    suspend fun pinned(): List<FeedRow> = emptyList()
 }
 
 /** An account that could not be paged, so the UI can say which one rather than showing nothing. */

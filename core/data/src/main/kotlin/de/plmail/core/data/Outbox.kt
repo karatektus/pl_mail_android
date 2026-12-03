@@ -54,6 +54,7 @@ internal data class PendingMutation(
         SNOOZE,
         MOVE,
         TAB,
+        PIN,
     }
 
     /**
@@ -258,6 +259,7 @@ private fun MailAction.asPending(
         MailAction.Trash -> PendingMutation(PendingMutation.Kind.TRASH, stored, at)
         MailAction.MarkSpam -> PendingMutation(PendingMutation.Kind.SPAM, stored, at)
         is MailAction.Star -> PendingMutation(PendingMutation.Kind.STAR, stored, at, flag = flagged)
+        is MailAction.Pin -> PendingMutation(PendingMutation.Kind.PIN, stored, at, flag = pinned)
         is MailAction.MarkRead ->
             PendingMutation(PendingMutation.Kind.MARK_READ, stored, at, flag = seen)
         is MailAction.SetLabel ->
@@ -297,6 +299,7 @@ private fun PendingMutation.asAction(known: Map<String, Label>): MailAction? =
         PendingMutation.Kind.TRASH -> MailAction.Trash
         PendingMutation.Kind.SPAM -> MailAction.MarkSpam
         PendingMutation.Kind.STAR -> MailAction.Star(flag)
+        PendingMutation.Kind.PIN -> MailAction.Pin(flag)
         PendingMutation.Kind.MARK_READ -> MailAction.MarkRead(flag)
         PendingMutation.Kind.SNOOZE -> MailAction.Snooze(until)
         PendingMutation.Kind.LABEL -> known[labelKey]?.let { MailAction.SetLabel(it, applied) }

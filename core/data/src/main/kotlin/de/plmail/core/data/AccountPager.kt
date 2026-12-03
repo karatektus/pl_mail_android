@@ -4,6 +4,7 @@ import de.plmail.jmap.client.JmapClient
 import de.plmail.jmap.mail.Comparator
 import de.plmail.jmap.mail.Email
 import de.plmail.jmap.mail.EmailFilter
+import de.plmail.jmap.mail.Keyword
 import de.plmail.jmap.mail.MailThread
 import de.plmail.jmap.methods.EmailGet
 import de.plmail.jmap.methods.EmailQuery
@@ -49,6 +50,25 @@ class AccountPager(
         atOrBefore: Long?,
         alreadyEmitted: Set<String>,
         limit: Int,
+    ): FeedPage = fetch(windowed(atOrBefore), alreadyEmitted, limit)
+
+    override suspend fun pinned(): List<FeedRow> {
+        if (client.session().pins == null) return emptyList()
+
+        val pinned = EmailFilter.HasKeyword(Keyword.PINNED)
+
+        return fetch(
+                filter = if (filter == null) pinned else EmailFilter.And(listOf(filter, pinned)),
+                alreadyEmitted = emptySet(),
+                limit = PINNED_LIMIT,
+            )
+            .rows
+    }
+
+    private suspend fun fetch(
+        filter: EmailFilter?,
+        alreadyEmitted: Set<String>,
+        limit: Int,
     ): FeedPage {
         val request = RequestBuilder()
 
@@ -56,7 +76,7 @@ class AccountPager(
             request.add(
                 EmailQuery(
                     accountId = accountId,
-                    filter = windowed(atOrBefore),
+                    filter = filter,
                     sort = listOf(Comparator.NEWEST_FIRST),
                     // One row per conversation: this is a thread list, and
                     // without it a chatty thread fills the whole page with
@@ -148,6 +168,9 @@ class AccountPager(
     }
 
     private companion object {
+        /** More pins than anybody keeps; the server's own reminder starts far below it. */
+        const val PINNED_LIMIT = 100
+
         /**
          * `2026-07-31T16:55:43Z`, which is what the server parses.
          *
