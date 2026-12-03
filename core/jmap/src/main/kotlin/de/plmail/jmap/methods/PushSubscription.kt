@@ -117,6 +117,16 @@ class PushSubscriptionSet(
          */
         fun registerKeys(subscriptionId: String, keys: PushKeys) =
             PushSubscriptionSet(update = mapOf(subscriptionId to PushSubscriptionPatch.keys(keys)))
+
+        /**
+         * Asks for other [types] on a subscription that already exists: how a device registered
+         * before the app wanted `Task` and `TaskList` starts hearing about them (#130). Either
+         * transport, and no handshake: types decide what is sent, not where.
+         */
+        fun updateTypes(subscriptionId: String, types: List<String>) =
+            PushSubscriptionSet(
+                update = mapOf(subscriptionId to PushSubscriptionPatch.types(types))
+            )
     }
 }
 
@@ -238,6 +248,9 @@ class PushSubscriptionPatch private constructor(private val fields: Map<String, 
 
         /** Gives an FCM subscription its sealing keys, or new ones. No handshake follows. */
         fun keys(keys: PushKeys) = PushSubscriptionPatch(mapOf("keys" to keys.toJson()))
+
+        fun types(types: List<String>) =
+            PushSubscriptionPatch(mapOf("types" to buildJsonArray { types.forEach { add(it) } }))
     }
 }
 
