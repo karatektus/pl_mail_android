@@ -20,6 +20,7 @@
     <string name="body_not_downloaded">Ce message n’a pas encore été téléchargé.</string>
     <string name="body_is_empty">Ce message n’a pas de texte.</string>
     <string name="action_archive">Archiver</string>
+    <string name="action_not_spam">Pas un spam</string>
     <string name="action_trash">Corbeille</string>
     <string name="action_star">Suivre</string>
     <string name="action_read">Marquer comme lu</string>
@@ -133,6 +134,7 @@
     <string name="move_filter">Filtrer les libellés</string>
     <string name="move_no_match">Aucun libellé ne correspond.</string>
     <string name="swipe_confirm_archive">Archiver cette conversation ?</string>
+    <string name="swipe_confirm_not_spam">Déplacer cette conversation des spams vers la boîte de réception ?</string>
     <string name="swipe_confirm_trash">Mettre cette conversation à la corbeille ?</string>
     <string name="swipe_confirm_read">Marquer cette conversation comme lue ?</string>
     <string name="swipe_confirm_unread">Marquer cette conversation comme non lue ?</string>

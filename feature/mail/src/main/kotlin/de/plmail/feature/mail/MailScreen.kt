@@ -795,6 +795,8 @@ internal fun ThreadList(
                         onAction = { action -> onAction(thread, action) },
                         onMove = { onMove(thread) },
                         swipes = swipes,
+                        // "Not spam" rather than archive, in Spam (#110).
+                        inSpam = viewing?.role == JUNK_ROLE,
                     )
 
                     // Between rows, never after the last one. Indented past the
@@ -1151,3 +1153,5 @@ private fun LazyPagingItems<ThreadEntity>.targetsFor(selection: Set<String>): Li
     (0 until itemCount).mapNotNull { peek(it) }.filter { it.uid in selection }.map { it.target() }
 
 private const val TRASH_ROLE = "trash"
+
+private const val JUNK_ROLE = "junk"

@@ -131,6 +131,29 @@ class MailActionTest {
         )
     }
 
+    /**
+     * #110: "Not spam" — a swipe in Spam — is undone by putting the conversation back in Spam, not
+     * by archiving it, which is what undoing a move to the Inbox otherwise means.
+     */
+    @Test
+    fun `a move to the Inbox out of Spam is undone back into Spam`() {
+        val spam = ActionTarget("acct", "t1")
+        val archived = ActionTarget("acct", "t2")
+
+        assertEquals(
+            listOf(
+                UndoStep(MailAction.MarkSpam, listOf(spam)),
+                UndoStep(MailAction.Archive, listOf(archived)),
+            ),
+            wayBackFrom(
+                MailAction.MoveToInbox,
+                listOf(spam, archived),
+                snoozedBefore = emptyMap(),
+                spamBefore = mapOf(spam to true, archived to false),
+            ),
+        )
+    }
+
     /** The ordinary case: mail snoozed out of an inbox goes back to being awake, in one step. */
     @Test
     fun `snoozing conversations that were awake is undone in a single step`() {

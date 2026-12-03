@@ -27,6 +27,7 @@
     <string name="body_not_downloaded">This message has not been downloaded yet.</string>
     <string name="body_is_empty">This message has no text.</string>
     <string name="action_archive">Archive</string>
+    <string name="action_not_spam">Not spam</string>
     <string name="action_trash">Trash</string>
     <string name="action_star">Star</string>
     <string name="action_read">Mark read</string>
@@ -167,6 +168,7 @@
     <string name="move_filter">Filter labels</string>
     <string name="move_no_match">No label matches.</string>
     <string name="swipe_confirm_archive">Archive this conversation?</string>
+    <string name="swipe_confirm_not_spam">Move this conversation out of Spam, to the Inbox?</string>
     <string name="swipe_confirm_trash">Move this conversation to the trash?</string>
     <string name="swipe_confirm_read">Mark this conversation as read?</string>
     <string name="swipe_confirm_unread">Mark this conversation as unread?</string>
