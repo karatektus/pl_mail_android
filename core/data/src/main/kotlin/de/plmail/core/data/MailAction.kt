@@ -198,8 +198,19 @@ internal fun wayBackFrom(
     snoozedBefore: Map<ActionTarget, Long?>,
     /** Each conversation's tab before a [MailAction.MoveToTab], where it had one. */
     tabBefore: Map<ActionTarget, String?> = emptyMap(),
+    /** Which conversations a [MailAction.MoveToInbox] took out of Spam (#110). */
+    spamBefore: Map<ActionTarget, Boolean> = emptyMap(),
 ): List<UndoStep> =
     when (action) {
+        // Out of Spam goes back to Spam; anything else back out of the Inbox,
+        // which is archiving. Grouped, because a selection can hold both.
+        MailAction.MoveToInbox ->
+            targets
+                .groupBy { spamBefore[it] == true }
+                .map { (wasSpam, group) ->
+                    UndoStep(if (wasSpam) MailAction.MarkSpam else MailAction.Archive, group)
+                }
+
         // Grouped by where each conversation was, for snooze's reason: a
         // selection is usually one tab, but a conversation that was in no tab at
         // all has nowhere to be put back to and is left where it was moved.
