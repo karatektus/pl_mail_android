@@ -68,23 +68,32 @@ constructor(@param:ApplicationContext private val context: Context) : MailDestin
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
+    /**
+     * The intent a conversation notification carries, for starting the mail on one conversation
+     * from the app's own screens: the contacts as their own app open a contact's email with it.
+     */
+    fun conversationIntent(accountKey: String, threadId: String): Intent =
+        intent(ACTION_OPEN_CONVERSATION, accountKey, threadId)
+
+    private fun intent(action: String, accountKey: String, objectId: String): Intent =
+        Intent(context, MainActivity::class.java).apply {
+            this.action = action
+            putExtra(EXTRA_ACCOUNT, accountKey)
+            putExtra(EXTRA_OBJECT, objectId)
+            // The activity is singleTask, so a tap while the app is already
+            // open must reach the running instance rather than stack a
+            // second copy of the mailbox. CLEAR_TOP with SINGLE_TOP is what
+            // routes it into onNewIntent instead.
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
+
     private fun activity(
         action: String,
         accountKey: String,
         objectId: String,
         requestKey: String,
     ): PendingIntent {
-        val intent =
-            Intent(context, MainActivity::class.java).apply {
-                this.action = action
-                putExtra(EXTRA_ACCOUNT, accountKey)
-                putExtra(EXTRA_OBJECT, objectId)
-                // The activity is singleTask, so a tap while the app is already
-                // open must reach the running instance rather than stack a
-                // second copy of the mailbox. CLEAR_TOP with SINGLE_TOP is what
-                // routes it into onNewIntent instead.
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            }
+        val intent = intent(action, accountKey, objectId)
 
         return PendingIntent.getActivity(
             context,

@@ -6,7 +6,10 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import dagger.hilt.android.AndroidEntryPoint
+import de.plmail.core.data.MailLocation
 import de.plmail.feature.contacts.ContactsScreen
+import de.plmail.notifications.AppMailDestinations
+import javax.inject.Inject
 
 /**
  * Contacts when they are their own app, behind the `ContactsLauncher` alias. See
@@ -15,6 +18,8 @@ import de.plmail.feature.contacts.ContactsScreen
 @AndroidEntryPoint
 class ContactsActivity : SeparateAppActivity() {
 
+    @Inject lateinit var destinations: AppMailDestinations
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -22,10 +27,18 @@ class ContactsActivity : SeparateAppActivity() {
         setContent {
             PlMailAppTheme {
                 WhenPaired(onNotPaired = ::openOnboarding) {
-                    ContactsScreen(onBack = null, onWrite = ::write)
+                    ContactsScreen(onBack = null, onWrite = ::write, onOpenMail = ::read)
                 }
             }
         }
+    }
+
+    /**
+     * Opens one of a contact's emails in the mail app, as a notification would: the reader lives in
+     * [MainActivity]'s task, for the reason [write] gives for the composer.
+     */
+    private fun read(mail: MailLocation) {
+        startActivity(destinations.conversationIntent(mail.accountKey, mail.threadId))
     }
 
     /**

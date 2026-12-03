@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import de.plmail.core.data.ContactBook
 import de.plmail.core.data.ContactWrite
 import de.plmail.core.data.ContactsRepository
+import de.plmail.core.data.MailLocation
 import de.plmail.jmap.contacts.ContactCard
 import de.plmail.jmap.contacts.ContactDraft
 import de.plmail.jmap.methods.DuplicatePair
@@ -51,6 +52,12 @@ sealed interface ContactsEvent {
 
     /** A refusal or a failure; [detail] is the server's own words, when it gave some. */
     data class Failed(val detail: String?) : ContactsEvent
+
+    /** A tapped email from the contact's mail, found: open its conversation. */
+    data class OpenMail(val location: MailLocation) : ContactsEvent
+
+    /** A tapped email no account has any more. */
+    data object MailGone : ContactsEvent
 }
 
 @HiltViewModel
@@ -97,6 +104,17 @@ class ContactsViewModel @Inject constructor(private val contacts: ContactsReposi
 
     fun dropDraft(editor: String) {
         drafts.remove(editor)
+    }
+
+    /** Finds where a tapped email from the contact's mail lives, to open it there. */
+    fun openMail(emailId: String) {
+        viewModelScope.launch {
+            runCatching { contacts.conversationOf(emailId) }
+                .onSuccess { found ->
+                    _events.send(found?.let(ContactsEvent::OpenMail) ?: ContactsEvent.MailGone)
+                }
+                .onFailure { _events.send(ContactsEvent.Failed(detailOf(it))) }
+        }
     }
 
     fun loadReferences(id: ContactId) {

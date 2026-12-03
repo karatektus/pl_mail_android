@@ -314,6 +314,10 @@ interface ThreadDao {
 interface EmailDao {
     @Query("SELECT * FROM emails WHERE uid = :uid") suspend fun byUid(uid: String): EmailEntity?
 
+    /** An email cached under [emailId] in any account with its conversation known, if any. */
+    @Query("SELECT * FROM emails WHERE emailId = :emailId AND threadId IS NOT NULL LIMIT 1")
+    suspend fun anyWithThread(emailId: String): EmailEntity?
+
     /** The emails whose sender picture is [path]: the ones to ask again when it is replaced. */
     @Query("SELECT emailId FROM emails WHERE accountKey = :accountKey AND senderPicture = :path")
     suspend fun idsWithPicture(accountKey: String, path: String): List<String>

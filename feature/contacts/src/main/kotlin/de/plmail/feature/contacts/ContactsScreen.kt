@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalResources
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.plmail.core.data.MailLocation
 import de.plmail.jmap.protocol.ContactId
 
 /**
@@ -37,6 +38,8 @@ fun ContactsScreen(
     onBack: (() -> Unit)?,
     onWrite: (address: String) -> Unit,
     opening: ContactOpening? = null,
+    /** Opens a conversation from a contact's mail; null leaves those rows untappable. */
+    onOpenMail: ((MailLocation) -> Unit)? = null,
     viewModel: ContactsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -109,6 +112,9 @@ fun ContactsScreen(
                         viewModel.undoMerge(event.mergeRecordId)
                     }
                 }
+                is ContactsEvent.OpenMail -> onOpenMail?.invoke(event.location)
+                ContactsEvent.MailGone ->
+                    snackbars.showSnackbar(resources.getString(R.string.contacts_mail_gone))
                 ContactsEvent.MergeUndone ->
                     snackbars.showSnackbar(resources.getString(R.string.contacts_merge_undone))
                 is ContactsEvent.Failed ->
@@ -164,6 +170,7 @@ fun ContactsScreen(
                     onDelete = { viewModel.delete(id) },
                     onWrite = onWrite,
                     onLoadReferences = { viewModel.loadReferences(id) },
+                    onOpenMail = onOpenMail?.let { { emailId -> viewModel.openMail(emailId) } },
                 )
             }
         }

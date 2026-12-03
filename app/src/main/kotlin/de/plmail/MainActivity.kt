@@ -452,6 +452,13 @@ private fun PlMailApp(
                                         ?.let { (name, address) ->
                                             ContactOpening(name.ifEmpty { null }, address)
                                         },
+                                // One of the contact's emails: opened in the mail
+                                // as a search pick is, the contacts closed behind it.
+                                onOpenMail = { mail ->
+                                    isInContacts = false
+                                    contactOpening = emptyList()
+                                    searchPick = ThreadTarget(mail.accountKey, mail.threadId)
+                                },
                             )
                         } else if (screen == Screen.TASKS) {
                             TasksScreen(onBack = { isInTasks = false })
