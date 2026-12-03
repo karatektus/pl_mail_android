@@ -702,23 +702,44 @@ data class PushCapability(
 }
 
 /**
- * The four public values Android's `FirebaseOptions.Builder` needs, published by the server.
+ * The public values Android's `FirebaseOptions.Builder` needs, published by the server.
  *
  * The normal Android arrangement — a `google-services.json` processed at build time — cannot work
  * for plMail: one APK serves every installation and every installation has its own Firebase
  * project. So the server publishes these and the client builds `FirebaseOptions` at runtime,
  * against whatever instance this install is signed into.
  *
- * All four ship inside every Firebase app's APK and are public by nature. The service-account key
- * that can actually *send* never leaves the server.
+ * All of them ship inside every Firebase app's APK and are public by nature. The service-account
+ * key that can actually *send* never leaves the server.
  */
 data class FcmConfig(
     val projectId: String,
     val applicationId: String,
     val apiKey: String,
     val senderId: String,
+    /**
+     * The Android package the four values above were registered against, or empty from a server
+     * that does not publish it.
+     *
+     * **Not an input to `FirebaseOptions`** — it is the one value here that exists to be compared
+     * rather than used. Firebase binds a `mobilesdk_app_id` to one Android package and refuses a
+     * registration from any other, so an instance whose project registers a package no plMail build
+     * uses is complete, valid and undeliverable: the server reports it live, and the failure
+     * happens inside Google with nothing in the four values to hint at it. With this, the client
+     * can say which package was registered and which one it is — see `PushUnavailable`'s
+     * `PACKAGE_MISMATCH`.
+     *
+     * Empty is not a mismatch. A server older than this field publishes nothing, and treating its
+     * silence as a wrong package would break FCM on every instance that works today.
+     */
+    val packageName: String = "",
 ) {
-    /** Whether all four values are present. A partial config cannot initialise Firebase. */
+    /**
+     * Whether the four values Firebase needs are present. A partial config cannot initialise it.
+     *
+     * [packageName] is deliberately not part of this: it is a diagnostic, it is absent from older
+     * servers, and a config without it is still one Firebase can be built from.
+     */
     val isComplete: Boolean
         get() =
             projectId.isNotBlank() &&
@@ -735,6 +756,7 @@ data class FcmConfig(
                 applicationId = value("applicationId"),
                 apiKey = value("apiKey"),
                 senderId = value("senderId"),
+                packageName = value("packageName"),
             )
         }
     }
