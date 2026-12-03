@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -68,6 +69,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mohamedrejeb.richeditor.model.rememberRichTextState
 import com.mohamedrejeb.richeditor.ui.material3.RichTextEditor
 import com.mohamedrejeb.richeditor.ui.material3.RichTextEditorDefaults
+import de.plmail.core.data.ImageScaler
+import de.plmail.core.data.ImageSize
 import de.plmail.core.data.StagedAttachment
 import de.plmail.core.designsystem.PaneTone
 import de.plmail.core.designsystem.PlMailDivider
@@ -376,6 +379,19 @@ fun ComposeScreen(
                         attachments = state.draft.attachments,
                         onRemove = viewModel::detach,
                     )
+
+                    // As soon as there is an image this phone can make smaller (#100).
+                    if (
+                        state.draft.attachments.any {
+                            it.uri != null && ImageScaler.isScalable(it.originalType)
+                        }
+                    ) {
+                        ImageSizeChoice(
+                            size = state.draft.imageSize,
+                            total = state.attachmentsTotal,
+                            onChoose = viewModel::setImageSize,
+                        )
+                    }
                 }
 
                 RichTextEditor(
@@ -525,6 +541,60 @@ private fun Attachments(attachments: List<StagedAttachment>, onRemove: (StagedAt
         }
     }
 }
+
+/**
+ * The size the message's images go out at (#100), and what the attachments come to at it: the
+ * reason to pick one is a message that would otherwise be too big to send.
+ */
+@Composable
+private fun ImageSizeChoice(size: ImageSize, total: Long?, onChoose: (ImageSize) -> Unit) {
+    var isOpen by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = PlMailTheme.spacing.medium),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.compose_image_size),
+            style = MaterialTheme.typography.bodyMedium,
+            color = PlMailTheme.colors.inkMuted,
+        )
+
+        Box {
+            TextButton(onClick = { isOpen = true }) { Text(stringResource(size.label())) }
+
+            DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+                ImageSize.entries.forEach { choice ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(choice.label())) },
+                        onClick = {
+                            isOpen = false
+                            onChoose(choice)
+                        },
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.weight(1f))
+
+        Text(
+            text =
+                total?.let { stringResource(R.string.compose_attachments_total, it.asFileSize()) }
+                    ?: "…",
+            style = MaterialTheme.typography.bodySmall,
+            color = PlMailTheme.colors.inkMuted,
+        )
+    }
+}
+
+private fun ImageSize.label(): Int =
+    when (this) {
+        ImageSize.ORIGINAL -> R.string.compose_image_original
+        ImageSize.LARGE -> R.string.compose_image_large
+        ImageSize.MEDIUM -> R.string.compose_image_medium
+        ImageSize.SMALL -> R.string.compose_image_small
+    }
 
 /**
  * The sign-off this message will carry, under what is being typed.

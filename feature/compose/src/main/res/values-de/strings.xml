@@ -186,4 +186,11 @@
     <string name="compose_crypto_policy_auto">Auto</string>
     <string name="compose_crypto_policy_note">Ab jetzt für diese Adressen gespeichert. Auto verschlüsselt, wenn alle einen Schlüssel haben.</string>
     <string name="compose_crypto_policy_failed">Die Verschlüsselungseinstellung konnte nicht gespeichert werden: %1$s</string>
+    <!-- Image size (#100). -->
+    <string name="compose_image_size">Bildgröße</string>
+    <string name="compose_image_original">Original</string>
+    <string name="compose_image_large">Groß (2048 px)</string>
+    <string name="compose_image_medium">Mittel (1280 px)</string>
+    <string name="compose_image_small">Klein (800 px)</string>
+    <string name="compose_attachments_total">%1$s insgesamt</string>
 </resources>

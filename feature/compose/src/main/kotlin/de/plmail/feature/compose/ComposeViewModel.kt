@@ -13,6 +13,7 @@ import de.plmail.core.data.DecryptionResult
 import de.plmail.core.data.EncryptionBlock
 import de.plmail.core.data.EncryptionMode
 import de.plmail.core.data.EncryptionPlan
+import de.plmail.core.data.ImageSize
 import de.plmail.core.data.RecipientKeys
 import de.plmail.core.data.ReopenedEncryption
 import de.plmail.core.data.ScheduledSend
@@ -164,6 +165,7 @@ constructor(
             readTemplates()
             watchForAutosave()
             watchRecipientKeys()
+            watchAttachmentSize()
         }
     }
 
@@ -292,8 +294,41 @@ constructor(
         edit { draft -> draft.copy(attachments = draft.attachments + uris.map(compose::describe)) }
     }
 
-    fun detach(attachment: StagedAttachment) = edit {
-        it.copy(attachments = it.attachments - attachment)
+    fun detach(attachment: StagedAttachment) {
+        edit { it.copy(attachments = it.attachments - attachment) }
+    }
+
+    /** Every image in the message at [size] from now on, and images added after (#100). */
+    fun setImageSize(size: ImageSize) {
+        if (_state.value.draft.imageSize == size) return
+
+        edit { it.copy(imageSize = size) }
+    }
+
+    /**
+     * Keeps [ComposeState.attachmentsTotal] to the attachments and the size chosen, however they
+     * changed — picked, shared, removed, read back from a save. Keyed by the original files, so a
+     * save that only swaps blob ids does not scale everything again.
+     */
+    private fun watchAttachmentSize() {
+        viewModelScope.launch {
+            _state
+                .map { state ->
+                    state.draft.attachments.map { Triple(it.uri, it.originalType, it.size) } to
+                        state.draft.imageSize
+                }
+                .distinctUntilChanged()
+                .collectLatest {
+                    _state.update { it.copy(attachmentsTotal = null) }
+
+                    val draft = _state.value.draft
+                    val total =
+                        runCatching { compose.sizeAt(draft.attachments, draft.imageSize) }
+                            .getOrNull() ?: draft.attachments.sumOf { it.size }
+
+                    _state.update { it.copy(attachmentsTotal = total) }
+                }
+        }
     }
 
     /** Drops the quoted original entirely, which is a thing people do on purpose. */

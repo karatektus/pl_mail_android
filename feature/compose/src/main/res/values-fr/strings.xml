@@ -167,4 +167,11 @@
     <string name="compose_crypto_policy_auto">Auto</string>
     <string name="compose_crypto_policy_note">Enregistré pour ces adresses à partir de maintenant. Auto chiffre quand tout le monde a une clé.</string>
     <string name="compose_crypto_policy_failed">Impossible d’enregistrer le réglage de chiffrement : %1$s</string>
+    <!-- Image size (#100). -->
+    <string name="compose_image_size">Taille des images</string>
+    <string name="compose_image_original">Originale</string>
+    <string name="compose_image_large">Grande (2048 px)</string>
+    <string name="compose_image_medium">Moyenne (1280 px)</string>
+    <string name="compose_image_small">Petite (800 px)</string>
+    <string name="compose_attachments_total">%1$s au total</string>
 </resources>

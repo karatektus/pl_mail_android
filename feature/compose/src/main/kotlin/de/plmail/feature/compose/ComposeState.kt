@@ -81,6 +81,11 @@ data class ComposeUiState(
     /** Whether the panel of per-recipient encryption defaults under the lock is open (#109). */
     val isPolicyPanelOpen: Boolean = false,
     /**
+     * What the attachments come to at the chosen image size (#100), or null while it is being
+     * worked out — the images are scaled to learn it.
+     */
+    val attachmentsTotal: Long? = null,
+    /**
      * A draft this device cannot open — sealed by the web app, or encrypted to keys that are not
      * here. Shown with what is known, and never saved or sent from here, which would replace it
      * with an empty message.
