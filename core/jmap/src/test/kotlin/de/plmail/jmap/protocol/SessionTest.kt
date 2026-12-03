@@ -76,7 +76,8 @@ class SessionTest {
                         "projectId": "plmail-abc123",
                         "applicationId": "1:1234567890:android:0123456789abcdef",
                         "apiKey": "AIza",
-                        "senderId": "1234567890"
+                        "senderId": "1234567890",
+                        "packageName": "de.plmail.google"
                       }
                     }
                   }
@@ -92,7 +93,52 @@ class SessionTest {
         assertTrue(push.fcm)
         assertEquals("plmail-abc123", push.fcmConfig?.projectId)
         assertEquals("1234567890", push.fcmConfig?.senderId)
+        assertEquals("de.plmail.google", push.fcmConfig?.packageName)
         assertTrue(push.fcmConfig?.isComplete == true)
+    }
+
+    /**
+     * A server that publishes no `packageName` is not a server with the wrong one.
+     *
+     * The field was added so the app could name a project registered against an Android package no
+     * plMail build uses — a configuration that is complete, valid and undeliverable, because
+     * Firebase binds a `mobilesdk_app_id` to one package. Every server older than it publishes four
+     * values and nothing else, so an empty string has to mean "unknown" and not "wrong": read the
+     * other way, FCM would stop working on every instance it works on today. `isComplete` has to
+     * stay true for the same reason — the four inputs to `FirebaseOptions` are all there.
+     */
+    @Test
+    fun `a server that publishes no package name leaves it empty rather than failing`() {
+        val older =
+            LENIENT_JSON.decodeFromString(
+                Session.serializer(),
+                """
+                {
+                  "apiUrl": "https://mail.example.com/jmap/api",
+                  "downloadUrl": "https://mail.example.com/jmap/download",
+                  "uploadUrl": "https://mail.example.com/jmap/upload",
+                  "capabilities": {
+                    "urn:plmail:params:jmap:push": {
+                      "vapidPublicKey": "BN",
+                      "fcm": true,
+                      "fcmConfig": {
+                        "projectId": "plmail-abc123",
+                        "applicationId": "1:1234567890:android:0123456789abcdef",
+                        "apiKey": "AIza",
+                        "senderId": "1234567890"
+                      }
+                    }
+                  }
+                }
+                """
+                    .trimIndent(),
+            )
+
+        val config = older.push?.fcmConfig
+
+        assertNotNull(config)
+        assertEquals("", config.packageName, "an absent package must not become a mismatch")
+        assertTrue(config.isComplete, "the four FirebaseOptions inputs are all present")
     }
 
     /**
@@ -152,7 +198,57 @@ class SessionTest {
         assertEquals(16, bare.core.maxCallsInRequest, "the RFC 8620 default")
         assertTrue(bare.core.maxSizeUpload > 0)
     }
+
+    /** #132: the colour the user gave an account on the web, in both of the web's shades. */
+    @Test
+    fun `reads an account's colour off its appearance capability`() {
+        val coloured = withAccountCapability("""{"color":"#C2410C","darkColor":"#fb923c"}""")
+
+        assertEquals(AccountColor(light = "#c2410c", dark = "#fb923c"), coloured.accountColor(ID))
+    }
+
+    @Test
+    fun `a colour of the user's own is one shade for both themes`() {
+        val coloured = withAccountCapability("""{"color":"#123456"}""")
+
+        assertEquals(AccountColor(light = "#123456", dark = "#123456"), coloured.accountColor(ID))
+    }
+
+    /** Older servers say nothing, and nothing malformed may reach a `Color` parser. */
+    @Test
+    fun `no colour, or one that is not a hex, is no colour`() {
+        assertNull(session.accountColor(ID), "the fixture predates account colours")
+        assertNull(withAccountCapability("""{"color":"orange"}""").accountColor(ID))
+        assertNull(withAccountCapability("""{"color":7}""").accountColor(ID))
+        assertEquals(
+            "#123456",
+            withAccountCapability("""{"color":"#123456","darkColor":"#12"}""")
+                .accountColor(ID)
+                ?.dark,
+        )
+    }
+
+    private fun withAccountCapability(json: String): Session {
+        val account = assertNotNull(session.account(ID))
+        val capability = Json.parseToJsonElement(json) as kotlinx.serialization.json.JsonObject
+
+        return session.copy(
+            accounts =
+                session.accounts +
+                    (ID.value to
+                        account.copy(
+                            accountCapabilities =
+                                account.accountCapabilities + (Capability.ACCOUNT to capability)
+                        ))
+        )
+    }
+
+    private companion object {
+        val ID = AccountId("1")
+    }
 }
 
 /** One lenient codec: the compiler rejects a `Json { }` built per call site. */
-private val LENIENT_JSON = Json { ignoreUnknownKeys = true }
+private val LENIENT_JSON = Json {
+    ignoreUnknownKeys = true
+}

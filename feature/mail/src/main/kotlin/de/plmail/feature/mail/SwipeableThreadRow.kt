@@ -10,6 +10,7 @@ import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.MarkEmailUnread
+import androidx.compose.material.icons.outlined.MoveToInbox
 import androidx.compose.material.icons.outlined.Snooze
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -37,6 +38,7 @@ import de.plmail.core.data.MailAction
 import de.plmail.core.data.RowLabels
 import de.plmail.core.data.SwipeAction
 import de.plmail.core.data.SwipeActions
+import de.plmail.core.database.AccountEntity
 import de.plmail.core.database.ThreadEntity
 import de.plmail.core.designsystem.PlMailLabelColor
 import de.plmail.core.ui.RowChip
@@ -80,6 +82,8 @@ fun SwipeableThreadRow(
      * nothing on a list where every row is.
      */
     showsAccount: Boolean = false,
+    /** The row's account, for the colour of that mark. See [ThreadRow]'s `account`. */
+    account: AccountEntity? = null,
     /**
      * Whether the row carries a **New** badge.
      *
@@ -88,6 +92,11 @@ fun SwipeableThreadRow(
      * marker. See [de.plmail.feature.mail.MailViewModel.badgedNew].
      */
     isNew: Boolean = false,
+    /**
+     * Whether the list is Spam (#110). Archiving spam puts it where nobody looks and tells the
+     * server nothing, so there the archive swipe is "Not spam": back to the Inbox, out of Spam.
+     */
+    inSpam: Boolean = false,
     /** A finger has landed on the row; see [de.plmail.core.ui.ThreadRow]'s `onPress`. */
     onPress: () -> Unit = {},
 ) {
@@ -137,7 +146,8 @@ fun SwipeableThreadRow(
         // What a swipe does once nothing stands between it and doing it.
         fun perform(swiped: SwipeAction) {
             when (swiped) {
-                SwipeAction.ARCHIVE -> onAction(MailAction.Archive)
+                SwipeAction.ARCHIVE ->
+                    onAction(if (inSpam) MailAction.MoveToInbox else MailAction.Archive)
                 SwipeAction.TRASH -> onAction(MailAction.Trash)
                 SwipeAction.READ -> onAction(MailAction.MarkRead(seen = thread.isUnread))
                 SwipeAction.SNOOZE -> isSnoozeOpen = true
@@ -179,6 +189,7 @@ fun SwipeableThreadRow(
             SwipeConfirmation(
                 action = asked,
                 isUnread = thread.isUnread,
+                inSpam = inSpam,
                 onConfirm = {
                     pending = null
                     perform(asked)
@@ -208,6 +219,7 @@ fun SwipeableThreadRow(
                     direction = state.dismissDirection,
                     swipes = swipes,
                     isUnread = thread.isUnread,
+                    inSpam = inSpam,
                 )
             },
             content = {
@@ -216,6 +228,7 @@ fun SwipeableThreadRow(
                     onClick = onClick,
                     onPress = onPress,
                     showsAccount = showsAccount,
+                    account = account,
                     onLongClick = onLongClick,
                     isSelected = isSelected,
                     // The one place the server's colour token becomes a colour
@@ -253,14 +266,17 @@ fun SwipeableThreadRow(
 private fun SwipeConfirmation(
     action: SwipeAction,
     isUnread: Boolean,
+    inSpam: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        text = { Text(stringResource(action.question(isUnread))) },
+        text = { Text(stringResource(action.question(isUnread, inSpam))) },
         confirmButton = {
-            TextButton(onClick = onConfirm) { Text(stringResource(action.label(isUnread))) }
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(action.label(isUnread, inSpam)))
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.swipe_confirm_cancel)) }
@@ -268,8 +284,9 @@ private fun SwipeConfirmation(
     )
 }
 
-private fun SwipeAction.question(isUnread: Boolean): Int =
+private fun SwipeAction.question(isUnread: Boolean, inSpam: Boolean): Int =
     when (this) {
+        SwipeAction.ARCHIVE if inSpam -> R.string.swipe_confirm_not_spam
         SwipeAction.TRASH -> R.string.swipe_confirm_trash
         SwipeAction.SNOOZE -> R.string.swipe_confirm_snooze
         SwipeAction.MOVE -> R.string.swipe_confirm_move
@@ -314,6 +331,7 @@ private fun SwipeBackground(
     direction: SwipeToDismissBoxValue,
     swipes: SwipeActions,
     isUnread: Boolean,
+    inSpam: Boolean,
 ) {
     // Nothing at all while settled. The background is drawn for *every* row,
     // not only the one under the thumb, so colouring the settled state paints
@@ -335,11 +353,11 @@ private fun SwipeBackground(
         modifier = Modifier.fillMaxSize().background(colour).padding(horizontal = 24.dp),
         contentAlignment = if (towardsEnd) Alignment.CenterStart else Alignment.CenterEnd,
     ) {
-        val icon = action.icon(isUnread) ?: return@Box
+        val icon = action.icon(isUnread, inSpam) ?: return@Box
 
         Icon(
             imageVector = icon,
-            contentDescription = stringResource(action.label(isUnread)),
+            contentDescription = stringResource(action.label(isUnread, inSpam)),
             tint =
                 if (destructive) MaterialTheme.colorScheme.onErrorContainer
                 else MaterialTheme.colorScheme.onSecondaryContainer,
@@ -347,9 +365,10 @@ private fun SwipeBackground(
     }
 }
 
-private fun SwipeAction.icon(isUnread: Boolean): ImageVector? =
+private fun SwipeAction.icon(isUnread: Boolean, inSpam: Boolean): ImageVector? =
     when (this) {
         SwipeAction.NONE -> null
+        SwipeAction.ARCHIVE if inSpam -> Icons.Outlined.MoveToInbox
         SwipeAction.ARCHIVE -> Icons.Outlined.Archive
         SwipeAction.TRASH -> Icons.Outlined.Delete
         SwipeAction.READ ->
@@ -358,8 +377,9 @@ private fun SwipeAction.icon(isUnread: Boolean): ImageVector? =
         SwipeAction.MOVE -> Icons.AutoMirrored.Outlined.DriveFileMove
     }
 
-private fun SwipeAction.label(isUnread: Boolean): Int =
+private fun SwipeAction.label(isUnread: Boolean, inSpam: Boolean): Int =
     when (this) {
+        SwipeAction.ARCHIVE if inSpam -> R.string.action_not_spam
         SwipeAction.NONE,
         SwipeAction.ARCHIVE -> R.string.action_archive
         SwipeAction.TRASH -> R.string.action_trash

@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.map
  */
 data class AccountSummary(
     val accountKey: String,
+    /** The server's id for the account, which its web pages are addressed by. */
+    val accountId: String = "",
     val name: String,
     val server: String,
     val lastSyncedAt: Long?,
@@ -81,6 +83,15 @@ constructor(
      */
     val serverHost: Flow<String?> = credentials.connection.map { it?.address?.host }
 
+    /**
+     * Where the web app lives — origin and any path prefix, no trailing slash — or null before
+     * pairing. For a notification that links to a page there, such as Admin → Updates.
+     */
+    val webAppBase: Flow<String?> =
+        credentials.connection.map {
+            it?.address?.let { address -> address.origin + address.pathPrefix }
+        }
+
     /** The account rows, ordered, with nothing else joined onto them. */
     val ordered: Flow<List<AccountEntity>> =
         combine(database.accounts().observeAll(), prefs.prefs) { rows, stored ->
@@ -99,6 +110,7 @@ constructor(
             ordered(rows, stored.order).map { account ->
                 AccountSummary(
                     accountKey = account.uid,
+                    accountId = account.accountId,
                     name = account.name,
                     server = account.serverId,
                     lastSyncedAt = account.lastSyncedAt,
@@ -161,6 +173,39 @@ constructor(
      * An empty map means there is no connection, or a server without the extension. Neither is an
      * error and neither has anything to say.
      */
+    /**
+     * The accounts the server says have stopped working, from a **fresh** session (#121).
+     *
+     * Fresh because the cached one goes stale on exactly this: the session's state token is a hash
+     * of the account ids, so it does not move when a grant dies and nothing would make the app ask
+     * again. One GET of the session, made when the mail list opens and on a pull.
+     *
+     * Empty with no connection, or when the session cannot be read — no banner is better than a
+     * banner about a failure to find out.
+     */
+    suspend fun attention(): List<AccountAttention> {
+        val client = clients.current() ?: return emptyList()
+
+        runCatching { client.invalidateSession() }
+
+        val session = runCatching { client.session() }.getOrNull() ?: return emptyList()
+
+        return all().mapNotNull { account ->
+            session
+                .syncWindow(AccountId(account.accountId))
+                ?.takeIf { it.needsAttention }
+                ?.let {
+                    AccountAttention(
+                        accountKey = account.uid,
+                        accountId = account.accountId,
+                        name = account.name,
+                        kind = it.attentionKind,
+                        severity = it.attentionSeverity,
+                    )
+                }
+        }
+    }
+
     suspend fun serverWindows(): Map<String, SyncWindow> {
         val client = clients.current() ?: return emptyMap()
         val session = runCatching { client.session() }.getOrNull() ?: return emptyMap()
@@ -173,6 +218,29 @@ constructor(
             }
             .toMap()
     }
+}
+
+/**
+ * An account that has stopped working, as the session reports it (pl_mail's
+ * `AccountHealthInspector`).
+ *
+ * [kind] and [severity] are the server's tokens — `account_reconnect`, `critical` — never parsed
+ * into enums, so a kind this build does not know still reaches the screen as "needs attention".
+ */
+data class AccountAttention(
+    val accountKey: String,
+    val accountId: String,
+    val name: String,
+    val kind: String?,
+    val severity: String?,
+) {
+    /**
+     * Whether it is worth a banner over the mail list. Critical — no new mail until it is fixed —
+     * or no severity at all, which an unknown problem is treated as. Warnings and notices stay on
+     * the Accounts screen, where the user goes looking.
+     */
+    val interrupts: Boolean
+        get() = severity == null || severity == "critical"
 }
 
 /**

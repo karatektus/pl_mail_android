@@ -13,6 +13,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 /** Which occurrence a detail screen is showing. */
@@ -76,7 +77,13 @@ data class EditorSession(val serial: Int, val request: EditorRequest)
  * rather than on a detail describing an event that has just been renamed or deleted.
  */
 @Composable
-fun CalendarScreen(onBack: () -> Unit, viewModel: CalendarViewModel = hiltViewModel()) {
+fun CalendarScreen(
+    /** Null when this is its own app: no arrow, and back from the first page leaves the app. */
+    onBack: (() -> Unit)?,
+    dayRequest: DayRequest? = null,
+    onDayShown: () -> Unit = {},
+    viewModel: CalendarViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     var open by rememberSaveable(stateSaver = OccurrenceKeySaver) { mutableStateOf(null) }
@@ -87,6 +94,17 @@ fun CalendarScreen(onBack: () -> Unit, viewModel: CalendarViewModel = hiltViewMo
     // session is null, and it has to survive a rotation or the second New after
     // one would be the first again.
     var openings by rememberSaveable { mutableStateOf(0) }
+
+    // A tapped reminder. The detail closes so the day is what shows; an editor
+    // stays open, because closing it would throw away what is being typed, and
+    // the day is underneath it when it is done.
+    LaunchedEffect(dayRequest) {
+        val request = dayRequest ?: return@LaunchedEffect
+
+        open = null
+        viewModel.showDay(request.date)
+        onDayShown()
+    }
 
     val screen =
         when {
@@ -224,3 +242,11 @@ private val EditorSessionSaver: Saver<EditorSession?, Any> =
             }
         },
     )
+
+/**
+ * A day to show, asked for from outside the calendar — a tapped reminder.
+ *
+ * [serial] tells two requests for the same day apart, so a second tap after the user has paged away
+ * still brings the day back.
+ */
+data class DayRequest(val date: LocalDate, val serial: Int)

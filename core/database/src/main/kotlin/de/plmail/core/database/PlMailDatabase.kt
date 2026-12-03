@@ -30,6 +30,13 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * `binnedReceivedAt` — and the reply headers the composer reads from the cache: the five
  * `EmailBodyEntity` columns from `hasReplyHeaders` to `references`. See [FromV11].
  *
+ * Version 15 is the accounts' own colours (#132), `AccountEntity.color` and `darkColor`: null until
+ * the next directory refresh writes them from the Session, and null is the colour the app drew
+ * before, so the plain auto-migration is the whole of it.
+ *
+ * Version 16 is tasks (#130): the `task_lists` and `tasks` tables and the two task cursors on the
+ * account, all empty until the first refresh, so the plain auto-migration is the whole of it.
+ *
  * The exported schemas are checked in, and must be: they are what every auto-migration is written
  * from, so an entity and its exported description drifting apart would produce a migration to a
  * schema that was never true.
@@ -51,13 +58,20 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             CalendarOccurrenceEntity::class,
             InboxTabEntity::class,
             UnifiedInboxEntity::class,
+            TaskListEntity::class,
+            TaskEntity::class,
         ],
-    version = 13,
+    version = 17,
     exportSchema = true,
     autoMigrations =
         [
             AutoMigration(from = 11, to = 12, spec = PlMailDatabase.FromV11::class),
             AutoMigration(from = 12, to = 13),
+            AutoMigration(from = 13, to = 14, spec = PlMailDatabase.FromV13::class),
+            AutoMigration(from = 14, to = 15),
+            AutoMigration(from = 15, to = 16),
+            // Tasks remember how they repeat, for the editor (#130).
+            AutoMigration(from = 16, to = 17),
         ],
 )
 abstract class PlMailDatabase : RoomDatabase() {
@@ -81,6 +95,8 @@ abstract class PlMailDatabase : RoomDatabase() {
     abstract fun inboxTabs(): InboxTabDao
 
     abstract fun unifiedInboxes(): UnifiedInboxDao
+
+    abstract fun tasks(): TaskDao
 
     companion object {
         const val NAME = "plmail.db"
@@ -109,6 +125,20 @@ abstract class PlMailDatabase : RoomDatabase() {
      * the drop used to do, without throwing away the bodies already downloaded.
      */
     class FromV11 : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) {
+            db.execSQL("UPDATE accounts SET emailState = NULL, threadState = NULL")
+        }
+    }
+
+    /**
+     * From v0.4.4's schema: the sender pictures (#118), and the cursors cleared.
+     *
+     * The two columns arrive null, which reads as "initials" — right for a server without pictures
+     * and wrong for one with them, until something rewrites each row. Clearing the cursors makes
+     * the next sync page the lists again, as [FromV11] does, so the pictures appear on the mail
+     * already here rather than only on what arrives next.
+     */
+    class FromV13 : AutoMigrationSpec {
         override fun onPostMigrate(db: SupportSQLiteDatabase) {
             db.execSQL("UPDATE accounts SET emailState = NULL, threadState = NULL")
         }

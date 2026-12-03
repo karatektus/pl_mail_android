@@ -49,6 +49,7 @@
     <string name="push_reason_server_too_old">Dieser Server kennt Firebase noch nicht. Nach einem Update von plMail auf dem Server steht die Option zur Verfügung.</string>
     <string name="push_reason_server_disabled">Firebase ist auf diesem Server ausgeschaltet. In den Administrationseinstellungen des Servers lässt es sich unter „Push“ einschalten.</string>
     <string name="push_reason_server_config">Die Firebase-Konfiguration dieses Servers ist unvollständig und kann deshalb nicht gestartet werden.</string>
+    <string name="push_reason_package_mismatch">Das Firebase-Projekt dieses Servers ist für ein anderes Android-Paket registriert, und Firebase weist eine Registrierung ab, die nicht dazu passt. Die Administration muss dort eine Android-App für das zweite Paket unten anlegen.</string>
     <string name="push_reason_not_in_build">Dies ist die Google-freie Variante; sie enthält überhaupt keinen Firebase-Code. Das ist Absicht.</string>
     <string name="push_reason_no_play_services">Auf diesem Gerät sind keine nutzbaren Google-Play-Dienste vorhanden.</string>
     <string name="push_reason_init_failed">Firebase ließ sich mit der Konfiguration dieses Servers nicht starten.</string>
@@ -156,7 +157,9 @@
 
     <string name="appearance_home_screen">Startbildschirm</string>
     <string name="appearance_calendar_icon">Kalender als eigene App anzeigen</string>
-    <string name="appearance_calendar_icon_body">Fügt ein zweites Symbol hinzu, das den Kalender für sich öffnet, mit einem eigenen Eintrag unter den zuletzt verwendeten Apps. Es kann einen Moment dauern, bis es erscheint – manche Startbildschirme bemerken es erst beim nächsten Neuladen. Der Kalender bleibt in beiden Fällen im Menü, und die Einstellung gilt nur für dieses Gerät.</string>
+    <string name="appearance_tasks_icon">Aufgaben als eigene App anzeigen</string>
+    <string name="appearance_contacts_icon">Kontakte als eigene App anzeigen</string>
+    <string name="appearance_separate_app_body">Jede fügt ein zweites Symbol hinzu, das diesen Teil von plMail für sich öffnet, mit einem eigenen Eintrag unter den zuletzt verwendeten Apps. Es kann einen Moment dauern, bis ein Symbol erscheint – manche Startbildschirme bemerken es erst beim nächsten Neuladen. Im Menü bleibt alles in jedem Fall erreichbar, und die Einstellung gilt nur für dieses Gerät.</string>
 
     <string name="accounts">Konten</string>
     <string name="accounts_title">Konten</string>
@@ -178,6 +181,10 @@
     <string name="accounts_attention_reconnect">Dieses Konto muss neu verbunden werden. Melden Sie sich in plMail im Web erneut an — bis dahin kommt keine neue Post an.</string>
     <string name="accounts_attention_push">Push funktioniert für dieses Konto nicht. Post kommt weiterhin an, aber erst bei der regelmäßigen Prüfung statt sofort.</string>
     <string name="accounts_attention_generic">Dieses Konto braucht Aufmerksamkeit. Öffnen Sie plMail im Web, um zu sehen, was nicht stimmt.</string>
+    <string name="accounts_fix_on_web">Im Web beheben</string>
+    <string name="accounts_on_web">Einstellungen im Web</string>
+    <string name="accounts_on_web_a11y">Einstellungen für %1$s im Web, öffnet sich im Browser</string>
+    <string name="accounts_opens_in_browser">Öffnet sich im Browser</string>
 
     <string name="accounts_server_backfill_all">Er hat alles davon geholt.</string>
     <plurals name="accounts_server_backfill_reached">

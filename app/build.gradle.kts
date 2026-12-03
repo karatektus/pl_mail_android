@@ -130,8 +130,8 @@ android {
      * Needed by the launcher-icon suites, and for two separate reasons.
      *
      * Robolectric cannot answer anything about a component without the real resources behind it,
-     * and `CalendarLauncherManifestTest` needs something else again: the **merged** manifest, which
-     * is the only artefact where the alias, the activity it targets and the affinity that separates
+     * and `SeparateAppManifestTest` needs something else again: the **merged** manifest, which is
+     * the only artefact where the alias, the activity it targets and the affinity that separates
      * their tasks exist together. Switching this on is what makes AGP write the
      * `com.android.tools.test_config.properties` that names the path to it, and that file is how
      * the test finds it without hard-coding a build directory that changes with the variant.
@@ -161,6 +161,10 @@ dependencies {
     // on by Play, which is every F-Droid and GitHub install.
     implementation(libs.androidx.profileinstaller)
     implementation(projects.core.data)
+    // The one image loader (#118): sender pictures through :core:data's fetcher, and SVG for
+    // the BIMI logos among them.
+    implementation(libs.coil)
+    implementation(libs.coil.svg)
     implementation(projects.core.datastore)
     implementation(projects.core.designsystem)
     // :app is the only module that knows which activity a notification tap
@@ -169,6 +173,8 @@ dependencies {
     implementation(projects.feature.onboarding)
     implementation(projects.feature.mail)
     implementation(projects.feature.calendar)
+    implementation(projects.feature.contacts)
+    implementation(projects.feature.tasks)
     implementation(projects.feature.compose)
     implementation(projects.feature.search)
     implementation(projects.feature.settings)

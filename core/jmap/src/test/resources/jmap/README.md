@@ -80,21 +80,20 @@ surface, neither of which produces a fixture:
 - **Cancelling an already-cancelled submission is accepted again**, not refused — so a cancel is
   safe to retry and safe to race with another device doing the same thing.
 
-## Calendars (`urn:plmail:params:jmap:calendars`)
+## Calendars (`urn:ietf:params:jmap:calendars`)
 
 Captured on 2026-08-05 against the same stack, after seeding four events onto the calendars the
 mail seed had already created.
 
-**These are vendor-shaped answers**, from before the server spoke `urn:ietf:params:jmap:calendars`
-(pl_mail#409). The app reads that URN wherever it is advertised and these only from an older
-server, so the suites decode them through `CalendarDialect.PLMAIL`, which reads `calendarId`,
-`recurrenceRules` and `seriesId` into the draft's `calendarIds`, `recurrenceRule` and
-`baseEventId`. The IETF shape has no captures yet; `CalendarDialectTest` writes its answers out,
-following the server's `IetfCalendarShape`. Capture a set once a seeded stack speaks it.
+**Captured in plMail's old vendor shape and converted** to the draft's (pl_mail#879): `calendarId`,
+`recurrenceRules`, `seriesId` and `isRecurring` became `calendarIds`, `recurrenceRule`,
+`baseEventId` and `plmail.org:isRecurring`, and `kind`, `source` and `recurrenceIdTimeZone` went,
+exactly as the server's `IetfCalendarShape` does it. The session files had their calendars URN
+renamed. Recapture from a seeded stack when one is to hand.
 
 | File | Pins down |
 |---|---|
-| `session-calendars.json` | The vendor calendar capability, at session level *and* per account — and that a **two-account** login carries it on one account only. `primaryAccounts` has its own key for the calendars URN; it happens to equal the mail primary, which is what would let a client reusing `primaryMailAccount` go unnoticed. Note the VAPID key differs from `session.json`: this is a later seed, and that is why it is a second file rather than a replacement. |
+| `session-calendars.json` | The calendar capability, at session level *and* per account — and that a **two-account** login carries it on one account only. `primaryAccounts` has its own key for the calendars URN; it happens to equal the mail primary, which is what would let a client reusing `primaryMailAccount` go unnoticed. Note the VAPID key differs from `session.json`: this is a later seed, and that is why it is a second file rather than a replacement. |
 | `calendar-get.json` | Calendar as the whole surface — there is no query, changes or set. `state: "fixed"`, a **hex** `color` (not the label token vocabulary), plMail's `role` (`default`, `account`) and `isSynced` extensions, and `myRights` with its own shape (`mayUpdateAll`, no keyword rights). No calendar may be deleted. |
 | `event-query-get.json` | A query paired with a back-referenced get. Ids are **series** ids ordered by first occurrence in the window, not by id. Also the all-day event: `showWithoutTime: true` and **no `timeZone` key at all**. |
 | `event-overrides.json` | `recurrenceOverrides` keyed by the occurrence's original start, with a `start` inside that moved it. `isRecurring` is true beside a rule the client did not derive it from. |
@@ -121,7 +120,45 @@ Established live and encoded as code rather than as JSON, because each is about 
 - **`{"excluded": true}` in an override round-trips**, and is the only way to cancel one occurrence
   of a series — there is no id for a single occurrence.
 
-### What this seed CANNOT cover for calendars
+### Templates (`urn:plmail:params:jmap:templates`)
+
+Captured on 2026-12-02 against a `milestone/v0.5.0` stack seeded with `app:test:seed-demo`, which
+files six templates and one folder under the first account. Read by `TemplateMethodsTest`.
+
+| File | Pins down |
+|---|---|
+| `session-templates.json` | The capability object: the variables with `group` and `filledBy`, the named date formats, the offset units and `maxNameLength`. |
+| `template-get.json` | `Template/get` and `TemplateFolder/get` with `ids: null` and **no `accountId` argument**. Stored bodies keep `{{tokens}}`, with `=` and `+` inside them escaped as `&#61;` and `&#43;`. |
+| `template-render.json` | `Template/render` with a recipient who has a name: everything filled, `openVariables` empty. |
+| `template-render-open.json` | A recipient with no name: `recipient.first_name` comes back as `<span data-pl-var="…">First name</span>` in `htmlBody`, as `{{…}}` in `subject`, and is listed in `openVariables`. |
+| `template-render-no-recipient.json` | No recipient at all: every recipient variable open. |
+| `template-render-signature.json` | `{{signature}}` rendered as `<div class="pl-signature" data-pl-signature>`. |
+| `template-render-pinned.json` | A template whose `{{signature|…}}` names one: the same block plus `data-pl-signature-pinned`, which the composer keeps when From changes. |
+| `template-set-create.json` | A create echoes `id`, the stored `htmlBody` and the `accountId` it was filed under; a second create without a name is `invalidProperties` with the server's own words. |
+| `template-set-update.json` | An update whose `updated` entry is `null`: nothing the server changed, so nothing echoed. |
+| `template-set-destroy.json` | A destroy. |
+| `template-folder-set-create.json` | Two folders in one create: one under an account, and a child (`parentId` by creation reference) that takes its parent's `accountId`. |
+
+### Contacts (`urn:ietf:params:jmap:contacts` and `urn:plmail:params:jmap:contacts`)
+
+Captured 2026-12-02 from a `milestone/v0.5.0` stack with the demo seed: nine contacts in plMail's own
+book, ids 1–9. Read by `ContactCardMethodsTest` and `ContactDraftTest`.
+
+| File | Pins down |
+|---|---|
+| `session-contacts.json` | `primaryAccounts` names one account for the IETF contacts URN; the RFC methods refuse every other. |
+| `contactcard-list.json` | `AddressBook/get` (one book, `plmail`, default, writable), `ContactCard/query` with no filter, and `ContactCard/get` for the nine with every property but `media`. Labels are contexts (`work`, `private`) and a phone's `features.mobile`; a birthday is a `PartialDate`. |
+| `contactcard-set-create.json` | A create with a `data:` photo and a birthday without a year answers `{id, uid}`; a card naming no book is `invalidProperties` on `addressBookIds`. The other result maps are explicit `null`s. |
+| `contactcard-get-photo.json` | `properties: [media, updated]` still answers `id`; the photo is a `data:` URI; an unknown id is in `notFound`. |
+| `contactcard-set-update.json` / `-destroy.json` | `updated: {id: null}`; a destroy of an unknown id is `notFound` in `notDestroyed`. |
+| `contact-duplicates.json` | A pair by the same address in different case: confidence 100, auto-mergeable. |
+| `contact-merge.json` / `-undo.json` | Merge answers a `mergeRecordId`, and the merged card is gone. **Undo brings it back under a new id** (12, not 10). Captured after the server's undo fix: before it, every undo failed with HTTP 500. |
+| `contact-reference-emails.json` | The mail with a contact, newest first; `mailbox` is `null` on this seed. |
+
+No read-only book: the seed has no mirrored address book, so `myRights.mayWrite: false` and the
+`forbidden` refusals are not captured.
+
+## What this seed CANNOT cover for calendars
 
 - **No read-only calendar.** Every calendar reports `mayAddItems: true`, so the `forbidden` a
   destroy on a read-only one raises is unexercised.

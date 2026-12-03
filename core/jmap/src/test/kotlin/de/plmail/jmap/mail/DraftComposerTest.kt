@@ -346,6 +346,14 @@ class DraftComposerTest {
         assertTrue(draft.quotedHtml.contains("<p>Original</p>"))
     }
 
+    /** #33: marked as the web marks it, so a reopened draft can take it off again. */
+    @Test
+    fun `a reply's quote carries the web's marker`() {
+        val draft = DraftComposer.reply(email(), DraftComposer.ReplyMode.REPLY, me, "")
+
+        assertTrue(draft.quotedHtml.startsWith("<div data-quoted=\"1\">"), draft.quotedHtml)
+    }
+
     @Test
     fun `a forward names the original's headers`() {
         val original =

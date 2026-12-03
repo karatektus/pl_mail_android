@@ -103,6 +103,28 @@ class JmapClient(
         return session()
     }
 
+    /**
+     * GETs a path on this server — a sender picture's — with the credential every JMAP request
+     * carries, and hands back the answer whatever its status.
+     *
+     * Resolved against the session's `apiUrl`, so the request goes to the origin the API is served
+     * from: the same host, port and reverse proxy, through the same pinned transport. Buffered,
+     * because what is fetched this way is a picture a few kilobytes long.
+     */
+    suspend fun fetchPath(path: String): HttpResponse {
+        val url = java.net.URI(session().apiUrl).resolve(path).toString()
+
+        return withPermit {
+            transport.send(
+                HttpRequest(
+                    url = url,
+                    method = "GET",
+                    headers = mapOf("Authorization" to credential.authorizationHeader),
+                )
+            )
+        }
+    }
+
     /** Sends one batch of method calls. */
     suspend fun send(builder: RequestBuilder): MethodResults {
         require(!builder.isEmpty) { "Refusing to send a request with no method calls." }

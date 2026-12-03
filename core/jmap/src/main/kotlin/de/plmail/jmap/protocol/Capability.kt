@@ -9,8 +9,8 @@ package de.plmail.jmap.protocol
  * reverse: a calendar method call that omits it is refused.
  *
  * So the advertised set and the usable set are deliberately different things, and which side a
- * vendor URN falls on cannot be guessed from the URN. [USING_MAIL] and
- * [de.plmail.jmap.calendar.CalendarDialect.using] are what requests actually declare.
+ * vendor URN falls on cannot be guessed from the URN. [USING_MAIL] and [USING_CALENDARS] are what
+ * requests actually declare.
  */
 object Capability {
     const val CORE = "urn:ietf:params:jmap:core"
@@ -22,22 +22,25 @@ object Capability {
      * Calendars, under the IETF draft's URN (draft-ietf-jmap-calendars) and in the draft's shape:
      * an event's `calendarIds` map, one `recurrenceRule`, `baseEventId` on an occurrence.
      *
-     * What the app reads whenever the session advertises it. See
-     * [de.plmail.jmap.calendar.CalendarDialect] for the server that does not.
+     * The only calendars URN plMail serves since pl_mail#879, which retired its own
+     * `urn:plmail:params:jmap:calendars`.
      */
     const val CALENDARS = "urn:ietf:params:jmap:calendars"
 
-    /**
-     * plMail's own calendars URN, from before the server spoke the IETF one, and on its way out
-     * (pl_mail#409).
-     *
-     * Read only from a server that does not advertise [CALENDARS] — every plMail released before
-     * the IETF URN arrived. It is the same methods in plMail's earlier shape, translated into the
-     * draft's at the edge by [de.plmail.jmap.calendar.CalendarDialect.PLMAIL], so deleting this
-     * constant and that one enum entry is the whole of retiring it.
-     */
-    const val PLMAIL_CALENDARS = "urn:plmail:params:jmap:calendars"
+    /** Tasks, draft-ietf-jmap-tasks-07 (#130), served from the calendars' account. */
+    const val TASKS = "urn:ietf:params:jmap:tasks"
+
     const val CONTACTS = "urn:plmail:params:jmap:contacts"
+
+    /**
+     * RFC 9610, JMAP for Contacts: `AddressBook` and `ContactCard`, cards in JSContact (RFC 9553).
+     *
+     * What the contacts screen reads and writes (#117). [CONTACTS] stays beside it for what the RFC
+     * has no method for — autocomplete, duplicates, merge and the mail exchanged with somebody —
+     * while its own `Contact/get`, `/query` and `/set`, which overlap these, are on their way out
+     * (pl_mail#409) and nothing here calls them.
+     */
+    const val IETF_CONTACTS = "urn:ietf:params:jmap:contacts"
     const val APPEARANCE = "urn:plmail:params:jmap:appearance"
 
     /**
@@ -49,6 +52,12 @@ object Capability {
      * having one. See [Session.syncWindow].
      */
     const val SYNC = "urn:plmail:params:jmap:sync"
+
+    /**
+     * How an account is presented: its colour (#132). Like [SYNC], numbers rather than methods, in
+     * `accountCapabilities` and in no request's `using` list. See [Session.accountColor].
+     */
+    const val ACCOUNT = "urn:plmail:params:jmap:account"
 
     /**
      * The inbox tabs as the reader arranged them on the web: `InboxTab/get` and `/changes`,
@@ -83,8 +92,25 @@ object Capability {
      */
     const val UNIFIED_INBOXES = "urn:plmail:params:jmap:unifiedinboxes"
 
+    /**
+     * Templates (pl_mail#26): `Template/get|set|render` and `TemplateFolder/get|set`. Per user at
+     * the top level, with the variable vocabulary. Its absence is a server older than the
+     * extension, and the app then offers no templates at all.
+     */
+    const val TEMPLATES = "urn:plmail:params:jmap:templates"
+
     /** The usual declaration for a mail request. */
     val USING_MAIL = listOf(CORE, MAIL)
+
+    /**
+     * For calendar requests. Mail is deliberately absent: a calendar request needs nothing from it,
+     * and declaring capabilities a request does not use is how a client ends up broken on an
+     * instance where one of them is switched off.
+     */
+    val USING_CALENDARS = listOf(CORE, CALENDARS)
+
+    /** For task requests: the tasks URN alone, as for calendars. */
+    val USING_TASKS = listOf(CORE, TASKS)
 
     /** For requests that also submit mail. */
     val USING_MAIL_SUBMISSION = listOf(CORE, MAIL, SUBMISSION)
@@ -116,6 +142,15 @@ object Capability {
 
     /** For `NotificationSettings/get` and `/set`. Per user, like appearance. */
     val USING_NOTIFICATIONS = listOf(CORE, NOTIFICATIONS)
+
+    /**
+     * For the contacts screen: the RFC's cards and books, and plMail's own duplicates, merge and
+     * reference-mail methods, which a request may mix.
+     */
+    val USING_CONTACT_CARDS = listOf(CORE, IETF_CONTACTS, CONTACTS)
+
+    /** For the template methods. Per user, so no mail capability is involved. */
+    val USING_TEMPLATES = listOf(CORE, TEMPLATES)
 
     /** For `UnifiedInbox/get`. Only ever sent to an account that advertises [UNIFIED_INBOXES]. */
     val USING_UNIFIED_INBOXES = listOf(CORE, MAIL, UNIFIED_INBOXES)

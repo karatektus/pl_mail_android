@@ -31,6 +31,9 @@ dependencies {
     api(projects.core.designsystem)
 
     implementation(libs.androidx.compose.material.icons.extended)
+    // AsyncImage for sender pictures (#118). Fetching is :core:data's, through the loader
+    // :app sets up; this module only names the picture and draws it.
+    implementation(libs.coil.compose)
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)

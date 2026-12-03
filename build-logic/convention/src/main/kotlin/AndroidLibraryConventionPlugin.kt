@@ -38,6 +38,11 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
                     isIncludeAndroidResources = true
                     isReturnDefaultValues = true
                 }
+
+                // A library's instrumented-test APK merges its dependencies' jars like the app
+                // does, so it needs the same excludes, or the three BouncyCastle jars' LICENSE.md
+                // fail `connectedDebugAndroidTest`.
+                packaging.resources.excludes += DUPLICATE_JAR_METADATA
             }
 
             // See AndroidApplicationConventionPlugin for why findByType.

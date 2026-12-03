@@ -17,18 +17,17 @@ import kotlinx.serialization.json.JsonObject
  * How the session announces calendars.
  *
  * Captured from a two-account login, which is the shape that matters: only one of the two accounts
- * serves calendars, and the difference is invisible from the session's top level. Captured before
- * the server spoke the IETF URN, too, so this is a vendor-only session — the fallback; see
- * [CalendarDialectTest] for a server that speaks both.
+ * serves calendars, and the difference is invisible from the session's top level. Captured under
+ * plMail's old vendor URN and renamed to the draft's (pl_mail#879).
  */
 class CalendarsCapabilityTest {
 
     private val session = Fixture.decode<Session>("session-calendars.json")
 
     @Test
-    fun `the vendor URN is advertised at the session level`() {
+    fun `the draft's URN is advertised at the session level`() {
         assertTrue(session.supportsCalendars)
-        assertEquals(CalendarDialect.PLMAIL, session.calendarDialect)
+        assertTrue(Capability.CALENDARS in session.capabilities)
         assertFalse(
             Fixture.decode<Session>("session.json").supportsCalendars,
             "an instance without the extension must degrade rather than fail",
@@ -42,7 +41,7 @@ class CalendarsCapabilityTest {
         // disagreed.
         assertEquals(AccountId("1"), session.primaryCalendarAccount)
         assertEquals(session.primaryMailAccount, session.primaryCalendarAccount)
-        assertEquals("1", session.primaryAccounts[Capability.PLMAIL_CALENDARS])
+        assertEquals("1", session.primaryAccounts[Capability.CALENDARS])
     }
 
     @Test
@@ -56,10 +55,10 @@ class CalendarsCapabilityTest {
     }
 
     @Test
-    fun `the get limit is a fifth of core's, and must not be confused with it`() {
+    fun `the get limit is core's, since the draft gives none of its own`() {
         val calendars = session.calendars(AccountId("1"))!!
 
-        assertEquals(100, calendars.maxEventsInGet)
+        assertEquals(500, calendars.maxEventsInGet)
         assertEquals(500, session.core.maxObjectsInGet)
         assertEquals(500, calendars.maxEventsInSet)
     }
@@ -85,9 +84,9 @@ class CalendarsCapabilityTest {
         // The mail capability already publishes `null` for two of its own limits,
         // so a calendar instance omitting one is the ordinary kind of surprise
         // rather than an exotic one.
-        val bare = CalendarsCapability.from(JsonObject(emptyMap()))
+        val bare = CalendarsCapability.from(JsonObject(emptyMap()), session.core)
 
-        assertEquals(100, bare.maxEventsInGet)
+        assertEquals(500, bare.maxEventsInGet)
         assertEquals(500, bare.maxEventsInSet)
         assertEquals("", bare.materialisedHorizon.future)
     }

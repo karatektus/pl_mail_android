@@ -21,9 +21,9 @@ import javax.inject.Singleton
  * The app's language, asked about and chosen.
  *
  * **There is no flow and nothing of ours is stored on API 33 and up**, for the reason
- * [CalendarLauncherIcon] gives about the launcher alias: from Tiramisu the per-app language is a
- * fact the *platform* owns, editable from Android's own Settings → Apps → plMail → Language as well
- * as from here, and a copy in DataStore would be a second answer that disagrees with the system's
+ * [SeparateAppIcons] gives about the launcher alias: from Tiramisu the per-app language is a fact
+ * the *platform* owns, editable from Android's own Settings → Apps → plMail → Language as well as
+ * from here, and a copy in DataStore would be a second answer that disagrees with the system's
  * silently. So this is read on demand and re-read when a screen comes back into view, rather than
  * subscribed to — the platform publishes no change signal for it either.
  *

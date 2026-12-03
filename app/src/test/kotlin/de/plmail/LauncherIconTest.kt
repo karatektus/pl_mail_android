@@ -35,7 +35,7 @@ import org.robolectric.annotation.Config
  * this module's Jupiter suites.
  */
 @RunWith(RobolectricTestRunner::class)
-// sdk = 36 and a plain Application, both for the reasons CalendarLauncherIconTest
+// sdk = 36 and a plain Application, both for the reasons SeparateAppIconsTest
 // spells out: compileSdk is 37 and Robolectric has no image for it, and the real
 // PlMailApplication would build the whole Hilt graph -- including a Keystore
 // cipher a JVM has no AndroidKeyStore for -- before the first assertion.

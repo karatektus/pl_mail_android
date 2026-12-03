@@ -165,4 +165,17 @@ class SignaturesTest {
     fun `a body with no signature splits into itself and nothing`() {
         assertEquals("<p>Hi</p>" to null, Signatures.split("<p>Hi</p>"))
     }
+
+    /** #33: the server drops `class` and spells the marker its own way. */
+    @Test
+    fun `a signature the server has re-spelt is still found`() {
+        val served = "<p>Hi</p><div data-pl-signature=\"\"><div>$ada</div></div>"
+
+        assertEquals("<p>Hi</p>" to "<div>$ada</div>", Signatures.split(served))
+    }
+
+    @Test
+    fun `a pinned marker alone is not a signature`() {
+        assertNull(Signatures.signatureIn("<div data-pl-signature-pinned>$ada</div>"))
+    }
 }
