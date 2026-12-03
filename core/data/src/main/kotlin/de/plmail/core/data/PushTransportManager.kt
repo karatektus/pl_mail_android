@@ -209,6 +209,10 @@ constructor(
         // device exactly as it was.
         runCatching { push.ensureSealingKeys() }
 
+        // And for the same reason again: such a phone never asks for a type
+        // added since it registered (Task and TaskList, #130).
+        runCatching { push.ensureTypes() }
+
         val stored = state.state.first()
         val choice = stored.effectiveChoice()
 

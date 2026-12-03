@@ -13,6 +13,7 @@ import de.plmail.jmap.client.KeyFingerprint
 import de.plmail.jmap.client.ParsedAddress
 import de.plmail.jmap.client.ServerAddress
 import de.plmail.jmap.client.StreamingTransport
+import de.plmail.jmap.methods.NewPushSubscription
 import de.plmail.jmap.testing.RecordingTransport
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -133,6 +134,56 @@ class SealedPushDeliveryTest {
         push.ensureSealingKeys()
 
         assertEquals(1, transport.bodies().count { it.contains("\"update\"") })
+    }
+
+    /**
+     * A phone registered before tasks (#130) asks for the old types and, live, never registers
+     * again. Its subscription is given the new ones in place — once — on either transport.
+     */
+    @Test
+    fun `a subscription registered before tasks is given the task types, once`() = runTest {
+        val transport =
+            server(
+                sealing = false,
+                listed =
+                    """{"id":"ps-old","deviceClientId":"d","transport":"webpush",""" +
+                        """"types":["Email","Mailbox","Thread","EmailSubmission","InboxTab"]}""",
+            )
+        val state = PushStateStore(InMemoryPreferences())
+        val push = repository(transport, state, PushKeyStore(InMemoryPreferences(), PlainCipher))
+
+        state.registered("ps-old", PushChoice.WEB_PUSH.wire, "https://up.example/x", null, at = 1)
+        state.verified(2)
+
+        push.ensureTypes()
+
+        val update = transport.bodyContaining("\"update\"")
+        assertTrue(update.contains("\"ps-old\""), update)
+        assertTrue(update.contains("\"Task\"") && update.contains("\"TaskList\""), update)
+        assertTrue(state.state.first().isLive, "new types do not un-verify the subscription")
+
+        push.ensureTypes()
+
+        assertEquals(1, transport.bodies().count { it.contains("\"update\"") })
+        assertEquals(1, transport.bodies().count { it.contains("PushSubscription/get") })
+    }
+
+    @Test
+    fun `a subscription already asking for every type is not updated`() = runTest {
+        val types = NewPushSubscription.DEFAULT_TYPES.joinToString(",") { "\"$it\"" }
+        val transport =
+            server(
+                sealing = false,
+                listed = """{"id":"ps-old","deviceClientId":"d","types":[$types]}""",
+            )
+        val state = PushStateStore(InMemoryPreferences())
+        val push = repository(transport, state, PushKeyStore(InMemoryPreferences(), PlainCipher))
+
+        state.registered("ps-old", PushChoice.FCM.wire, endpoint = null, fcmToken = "tok", at = 1)
+
+        push.ensureTypes()
+
+        assertEquals(0, transport.bodies().count { it.contains("\"update\"") })
     }
 
     @Test
@@ -364,29 +415,30 @@ class SealedPushDeliveryTest {
             }
         }
 
-    private fun server(sealing: Boolean): RecordingTransport = RecordingTransport { request ->
-        val body = request.body?.decodeToString().orEmpty()
+    private fun server(sealing: Boolean, listed: String = ""): RecordingTransport =
+        RecordingTransport { request ->
+            val body = request.body?.decodeToString().orEmpty()
 
-        val answer =
-            when {
-                request.url.contains("well-known") -> session(sealing)
-                body.contains("PushSubscription/get") ->
-                    """{"methodResponses":[["PushSubscription/get",{"state":"1","list":[]},"c0"]]}"""
-                body.contains("\"update\"") ->
-                    """{"methodResponses":[["PushSubscription/set",{"updated":{"ps-old":null}},"c0"]]}"""
-                else ->
-                    """
+            val answer =
+                when {
+                    request.url.contains("well-known") -> session(sealing)
+                    body.contains("PushSubscription/get") ->
+                        """{"methodResponses":[["PushSubscription/get",{"state":"1","list":[$listed]},"c0"]]}"""
+                    body.contains("\"update\"") ->
+                        """{"methodResponses":[["PushSubscription/set",{"updated":{"ps-old":null}},"c0"]]}"""
+                    else ->
+                        """
                     {"methodResponses":[["PushSubscription/set",
                       {"created":{"device":{"id":"ps-new"}}},"c0"]]}
                     """
-            }
+                }
 
-        HttpResponse(
-            status = 200,
-            headers = mapOf("Content-Type" to "application/json"),
-            body = answer.encodeToByteArray(),
-        )
-    }
+            HttpResponse(
+                status = 200,
+                headers = mapOf("Content-Type" to "application/json"),
+                body = answer.encodeToByteArray(),
+            )
+        }
 
     private fun session(sealing: Boolean) =
         """
