@@ -51,6 +51,7 @@ constructor(
     private val channels: MailChannels,
     private val destinations: MailDestinations,
     private val shadeActions: ShadeActionsRepository,
+    private val icon: NotificationIcon = NotificationIcon.Envelope,
 ) : NewMailListener {
 
     private val manager = NotificationManagerCompat.from(context)
@@ -80,7 +81,15 @@ constructor(
         messages.forEach { message ->
             manager.notifySafely(
                 notificationId(message),
-                conversationNotification(context, message, channelId, group, destinations, buttons),
+                conversationNotification(
+                    context,
+                    message,
+                    channelId,
+                    group,
+                    destinations,
+                    buttons,
+                    icon,
+                ),
             )
         }
 
@@ -133,7 +142,7 @@ constructor(
         }
 
         return NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.drawable.ic_notification_mail)
+            .setSmallIcon(icon.small())
             .setStyle(style)
             .setContentTitle(
                 context.resources.getQuantityString(R.plurals.new_messages, total, total)

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  love-letter: the status-bar icon (#114), for a reader who wears this motif as the
+  launcher icon. The themed-icon layer ic_launcher_love_letter_monochrome.xml cropped to the adaptive
+  icon's 72-unit visible square, so the silhouette fills the 24dp the status bar
+  draws at as the envelope did, rather than sitting small inside the margin a
+  launcher masks away. The paths are that file's, verbatim; NotificationIconTest
+  holds the two together. Tinted white, because a small icon is only its alpha.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72"
+    android:tint="#FFFFFFFF">
+
+    <group
+        android:translateX="-18"
+        android:translateY="-18">
+        <group
+            android:scaleX="1.2"
+            android:scaleY="1.2"
+            android:translateX="25.2"
+            android:translateY="25.2">
+
+            <path android:pathData="M10.5,11 H37.5 A4.5,4.5 0 0,1 42,15.5 V32.5 A4.5,4.5 0 0,1 37.5,37 H10.5 A4.5,4.5 0 0,1 6,32.5 V15.5 A4.5,4.5 0 0,1 10.5,11 Z" android:strokeColor="#000000" android:strokeWidth="5.5" android:strokeLineJoin="round" />
+            <path android:pathData="M10.5 15.5 L24 25.5 L37.5 15.5" android:strokeColor="#000000" android:strokeWidth="5.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+            <group android:translateX="24" android:translateY="27">
+                <group android:scaleX="0.95" android:scaleY="0.95">
+                    <path android:pathData="M0 7.25 C-2.2 5.55 -8 1.95 -8 -2.45 C-8 -5.45 -5.9 -7.25 -3.6 -7.25 C-1.9 -7.25 -0.6 -6.25 0 -4.85 C0.6 -6.25 1.9 -7.25 3.6 -7.25 C5.9 -7.25 8 -5.45 8 -2.45 C8 1.95 2.2 5.55 0 7.25 Z" android:fillColor="#000000" android:strokeColor="#000000" android:strokeWidth="1.263" android:strokeLineJoin="round" />
+                </group>
+            </group>
+
+        </group>
+    </group>
+</vector>

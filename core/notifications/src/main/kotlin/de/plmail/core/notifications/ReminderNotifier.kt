@@ -41,6 +41,7 @@ class ReminderNotifier
 constructor(
     @param:ApplicationContext private val context: Context,
     private val destinations: MailDestinations,
+    private val icon: NotificationIcon = NotificationIcon.Envelope,
 ) : ReminderListener {
 
     private val manager = NotificationManagerCompat.from(context)
@@ -59,7 +60,7 @@ constructor(
 
         val notification =
             NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_notification_mail)
+                .setSmallIcon(icon.small())
                 .setContentTitle(reminder.title)
                 .setContentText(reminder.body.ifBlank { null })
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
