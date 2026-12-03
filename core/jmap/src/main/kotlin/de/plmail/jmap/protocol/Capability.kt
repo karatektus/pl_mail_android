@@ -51,6 +51,12 @@ object Capability {
     const val SYNC = "urn:plmail:params:jmap:sync"
 
     /**
+     * How an account is presented: its colour (#132). Like [SYNC], numbers rather than methods, in
+     * `accountCapabilities` and in no request's `using` list. See [Session.accountColor].
+     */
+    const val ACCOUNT = "urn:plmail:params:jmap:account"
+
+    /**
      * The inbox tabs as the reader arranged them on the web: `InboxTab/get` and `/changes`,
      * `Thread.inboxTab`, the `threadInboxTab` filter and `Thread/set { inboxTab }`.
      *

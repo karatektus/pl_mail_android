@@ -236,6 +236,46 @@ data class Session(
      */
     fun syncWindow(id: AccountId): SyncWindow? =
         account(id)?.accountCapabilities?.get(Capability.SYNC)?.let(SyncWindow::from)
+
+    /**
+     * The colour the user gave [id] on the web (#132), or null where the server does not say.
+     *
+     * Off the account's `urn:plmail:params:jmap:account` entry, which is per account where the
+     * appearance capability is the user's. Null on a server older than pl_mail v0.5.0, and the app
+     * then colours the account as it always has.
+     */
+    fun accountColor(id: AccountId): AccountColor? =
+        account(id)?.accountCapabilities?.get(Capability.ACCOUNT)?.let(AccountColor::from)
+}
+
+/**
+ * An account's colour, as the web paints its dot and the corner mark on its rows (#132).
+ *
+ * Two shades, because the web's palette has one for each theme; a colour the user picked themselves
+ * is one hex and arrives as both. Literal `#rrggbb` rather than a palette index: the palette is the
+ * web's, eight entries today, and an index would tie this build to its order.
+ */
+data class AccountColor(val light: String, val dark: String) {
+    companion object {
+        private val HEX = Regex("^#[0-9a-fA-F]{6}$")
+
+        /**
+         * Null unless [AccountColor.light] is a `#rrggbb`. A missing or malformed dark shade falls
+         * back to the light one, which is what a user's own colour is anyway.
+         */
+        fun from(json: JsonObject): AccountColor? {
+            fun hex(key: String) =
+                (json[key] as? JsonPrimitive)
+                    ?.takeIf { it.isString }
+                    ?.content
+                    ?.takeIf { HEX.matches(it) }
+                    ?.lowercase()
+
+            val light = hex("color") ?: return null
+
+            return AccountColor(light = light, dark = hex("darkColor") ?: light)
+        }
+    }
 }
 
 @Serializable

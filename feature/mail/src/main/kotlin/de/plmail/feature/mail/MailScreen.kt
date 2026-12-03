@@ -80,6 +80,7 @@ import de.plmail.core.data.messagesShown
 import de.plmail.core.data.receivedShown
 import de.plmail.core.data.rowLabels
 import de.plmail.core.data.within
+import de.plmail.core.database.AccountEntity
 import de.plmail.core.database.ThreadEntity
 import de.plmail.core.designsystem.PaneTone
 import de.plmail.core.designsystem.PlMailBanner
@@ -176,6 +177,7 @@ fun MailScreen(
     // Whether a row should carry its account's mark: only where the list is
     // actually a merge, or every row would wear the same one.
     val isMerged by viewModel.isMerged.collectAsStateWithLifecycle()
+    val accounts by viewModel.accountsByKey.collectAsStateWithLifecycle()
     val swipes by viewModel.swipes.collectAsStateWithLifecycle()
     // Which rows keep their New badge. Held by the ViewModel rather than read
     // off each row, because drawing the row is what retires the marker -- see
@@ -478,6 +480,7 @@ fun MailScreen(
                     selection = selection,
                     arrivals = arrivals,
                     isMerged = isMerged,
+                    accounts = accounts,
                     badgedNew = badgedNew,
                     swipes = swipes,
                     onMove = { thread -> viewModel.openMoveSheet(view, listOf(thread.target())) },
@@ -605,6 +608,8 @@ internal fun ThreadList(
     arrivals: List<CategoryArrivals>,
     /** Whether this list merges more than one account, so a row's account mark means something. */
     isMerged: Boolean,
+    /** Every account by key, for the colour of a row's account mark (#132). */
+    accounts: Map<String, AccountEntity> = emptyMap(),
     /**
      * The rows that carry a **New** badge, by uid.
      *
@@ -770,6 +775,7 @@ internal fun ThreadList(
                             },
                         isSelected = thread.uid in selection,
                         showsAccount = isMerged,
+                        account = accounts[thread.accountKey],
                         isNew = thread.uid in badgedNew || thread.isNew,
                         // Resolved per row rather than precomputed for the page:
                         // it is a set intersection over a list the sidebar already

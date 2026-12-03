@@ -123,6 +123,30 @@ class DatabaseUpgradeTest {
         assertEquals("Hello", database.emails().body("e1")?.textBody)
     }
 
+    /**
+     * Version 15 adds the accounts' own colours (#132): null until the Session is next read, and
+     * nothing else touched -- the cursors stay, because no list row depends on the colour.
+     */
+    @Test
+    fun `the account colours arrive empty and keep the cursors`() = runTest {
+        seed(version = 14) {
+            execSQL(
+                """
+                INSERT INTO accounts (uid, serverId, accountId, name, isPersonal, isReadOnly,
+                  sortIndex, wantsInboxTabs, emailState, threadState)
+                VALUES ('a1', 's', '13', 'Me', 1, 0, 0, 0, 'e5', 't5')
+                """
+            )
+        }
+
+        val database = PlMailDatabase.create(context).also { opened = it }
+
+        val account = database.accounts().byUid("a1")
+        assertEquals("e5", account?.emailState)
+        assertNull(account?.color)
+        assertNull(account?.darkColor)
+    }
+
     @Test
     fun `the exported schema is the one compiled`() = runTest {
         seed(version = CURRENT) {}
@@ -190,6 +214,6 @@ class DatabaseUpgradeTest {
         val SCHEMAS = File("../database/schemas/de.plmail.core.database.PlMailDatabase")
 
         /** The version the app opens at, which `PlMailDatabase` declares. */
-        const val CURRENT = 14
+        const val CURRENT = 15
     }
 }

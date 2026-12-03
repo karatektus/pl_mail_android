@@ -37,6 +37,7 @@ import de.plmail.core.data.MailAction
 import de.plmail.core.data.RowLabels
 import de.plmail.core.data.SwipeAction
 import de.plmail.core.data.SwipeActions
+import de.plmail.core.database.AccountEntity
 import de.plmail.core.database.ThreadEntity
 import de.plmail.core.designsystem.PlMailLabelColor
 import de.plmail.core.ui.RowChip
@@ -80,6 +81,8 @@ fun SwipeableThreadRow(
      * nothing on a list where every row is.
      */
     showsAccount: Boolean = false,
+    /** The row's account, for the colour of that mark. See [ThreadRow]'s `account`. */
+    account: AccountEntity? = null,
     /**
      * Whether the row carries a **New** badge.
      *
@@ -216,6 +219,7 @@ fun SwipeableThreadRow(
                     onClick = onClick,
                     onPress = onPress,
                     showsAccount = showsAccount,
+                    account = account,
                     onLongClick = onLongClick,
                     isSelected = isSelected,
                     // The one place the server's colour token becomes a colour

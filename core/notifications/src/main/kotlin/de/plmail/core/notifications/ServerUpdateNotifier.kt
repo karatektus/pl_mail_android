@@ -36,6 +36,7 @@ class ServerUpdateNotifier
 constructor(
     @param:ApplicationContext private val context: Context,
     private val accounts: AccountsRepository,
+    private val icon: NotificationIcon = NotificationIcon.Envelope,
 ) : ServerUpdateListener {
 
     private val manager = NotificationManagerCompat.from(context)
@@ -58,7 +59,7 @@ constructor(
 
         val notification =
             NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_notification_mail)
+                .setSmallIcon(icon.small())
                 .setContentTitle(update.title)
                 .setContentText(update.body.ifBlank { null })
                 .setStyle(NotificationCompat.BigTextStyle().bigText(update.body))

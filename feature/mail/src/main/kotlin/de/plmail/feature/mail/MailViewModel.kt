@@ -33,6 +33,7 @@ import de.plmail.core.data.SwipeActionsRepository
 import de.plmail.core.data.UndoableAction
 import de.plmail.core.data.UnifiedInboxRepository
 import de.plmail.core.data.isStartDestination
+import de.plmail.core.database.AccountEntity
 import de.plmail.core.database.ThreadEntity
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -270,6 +271,18 @@ constructor(
      * contributed nothing to the current page is still a list where the marks mean something, and
      * deriving this from the rows would flicker the mark on and off as the user scrolled.
      */
+    /** Every account by key: what a row's account mark is coloured from (#132). */
+    val accountsByKey: StateFlow<Map<String, AccountEntity>> =
+        mail
+            .observeAccounts()
+            .map { accounts -> accounts.associateBy { it.uid } }
+            .distinctUntilChanged()
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+                initialValue = emptyMap(),
+            )
+
     val isMerged: StateFlow<Boolean> =
         mail
             .observeAccounts()
