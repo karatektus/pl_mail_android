@@ -167,7 +167,9 @@ constructor(
         if (title.isBlank()) return
         val dueDay = today().takeIf { state.value.view == TaskView.MyDay }
 
-        viewModelScope.launch { report(tasks.add(title, target.listId, dueDay = dueDay)) }
+        viewModelScope.launch {
+            report(tasks.add(title, target.accountKey, target.listId, dueDay = dueDay))
+        }
     }
 
     /**
@@ -238,7 +240,9 @@ constructor(
         val list = task.listId ?: return
         if (title.isBlank()) return
 
-        viewModelScope.launch { report(tasks.add(title, list, parentId = task.taskId)) }
+        viewModelScope.launch {
+            report(tasks.add(title, task.accountKey, list, parentId = task.taskId))
+        }
     }
 
     fun renameStep(step: TaskEntity, title: String) {

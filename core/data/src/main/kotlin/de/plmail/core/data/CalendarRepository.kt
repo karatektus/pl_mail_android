@@ -5,6 +5,7 @@ import de.plmail.core.database.AgendaRow
 import de.plmail.core.database.CalendarEntity
 import de.plmail.core.database.CalendarEventEntity
 import de.plmail.core.database.CalendarOccurrenceEntity
+import de.plmail.core.database.CollectionStateDao
 import de.plmail.core.database.EventIdentity
 import de.plmail.core.database.PlMailDatabase
 import de.plmail.core.database.StoreKey
@@ -323,6 +324,9 @@ constructor(
     private val zone: ZoneId
         get() = clock.zone
 
+    private val cursors
+        get() = database.collectionStates()
+
     /** Every calendar, invisible ones included — see `CalendarDao.observeAll`. */
     fun calendars(): Flow<List<CalendarEntity>> = database.calendars().observeAll()
 
@@ -430,13 +434,102 @@ constructor(
         }
     }
 
+    /**
+     * Every account that offers calendars, one after the other (pl_mail#923).
+     *
+     * plMail publishes each calendar under the account that owns it — a mail account's under that
+     * account, a connection's under `c<id>`, the user's own under `local` — so the primary account
+     * is only one of several. Rows of this server held under an account that offers calendars no
+     * more are dropped first: that is where an older server's copies were, one set per account it
+     * had ever named primary, which is how every calendar came to be drawn three times
+     * (pl_mail_android#158).
+     *
+     * "Nothing changed" is judged before the first account is asked and per account, so a window
+     * refreshed for one account is not taken as refreshed for the next.
+     */
     private suspend fun runRefresh(
         client: JmapClient,
         origin: String,
         window: CalendarWindow,
     ): CalendarRefresh {
         val session = client.session()
-        val accountId = session.primaryCalendarAccount ?: return CalendarRefresh.NoCalendarAccount
+        val accountIds = session.calendarAccounts
+
+        if (accountIds.isEmpty()) return CalendarRefresh.NoCalendarAccount
+
+        forgetAccountsOfferingNoCalendars(origin, accountIds)
+
+        // Read once, so the window and everything derived from it cannot be
+        // built against two different zones if the device's changes mid-refresh
+        // -- which is a flight landing, not a hypothetical.
+        val deviceZone = zone
+        val windowIsCurrent = lastRefreshed == window && lastRefreshedZone == deviceZone
+        var total: CalendarRefresh.Refreshed? = null
+
+        for (accountId in accountIds) {
+            val answer =
+                refreshAccount(
+                    client,
+                    session,
+                    origin,
+                    accountId,
+                    window,
+                    deviceZone,
+                    windowIsCurrent,
+                )
+
+            if (answer !is CalendarRefresh.Refreshed) return answer
+
+            total =
+                total?.let {
+                    it.copy(
+                        events = it.events + answer.events,
+                        occurrences = it.occurrences + answer.occurrences,
+                        requests = it.requests + answer.requests,
+                        mayBeIncomplete = it.mayBeIncomplete || answer.mayBeIncomplete,
+                    )
+                } ?: answer
+        }
+
+        lastRefreshed = window
+        lastRefreshedZone = deviceZone
+
+        return total ?: CalendarRefresh.NoCalendarAccount
+    }
+
+    /**
+     * Drops the calendars, series and days of this server held under an account that no longer
+     * offers calendars. Only this server's: another server's accounts are its own business.
+     */
+    private suspend fun forgetAccountsOfferingNoCalendars(
+        origin: String,
+        offering: List<AccountId>,
+    ) {
+        val kept = offering.mapTo(mutableSetOf()) { StoreKey.account(origin, it.value) }
+        val prefix = StoreKey.account(origin, "")
+
+        database.withTransaction {
+            database
+                .calendars()
+                .accountKeys()
+                .filter { it.startsWith(prefix) && it !in kept }
+                .forEach {
+                    database.calendarEvents().forgetAccount(it)
+                    cursors.set(it, CollectionStateDao.CALENDAR, null)
+                    cursors.set(it, CollectionStateDao.CALENDAR_EVENT, null)
+                }
+        }
+    }
+
+    private suspend fun refreshAccount(
+        client: JmapClient,
+        session: Session,
+        origin: String,
+        accountId: AccountId,
+        window: CalendarWindow,
+        deviceZone: ZoneId,
+        windowIsCurrent: Boolean,
+    ): CalendarRefresh {
         val accountKey = StoreKey.account(origin, accountId.value)
 
         // The calendars capability's own limit, never core's. The server allows
@@ -446,11 +539,6 @@ constructor(
         val limits = session.calendars(accountId)
         val pageSize = limits?.maxEventsInGet ?: CalendarEventGet.MAX_EVENTS_IN_GET
         val horizon = limits?.materialisedHorizon ?: MaterialisedHorizon()
-
-        // Read once, so the window and everything derived from it cannot be
-        // built against two different zones if the device's changes mid-refresh
-        // -- which is a flight landing, not a hypothetical.
-        val deviceZone = zone
 
         // Clamped rather than sent as asked: an expanded query past the horizon
         // is refused outright, and the refusal would take the whole month down
@@ -486,11 +574,7 @@ constructor(
         // And on the zone, for the same reason turned sideways: the rows are on
         // the device's clock, so a copy written in another zone is not current
         // however little the server has changed.
-        if (
-            lastRefreshed == window &&
-                lastRefreshedZone == deviceZone &&
-                unchangedSince(client, session, accountId, accountKey)
-        ) {
+        if (windowIsCurrent && unchangedSince(client, session, accountId, accountKey)) {
             return CalendarRefresh.Refreshed(
                 events = 0,
                 occurrences = 0,
@@ -562,6 +646,7 @@ constructor(
 
             database.calendars().upsert(calendarRows)
             database.calendars().delete(stale)
+            database.calendarEvents().forgetCalendars(stale)
 
             // Cached copies of the meetings just answered for, held under an id
             // the server no longer names them by. Dropped **before** the upsert,
@@ -579,9 +664,12 @@ constructor(
             // Bounded by the window that was *asked about* rather than the one
             // requested, so a clamped tail is left as it was instead of being
             // emptied on the strength of a question nobody put.
+            //
+            // And this account's days only: the other accounts are refreshed
+            // in turn, and clearing theirs here would blank them until then.
             database
                 .calendarEvents()
-                .clearOccurrencesBetween(asked.from.toString(), asked.to.toString())
+                .clearOccurrencesBetween(accountKey, asked.from.toString(), asked.to.toString())
             database.calendarEvents().upsertOccurrences(occurrences)
 
             database.calendarEvents().deleteUnplacedEvents()
@@ -591,11 +679,8 @@ constructor(
         // the cache is current as of that state, and a cursor written ahead of
         // the rows it describes is a lie the next refresh would act on -- it
         // would ask for changes since a moment whose data never landed.
-        fetched.calendarState?.let { database.accounts().setCalendarState(accountKey, it) }
-        fetched.eventState?.let { database.accounts().setCalendarEventState(accountKey, it) }
-
-        lastRefreshed = window
-        lastRefreshedZone = deviceZone
+        fetched.calendarState?.let { cursors.set(accountKey, CollectionStateDao.CALENDAR, it) }
+        fetched.eventState?.let { cursors.set(accountKey, CollectionStateDao.CALENDAR_EVENT, it) }
 
         return CalendarRefresh.Refreshed(
             events = eventRows.size,
@@ -678,9 +763,8 @@ constructor(
         accountId: AccountId,
         accountKey: String,
     ): Boolean {
-        val account = database.accounts().byUid(accountKey) ?: return false
-        val calendarCursor = account.calendarState ?: return false
-        val eventCursor = account.calendarEventState ?: return false
+        val calendarCursor = cursors.get(accountKey, CollectionStateDao.CALENDAR) ?: return false
+        val eventCursor = cursors.get(accountKey, CollectionStateDao.CALENDAR_EVENT) ?: return false
 
         val batch = request(session)
         val calendars = batch.add(CalendarChanges(accountId, StateToken(calendarCursor)))
@@ -704,14 +788,14 @@ constructor(
                 // older than retained history, and none of the three gets
                 // better by being asked again -- keeping it would buy a refused
                 // call on top of the full fetch, every refresh, forever.
-                database.accounts().setCalendarState(accountKey, null)
-                database.accounts().setCalendarEventState(accountKey, null)
+                cursors.set(accountKey, CollectionStateDao.CALENDAR, null)
+                cursors.set(accountKey, CollectionStateDao.CALENDAR_EVENT, null)
 
                 return false
             }
 
-        database.accounts().setCalendarState(accountKey, calendarDelta.newState)
-        database.accounts().setCalendarEventState(accountKey, eventDelta.newState)
+        cursors.set(accountKey, CollectionStateDao.CALENDAR, calendarDelta.newState)
+        cursors.set(accountKey, CollectionStateDao.CALENDAR_EVENT, eventDelta.newState)
 
         // `hasMoreChanges` is checked beside the emptiness rather than trusted
         // to imply it: a page that reported nothing while the server still has
@@ -873,6 +957,7 @@ constructor(
 
             database.calendars().upsert(calendarRows)
             database.calendars().delete(stale)
+            database.calendarEvents().forgetCalendars(stale)
         }
 
         return 1
@@ -903,7 +988,8 @@ constructor(
         return write {
             val session = client.session()
             val accountId =
-                session.primaryCalendarAccount ?: return@write CalendarWriteResult.NoCalendarAccount
+                session.owning(calendar.accountKey)
+                    ?: return@write CalendarWriteResult.NoCalendarAccount
 
             val request = request(session)
             val handle =
@@ -1042,7 +1128,8 @@ constructor(
         return write(onFailure = { restore() }) {
             val session = client.session()
             val accountId =
-                session.primaryCalendarAccount ?: return@write CalendarWriteResult.NoCalendarAccount
+                session.owning(existing.accountKey)
+                    ?: return@write CalendarWriteResult.NoCalendarAccount
 
             val request = request(session)
             val handle =
@@ -1101,7 +1188,8 @@ constructor(
         return write(onFailure = { restore() }) {
             val session = client.session()
             val accountId =
-                session.primaryCalendarAccount ?: return@write CalendarWriteResult.NoCalendarAccount
+                session.owning(existing.accountKey)
+                    ?: return@write CalendarWriteResult.NoCalendarAccount
 
             val request = request(session)
             val handle =
@@ -1161,7 +1249,7 @@ constructor(
      */
     private suspend fun hasCalendarAccount(): Boolean =
         try {
-            clients.current()?.session()?.primaryCalendarAccount != null
+            clients.current()?.session()?.calendarAccounts?.isNotEmpty() == true
         } catch (unreachable: IOException) {
             false
         } catch (refused: Exception) {
@@ -1736,3 +1824,11 @@ private fun SetError.readable(): String =
             ?.takeIf { it.isNotEmpty() }
             ?.let { "The server refused: ${it.joinToString()}" }
         ?: type
+
+/**
+ * The account a cached calendar or event belongs to, as this session names it, or null when that
+ * account serves calendars no more (#158). A write goes to the owner: since pl_mail#923 every
+ * account but the owner answers `accountNotSupportedByMethod` or `notFound`.
+ */
+internal fun Session.owning(accountKey: String): AccountId? =
+    AccountId(accountKey.substringAfterLast('/')).takeIf { it in calendarAccounts }

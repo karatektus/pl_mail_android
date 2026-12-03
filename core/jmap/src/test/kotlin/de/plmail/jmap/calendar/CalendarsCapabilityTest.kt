@@ -55,6 +55,49 @@ class CalendarsCapabilityTest {
     }
 
     @Test
+    fun `an older server's calendars are read from its one calendar account`() {
+        assertEquals(listOf(AccountId("1")), session.calendarAccounts)
+    }
+
+    /**
+     * pl_mail#923: each calendar under the account that owns it. A mail account without calendars
+     * declares none, a connection's account and `local` do, and `local` is primary. Shaped after
+     * that server's `SessionBuilder`, trimmed to the keys this reads.
+     */
+    @Test
+    fun `calendars, tasks and cards are read from every account that declares them`() {
+        val owners =
+            Fixture.json.decodeFromString<Session>(
+                """
+                {
+                  "capabilities": {"urn:ietf:params:jmap:core": {}, "${Capability.CALENDARS}": {},
+                                   "${Capability.TASKS}": {}, "${Capability.IETF_CONTACTS}": {}},
+                  "accounts": {
+                    "1": {"name": "a@example.test", "accountCapabilities": {"urn:ietf:params:jmap:mail": {}}},
+                    "2": {"name": "b@example.test", "accountCapabilities": {"${Capability.CALENDARS}": {}}},
+                    "c4": {"name": "CalDAV", "accountCapabilities": {"${Capability.CALENDARS}": {},
+                           "${Capability.IETF_CONTACTS}": {}}},
+                    "local": {"name": "plMail", "accountCapabilities": {"${Capability.CALENDARS}": {},
+                              "${Capability.TASKS}": {}, "${Capability.IETF_CONTACTS}": {}}}
+                  },
+                  "primaryAccounts": {"urn:ietf:params:jmap:mail": "1", "${Capability.CALENDARS}": "local",
+                                      "${Capability.TASKS}": "local", "${Capability.IETF_CONTACTS}": "local"},
+                  "username": "a@example.test", "apiUrl": "https://x.test/jmap/api",
+                  "downloadUrl": "https://x.test/jmap/download", "uploadUrl": "https://x.test/jmap/upload"
+                }
+                """
+            )
+
+        assertEquals(
+            listOf(AccountId("local"), AccountId("2"), AccountId("c4")),
+            owners.calendarAccounts,
+            "the primary first, then every other account declaring calendars",
+        )
+        assertEquals(listOf(AccountId("local")), owners.tasksAccounts)
+        assertEquals(listOf(AccountId("local"), AccountId("c4")), owners.contactCardsAccounts)
+    }
+
+    @Test
     fun `the get limit is core's, since the draft gives none of its own`() {
         val calendars = session.calendars(AccountId("1"))!!
 

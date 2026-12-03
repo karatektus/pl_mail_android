@@ -728,12 +728,10 @@ internal suspend fun calendarStack(
 ): CalendarRepository {
     if (paired) credentials.pairWithTestServer()
 
-    // The account row, which this stack did not need until the calendar gained
-    // sync cursors -- they are columns on it, and `setCalendarState` against a
-    // missing row is a silent no-op UPDATE rather than an error.
-    //
-    // Seeded here because it is what the app itself does: `MailRepository
-    // .replaceAccounts` writes a row for every id in `session.accountIds`, and
+    // The account row. The calendar's sync cursors were columns on it until
+    // #158 moved them to `collection_states`; it stays seeded because it is
+    // what the app itself does: `MailRepository.replaceAccounts` writes a row for every id in
+    // `session.accountIds`, and
     // the calendar account is one of them. A stack without it was testing a
     // device on which no session had ever been fetched, which is not a device
     // that can reach the calendar screen.

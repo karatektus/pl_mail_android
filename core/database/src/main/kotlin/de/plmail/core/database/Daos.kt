@@ -744,6 +744,11 @@ interface CalendarDao {
     @Upsert suspend fun upsert(calendars: List<CalendarEntity>)
 
     @Query("DELETE FROM calendars WHERE uid IN (:uids)") suspend fun delete(uids: List<String>)
+
+    /**
+     * Every account calendars are held under, to find the ones a server stopped offering (#158).
+     */
+    @Query("SELECT DISTINCT accountKey FROM calendars") suspend fun accountKeys(): List<String>
 }
 
 @Dao
@@ -823,8 +828,49 @@ interface CalendarEventDao {
      * 999-variable ceiling, and a delete that silently applies to the first 999 is worse than no
      * delete at all.
      */
-    @Query("DELETE FROM calendar_occurrences WHERE date >= :from AND date < :to")
-    suspend fun clearOccurrencesBetween(from: String, to: String)
+    @Query(
+        "DELETE FROM calendar_occurrences " +
+            "WHERE accountKey = :accountKey AND date >= :from AND date < :to"
+    )
+    suspend fun clearOccurrencesBetween(accountKey: String, from: String, to: String)
+
+    /**
+     * Drops one account's calendars, series and days: the account no longer offers calendars, or is
+     * gone (#158). Call inside a transaction.
+     */
+    @Transaction
+    suspend fun forgetAccount(accountKey: String) {
+        clearOccurrencesOfAccount(accountKey)
+        deleteEventsOfAccount(accountKey)
+        deleteCalendarsOfAccount(accountKey)
+    }
+
+    @Query("DELETE FROM calendar_occurrences WHERE accountKey = :accountKey")
+    suspend fun clearOccurrencesOfAccount(accountKey: String)
+
+    @Query("DELETE FROM calendar_events WHERE accountKey = :accountKey")
+    suspend fun deleteEventsOfAccount(accountKey: String)
+
+    @Query("DELETE FROM calendars WHERE accountKey = :accountKey")
+    suspend fun deleteCalendarsOfAccount(accountKey: String)
+
+    /**
+     * Drops the series and days of calendars that were just removed, so nothing is left drawn under
+     * a calendar the picker no longer lists. Calendars per account are few; no chunking needed.
+     */
+    @Transaction
+    suspend fun forgetCalendars(calendarKeys: List<String>) {
+        if (calendarKeys.isEmpty()) return
+
+        clearOccurrencesOfCalendars(calendarKeys)
+        deleteEventsOfCalendars(calendarKeys)
+    }
+
+    @Query("DELETE FROM calendar_occurrences WHERE calendarKey IN (:calendarKeys)")
+    suspend fun clearOccurrencesOfCalendars(calendarKeys: List<String>)
+
+    @Query("DELETE FROM calendar_events WHERE calendarKey IN (:calendarKeys)")
+    suspend fun deleteEventsOfCalendars(calendarKeys: List<String>)
 
     /**
      * One series' days, as they stand.
@@ -992,6 +1038,34 @@ interface UnifiedInboxDao {
     suspend fun deleteForServer(serverId: String)
 }
 
+/** Sync cursors by account and type (#158); see [CollectionStateEntity]. */
+@Dao
+interface CollectionStateDao {
+    @Query("SELECT state FROM collection_states WHERE accountKey = :accountKey AND type = :type")
+    suspend fun get(accountKey: String, type: String): String?
+
+    @Upsert suspend fun upsert(state: CollectionStateEntity)
+
+    @Query("DELETE FROM collection_states WHERE accountKey = :accountKey AND type = :type")
+    suspend fun clear(accountKey: String, type: String)
+
+    /** Sets a cursor, or forgets it when [state] is null. */
+    suspend fun set(accountKey: String, type: String, state: String?) {
+        if (state == null) clear(accountKey, type)
+        else upsert(CollectionStateEntity(accountKey, type, state))
+    }
+
+    @Query("DELETE FROM collection_states WHERE accountKey = :accountKey")
+    suspend fun forgetAccount(accountKey: String)
+
+    companion object {
+        const val CALENDAR = "Calendar"
+        const val CALENDAR_EVENT = "CalendarEvent"
+        const val TASK_LIST = "TaskList"
+        const val TASK = "Task"
+    }
+}
+
 /** Task lists and tasks (#130). */
 @Dao
 interface TaskDao {
@@ -1011,6 +1085,10 @@ interface TaskDao {
         "DELETE FROM tasks WHERE uid = :uid OR (accountKey = :accountKey AND parentId = :taskId)"
     )
     suspend fun deleteWithSteps(uid: String, accountKey: String, taskId: String)
+
+    /** Every account lists or tasks are held under (#158). */
+    @Query("SELECT accountKey FROM task_lists UNION SELECT accountKey FROM tasks")
+    suspend fun accountKeys(): List<String>
 
     @Query("DELETE FROM task_lists WHERE accountKey = :accountKey")
     suspend fun clearLists(accountKey: String)

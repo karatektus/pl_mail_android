@@ -1,6 +1,7 @@
 package de.plmail.core.data
 
 import de.plmail.core.database.AccountEntity
+import de.plmail.core.database.CollectionStateDao
 import de.plmail.core.database.PlMailDatabase
 import de.plmail.core.database.StoreKey
 import de.plmail.jmap.client.HttpResponse
@@ -156,7 +157,8 @@ class StateChangeApplierTest {
     @Test
     fun `tasks are read again only when their state moved`() = runTest {
         database.seedAccount(emailState = "s5")
-        database.accounts().setTaskStates(testAccountKey, "l1", "t1")
+        database.collectionStates().set(testAccountKey, CollectionStateDao.TASK_LIST, "l1")
+        database.collectionStates().set(testAccountKey, CollectionStateDao.TASK, "t1")
 
         var refreshed = 0
         val transport = quiet()
@@ -179,6 +181,33 @@ class StateChangeApplierTest {
         applier.apply(mapOf(TEST_ACCOUNT_ID to mapOf("Email" to "s5", "TaskList" to "l2")))
         assertEquals(2, refreshed)
         assertEquals(0, transport.calls, "the mail was current throughout")
+    }
+
+    /**
+     * An account that carries tasks and no mail (#158, pl_mail#923) has no account row; its task
+     * cursors are still found, so a repeated push costs nothing there either.
+     */
+    @Test
+    fun `tasks of an account without mail are compared with its own cursors`() = runTest {
+        database.seedAccount(emailState = "s5")
+        val localKey = testAccountKey.substringBeforeLast('/') + "/local"
+        database.collectionStates().set(localKey, CollectionStateDao.TASK, "t1")
+
+        var refreshed = 0
+        val transport = quiet()
+        val applier =
+            StateChangeApplier(
+                database,
+                syncStack(database, transport),
+                bodyPrefetcher(database, transport),
+                tasks = { refreshed++ },
+            )
+
+        applier.apply(mapOf("local" to mapOf("Task" to "t1")))
+        assertEquals(0, refreshed, "the cursor of `local` is where the push says")
+
+        applier.apply(mapOf("local" to mapOf("Task" to "t2")))
+        assertEquals(1, refreshed)
     }
 
     // -- helpers -----------------------------------------------------------

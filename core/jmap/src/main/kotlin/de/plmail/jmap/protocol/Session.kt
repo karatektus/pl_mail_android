@@ -68,13 +68,11 @@ data class Session(
         get() = primaryAccounts[Capability.MAIL]?.let(::AccountId)
 
     /**
-     * The one account that serves calendars, or null on an instance without the extension.
+     * The primary account for calendars, or null on an instance without the extension.
      *
-     * Unlike mail, this really is the whole surface rather than a default view: **every other
-     * account answers a calendar method with `accountNotSupportedByMethod`**, and an unknown id
-     * with `accountNotFound`. Calendars are user-scoped in plMail while JMAP accounts are per
-     * connected mailbox, so fanning a calendar request out the way the unified inbox fans out
-     * `Email/query` fails on every account but one.
+     * Only one of [calendarAccounts] since pl_mail#923, which publishes each calendar under the
+     * account that owns it; an older plMail served them all from this one and answered every other
+     * account with `accountNotSupportedByMethod`. Read the calendars from [calendarAccounts].
      *
      * Read from `primaryAccounts` under the calendars URN rather than reused from
      * [primaryMailAccount]. The two agree on this server, which is exactly what would let a wrong
@@ -86,6 +84,41 @@ data class Session(
     /** The account tasks are served from (#130), the calendars' on plMail. */
     val primaryTasksAccount: AccountId?
         get() = primaryAccounts[Capability.TASKS]?.let(::AccountId)
+
+    /**
+     * Every account that serves calendars, the primary first (#158).
+     *
+     * A newer plMail (pl_mail#923) publishes each calendar under the account that owns it: a mail
+     * account's under that account, a connection's under an account of its own (`c<id>`), the
+     * user's own under `local`. An older one named a single account primary and refused the rest,
+     * which this list reduces to: only that account declares the capability there.
+     */
+    val calendarAccounts: List<AccountId>
+        get() = accountsWith(Capability.CALENDARS)
+
+    /** Every account that serves tasks, the primary first (#158). */
+    val tasksAccounts: List<AccountId>
+        get() = accountsWith(Capability.TASKS)
+
+    /**
+     * Every account that serves RFC 9610 address books and cards, the primary first (#158), or none
+     * on a server without RFC 9610.
+     */
+    val contactCardsAccounts: List<AccountId>
+        get() =
+            if (capabilities.containsKey(Capability.IETF_CONTACTS)) {
+                accountsWith(Capability.IETF_CONTACTS)
+            } else {
+                emptyList()
+            }
+
+    private fun accountsWith(capability: String): List<AccountId> {
+        val declaring =
+            accounts.filterValues { capability in it.accountCapabilities }.keys.map(::AccountId)
+        val primary = primaryAccounts[capability]?.let(::AccountId)
+
+        return (listOfNotNull(primary) + declaring).distinct()
+    }
 
     /**
      * The calendar limits for one account, or null when that account serves no calendars.
@@ -163,8 +196,8 @@ data class Session(
      * The account the contacts screen asks (#117), or null on a server without RFC 9610 — where the
      * app has no contacts screen.
      *
-     * Not [primaryContactsAccount]: the RFC methods answer on **one** account only, the one that
-     * holds the user's own things, and refuse every other with `accountNotSupportedByMethod`.
+     * Not [primaryContactsAccount]: this is the account of the user's own book. Books of a
+     * connection are under accounts of their own since pl_mail#923; see [contactCardsAccounts].
      */
     val primaryContactCardsAccount: AccountId?
         get() =

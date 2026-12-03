@@ -1,6 +1,10 @@
 package de.plmail.core.data
 
 import app.cash.turbine.test
+import de.plmail.core.database.CalendarEntity
+import de.plmail.core.database.CalendarEventEntity
+import de.plmail.core.database.CalendarOccurrenceEntity
+import de.plmail.core.database.CollectionStateDao
 import de.plmail.core.database.PlMailDatabase
 import de.plmail.core.database.StoreKey
 import de.plmail.jmap.client.HttpRequest
@@ -87,6 +91,68 @@ class CalendarRepositoryTest {
      * The calendars, so a row can carry a colour; the series, so it can carry a title; and the
      * days, which are the only one of the three the server does not simply hand over.
      */
+    /**
+     * The triple calendars of #158. An older plMail named whichever mail account came first
+     * primary, so a device kept a copy under every account that had ever been it. Those copies go
+     * once the account no longer offers calendars; another server's rows are not this one's to
+     * touch.
+     */
+    @Test
+    fun `rows under an account that offers no calendars are dropped, another server's kept`() =
+        runTest {
+            val stale = StoreKey.account(TEST_SERVER, "2")
+            val elsewhere = StoreKey.account("https://other.example", "1")
+
+            listOf(stale, elsewhere).forEach { key ->
+                val calendarKey = StoreKey.objectKey(key, TEST_CALENDAR_ID)
+                val eventKey = StoreKey.objectKey(key, "e1")
+
+                database
+                    .calendars()
+                    .upsert(listOf(CalendarEntity(calendarKey, key, TEST_CALENDAR_ID)))
+                database
+                    .calendarEvents()
+                    .upsertEvents(
+                        listOf(
+                            CalendarEventEntity(eventKey, key, "e1", calendarKey, TEST_CALENDAR_ID)
+                        )
+                    )
+                database
+                    .calendarEvents()
+                    .upsertOccurrences(
+                        listOf(
+                            CalendarOccurrenceEntity(
+                                "$eventKey@1",
+                                eventKey,
+                                key,
+                                calendarKey,
+                                "2026-08-04",
+                            )
+                        )
+                    )
+                database.collectionStates().set(key, CollectionStateDao.CALENDAR, "s1")
+            }
+
+            val server = FakeCalendarServer(events = seededWeek())
+            calendarStack(database, calendarTransport(server)).refresh(week)
+
+            val held = database.calendars().accountKeys().toSet()
+
+            assertEquals(setOf(testAccountKey, elsewhere), held)
+            assertNull(database.calendarEvents().byUid(StoreKey.objectKey(stale, "e1")))
+            assertTrue(
+                database.calendarEvents().occurrencesBetween("2026-08-04", "2026-08-05").none {
+                    it.accountKey == stale
+                }
+            )
+            assertNull(database.collectionStates().get(stale, CollectionStateDao.CALENDAR))
+            assertNotNull(database.calendarEvents().byUid(StoreKey.objectKey(elsewhere, "e1")))
+            assertEquals(
+                "s1",
+                database.collectionStates().get(elsewhere, CollectionStateDao.CALENDAR),
+            )
+        }
+
     @Test
     fun `a window refresh writes calendars, series and the days they fall on`() = runTest {
         val server = FakeCalendarServer(events = seededWeek())
