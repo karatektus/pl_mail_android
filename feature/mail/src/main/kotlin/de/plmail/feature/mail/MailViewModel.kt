@@ -604,15 +604,28 @@ constructor(
         // them.
         // Built again when the accounts of the unified inbox on screen change,
         // because its pager was built over the old ones.
-        combine(shownFeed, inboxTabs.wantsTabs, members) { view, wants, members ->
-                Triple(view, wants, view.inbox?.let { members[it] })
+        // And when an account's Inbox binding arrives (#115): every inbox list
+        // leaves out an account without one, and the pager on screen was built
+        // without it. Only for the inbox lists, which are the ones it changes.
+        combine(shownFeed, inboxTabs.wantsTabs, members, feed.inboxBound) {
+                view,
+                wants,
+                members,
+                bound ->
+                PagerKey(
+                    view,
+                    wants,
+                    view.inbox?.let { members[it] },
+                    bound.takeIf { view !is MailView.Labelled },
+                )
             }
             .distinctUntilChanged { old, new ->
-                old.first.feedId == new.first.feedId &&
-                    old.second == new.second &&
-                    old.third == new.third
+                old.view.feedId == new.view.feedId &&
+                    old.wantsTabs == new.wantsTabs &&
+                    old.members == new.members &&
+                    old.inboxBound == new.inboxBound
             }
-            .flatMapLatest { (view, _, _) -> feed.forView(view) }
+            .flatMapLatest { feed.forView(it.view) }
             .cachedIn(viewModelScope)
 
     /**
@@ -690,3 +703,11 @@ constructor(
         const val STOP_TIMEOUT_MILLIS = 5_000L
     }
 }
+
+/** What the list on screen was built from; a change to any of it builds the list again. */
+private data class PagerKey(
+    val view: MailView,
+    val wantsTabs: Boolean,
+    val members: Set<String>?,
+    val inboxBound: Set<String>?,
+)
