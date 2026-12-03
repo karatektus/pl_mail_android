@@ -117,6 +117,16 @@ class LauncherIconScreenshotTest {
         capture("icon-calendar", R.drawable.ic_launcher_calendar_foreground)
     }
 
+    @Test
+    fun tasks() {
+        capture("icon-tasks", R.drawable.ic_launcher_tasks_foreground)
+    }
+
+    @Test
+    fun contacts() {
+        capture("icon-contacts", R.drawable.ic_launcher_contacts_foreground)
+    }
+
     /** Flat: one colour, seven strokes. The control. See the class docblock. */
     @Test
     fun `mail in product blue`() {

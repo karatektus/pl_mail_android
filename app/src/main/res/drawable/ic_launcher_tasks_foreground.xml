@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The tasks app's mark: a ticked box, in the calendar icon's language.
+
+  Everything but the geometry is ic_launcher_calendar_foreground's, and that
+  file explains the coordinate system, the safe circle and the colours: the
+  same 48 unit design square scaled by 1.2 about (29.5, 24), the same 5.5
+  stroke with round caps and joins, the same berry ramp. The box takes the
+  deepest violet as the calendar's page does, and the tick the warm end.
+
+  The safe circle, redone for this art as that file asks: every painted
+  centreline must sit within 24.75 of (29.5, 24). The furthest are the rounded
+  corners of the box, about 21.2 out at the middle of each curve. The box is
+  square and as wide as the calendar's page is tall plus its rings, so the two
+  marks sit at the same weight side by side.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <group
+        android:scaleX="1.2"
+        android:scaleY="1.2"
+        android:translateX="18.6"
+        android:translateY="25.2">
+
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M19,7.5 L40,7.5 Q46,7.5 46,13.5 L46,34.5 Q46,40.5 40,40.5 L19,40.5 Q13,40.5 13,34.5 L13,13.5 Q13,7.5 19,7.5 Z"
+            android:strokeColor="#6d28d9"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="5.5" />
+
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M20.5,24.5 L27,31 L38.5,17"
+            android:strokeColor="#db2777"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="5.5" />
+
+    </group>
+
+</vector>

@@ -337,6 +337,58 @@
         </activity-alias>
 
         <!--
+          Tasks and contacts as their own apps, built exactly as the calendar
+          is above and for every reason given there: an activity to own a task
+          of its own (an alias cannot carry taskAffinity or launchMode), an
+          alias over it to carry the icon, the label and the enabled flag the
+          settings toggle writes, off until the user asks. Their own affinities,
+          so the three never share a task with each other either.
+        -->
+        <activity
+            android:name=".TasksActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity=":tasks"
+            android:theme="@style/Theme.PlMail"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity-alias
+            android:name=".TasksLauncher"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_tasks"
+            android:label="@string/tasks_app_name"
+            android:roundIcon="@mipmap/ic_launcher_tasks_round"
+            android:targetActivity=".TasksActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity
+            android:name=".ContactsActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity=":contacts"
+            android:theme="@style/Theme.PlMail"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity-alias
+            android:name=".ContactsLauncher"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_contacts"
+            android:label="@string/contacts_app_name"
+            android:roundIcon="@mipmap/ic_launcher_contacts_round"
+            android:targetActivity=".ContactsActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!--
           THE LAUNCHER ICON, one alias per icon the user can pick.
 
           The user picks the icon on the web in two steps: a motif — the pl

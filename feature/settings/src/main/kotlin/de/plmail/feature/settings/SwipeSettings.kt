@@ -55,9 +55,9 @@ import kotlinx.coroutines.launch
 /**
  * What a swipe on a list row does.
  *
- * Its own view model for the reason [CalendarLauncherViewModel] gives: everything
- * [AppearanceViewModel] holds is an appearance that can follow the account, and this is a habit of
- * one hand on one device that must not.
+ * Its own view model for the reason [SeparateAppsViewModel] gives: everything [AppearanceViewModel]
+ * holds is an appearance that can follow the account, and this is a habit of one hand on one device
+ * that must not.
  */
 @HiltViewModel
 class SwipeSettingsViewModel @Inject constructor(private val swipes: SwipeActionsRepository) :

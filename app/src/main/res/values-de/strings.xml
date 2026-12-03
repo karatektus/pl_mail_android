@@ -8,6 +8,8 @@
     -->
 
     <string name="calendar_app_name">plMail Kalender</string>
+    <string name="tasks_app_name">plMail Aufgaben</string>
+    <string name="contacts_app_name">plMail Kontakte</string>
     <string name="unlock_title">Verschlüsselte Mails öffnen</string>
     <string name="unlock_subtitle">Bestätige, dass du es bist, um deine Schlüssel auf diesem Gerät zu nutzen</string>
 </resources>

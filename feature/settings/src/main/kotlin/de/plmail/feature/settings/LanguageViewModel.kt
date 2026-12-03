@@ -13,7 +13,7 @@ import javax.inject.Inject
  * The language the app is drawn in.
  *
  * **Its own view model rather than a field on [AppearanceViewModel]**, and the reason is the same
- * one [CalendarLauncherViewModel] gives: everything the appearance view model holds is an account
+ * one [SeparateAppsViewModel] gives: everything the appearance view model holds is an account
  * preference that arrives from the server and goes back to every device, and this is a fact about
  * *this* phone that is never sent anywhere. Putting a value that cannot sync inside the object
  * whose whole contract is that it does is how the two eventually get confused for each other.
@@ -60,8 +60,8 @@ class LanguageViewModel @Inject constructor(private val languages: AppLanguages)
      * Writes and re-reads, rather than assuming the write took.
      *
      * The same rule the appearance controls follow — write immediately, no apply button — with the
-     * difference [CalendarLauncherViewModel.setEnabled] names: what is written goes to the system,
-     * so what is shown afterwards is the system's answer and not the request.
+     * difference [SeparateAppsViewModel.setEnabled] names: what is written goes to the system, so
+     * what is shown afterwards is the system's answer and not the request.
      */
     fun choose(language: AppLanguage) {
         languages.choose(language)

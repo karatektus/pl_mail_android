@@ -130,8 +130,8 @@ android {
      * Needed by the launcher-icon suites, and for two separate reasons.
      *
      * Robolectric cannot answer anything about a component without the real resources behind it,
-     * and `CalendarLauncherManifestTest` needs something else again: the **merged** manifest, which
-     * is the only artefact where the alias, the activity it targets and the affinity that separates
+     * and `SeparateAppManifestTest` needs something else again: the **merged** manifest, which is
+     * the only artefact where the alias, the activity it targets and the affinity that separates
      * their tasks exist together. Switching this on is what makes AGP write the
      * `com.android.tools.test_config.properties` that names the path to it, and that file is how
      * the test finds it without hard-coding a build directory that changes with the variant.
