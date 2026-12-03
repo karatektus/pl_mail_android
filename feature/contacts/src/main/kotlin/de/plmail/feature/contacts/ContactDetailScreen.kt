@@ -91,6 +91,8 @@ internal fun ContactDetailScreen(
     onDelete: () -> Unit,
     onWrite: (String) -> Unit,
     onLoadReferences: () -> Unit,
+    /** Opens one of the contact's emails; null when this host cannot show mail. */
+    onOpenMail: ((emailId: String) -> Unit)? = null,
 ) {
     val theme = PlMailTheme.values
     val context = LocalContext.current
@@ -242,7 +244,7 @@ internal fun ContactDetailScreen(
                 )
             }
 
-            References(references)
+            References(references, onOpenMail)
         }
     }
 
@@ -344,8 +346,9 @@ private fun Line(
 
 /** The mail exchanged with them, newest first, as the web's contact page lists it. */
 @Composable
-private fun References(references: List<ReferenceEmail>?) {
+private fun References(references: List<ReferenceEmail>?, onOpen: ((String) -> Unit)?) {
     val theme = PlMailTheme.values
+    val openLabel = stringResource(R.string.contacts_mail_open)
 
     PlMailDivider()
     Text(
@@ -371,6 +374,10 @@ private fun References(references: List<ReferenceEmail>?) {
                 Column(
                     modifier =
                         Modifier.fillMaxWidth()
+                            .let {
+                                if (onOpen == null) it
+                                else it.clickable(onClickLabel = openLabel) { onOpen(mail.id) }
+                            }
                             .padding(
                                 horizontal = theme.spacing.gutter,
                                 vertical = theme.spacing.small,

@@ -118,4 +118,6 @@
     <string name="contacts_section_people">Person</string>
     <string name="contacts_section_work">Work</string>
     <string name="contacts_section_address">Address</string>
+    <string name="contacts_mail_open">Open message</string>
+    <string name="contacts_mail_gone">This message is no longer there.</string>
 </resources>
