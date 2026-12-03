@@ -245,6 +245,65 @@ class DeltaSyncTest {
         assertTrue(asked.single().contains("EmailSubmission/changes"), asked.toString())
     }
 
+    /**
+     * #131: a conversation moved into one of the reader's tabs on the web. The server records the
+     * Thread alone, so `Email/changes` is empty — and the shared check used to call that quiet,
+     * step the thread cursor over the move and leave the conversation in Primary for good.
+     */
+    @Test
+    fun `a conversation moved between tabs on the web leaves Primary`() = runTest {
+        database.seedAccount(emailState = "s5", threadState = "h5")
+        database.seedInbox()
+        database.seedTabs(own = listOf("c12" to "Shipping"))
+        database.seedThread("t1", category = "primary", inboxTab = "primary")
+        database.emails().upsert(listOf(cached("10", preview = "Your parcel is on its way")))
+        database.seedCursor(MailCategory.PRIMARY.feedId)
+        database.seedEntry(MailCategory.PRIMARY.feedId, "t1")
+
+        val transport = RecordingTransport { request ->
+            val asked = request.body?.decodeToString().orEmpty()
+            val body =
+                when {
+                    request.url.endsWith("/.well-known/jmap") -> TEST_SESSION
+                    asked.contains("Thread/get") ->
+                        """
+                        {"sessionState":"s","methodResponses":[
+                          ["Thread/get",
+                           {"accountId":"$TEST_ACCOUNT_ID","state":"h6","list":[
+                             {"id":"t1","emailIds":["10"],"category":"primary",
+                              "inboxTab":"c12"}],"notFound":[]},"c0"],
+                          ["Email/get",
+                           {"accountId":"$TEST_ACCOUNT_ID","state":"s5","list":[
+                             {"id":"10","threadId":"t1","receivedAt":"2026-08-01T10:00:00Z",
+                              "preview":"Your parcel is on its way",
+                              "mailboxIds":{"$INBOX_MAILBOX_ID":true}}]},"c1"]]}
+                        """
+                    else ->
+                        """
+                        {"sessionState":"s","methodResponses":[
+                          ["Email/changes",
+                           {"accountId":"$TEST_ACCOUNT_ID","oldState":"s5","newState":"s5",
+                            "hasMoreChanges":false,"created":[],"updated":[],"destroyed":[]},"c0"],
+                          ["Thread/changes",
+                           {"accountId":"$TEST_ACCOUNT_ID","oldState":"h5","newState":"h6",
+                            "hasMoreChanges":false,"created":[],"updated":["t1"],
+                            "destroyed":[]},"c1"],
+                          ["EmailSubmission/changes",
+                           {"accountId":"$TEST_ACCOUNT_ID","oldState":"0","newState":"q1",
+                            "hasMoreChanges":false,"created":[],"updated":[],"destroyed":[]},"c2"]]}
+                        """
+                }
+
+            HttpResponse(200, mapOf("Content-Type" to "application/json"), body.encodeToByteArray())
+        }
+
+        syncStack(database, transport).syncAll()
+
+        val row = assertNotNull(database.threads().byUid(StoreKey.objectKey(testAccountKey, "t1")))
+        assertEquals("c12", row.inboxTab)
+        assertEquals(emptyList(), database.entryIds(MailCategory.PRIMARY.feedId))
+    }
+
     /** No cursor yet: the account was paged before there was one, and syncs as it always did. */
     @Test
     fun `without a thread cursor only Email changes is asked`() = runTest {
