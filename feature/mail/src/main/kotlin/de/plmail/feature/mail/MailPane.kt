@@ -92,6 +92,8 @@ fun MailPane(
     var selectedSubject by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedAccount by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedThread by rememberSaveable { mutableStateOf<String?>(null) }
+    // The email an email row stands for (#106), null for a conversation's row.
+    var selectedEmail by rememberSaveable { mutableStateOf<String?>(null) }
 
     // Which way the reader last moved: +1 to the next conversation, -1 to the
     // previous, 0 for one opened any other way. Only the arrival animation reads
@@ -110,6 +112,7 @@ fun MailPane(
         selectedSubject = row.subject
         selectedAccount = row.accountKey
         selectedThread = row.threadId
+        selectedEmail = row.rowEmailId
     }
 
     // Both panes act on mail, and neither is on screen for the whole life of
@@ -151,6 +154,7 @@ fun MailPane(
             selectedSubject = null
             selectedAccount = target.accountKey
             selectedThread = target.threadId
+            selectedEmail = null
 
             navigator.navigateTo(ListDetailPaneScaffoldRole.Detail)
             onThreadOpened()
@@ -168,6 +172,7 @@ fun MailPane(
         close(navigator, scope) {
             selectedAccount = null
             selectedThread = null
+            selectedEmail = null
             selectedSubject = null
             selectedUid = null
         }
@@ -282,10 +287,11 @@ fun MailPane(
                                     onSenderContact = onSenderContact,
                                     fromBin = view.browsedLabel?.role == TRASH_ROLE,
                                     canPin = pinsOffered,
+                                    emailId = selectedEmail,
                                     onAction = { action ->
                                         viewModel.apply(
                                             action,
-                                            listOf(ActionTarget(account, thread)),
+                                            listOf(ActionTarget(account, thread, selectedEmail)),
                                         )
 
                                         // Archiving, trashing, marking spam and snoozing all
@@ -298,7 +304,7 @@ fun MailPane(
                                     },
                                     onLabel = {
                                         viewModel.openLabelSheet(
-                                            listOf(ActionTarget(account, thread))
+                                            listOf(ActionTarget(account, thread, selectedEmail))
                                         )
                                     },
                                     onOpenLabel = { label ->
@@ -311,7 +317,7 @@ fun MailPane(
                                     onMove = {
                                         viewModel.openMoveSheet(
                                             view,
-                                            listOf(ActionTarget(account, thread)),
+                                            listOf(ActionTarget(account, thread, selectedEmail)),
                                         )
                                     },
                                     // Only where there is a list to go back *to*. On a

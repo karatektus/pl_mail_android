@@ -59,7 +59,10 @@ class MailRepository @Inject constructor(private val database: PlMailDatabase) {
                     ?.toEntity(server, id.value, sortIndex = index)
                     // A user-level answer, written onto every account so each path
                     // that has an account in hand has it too.
-                    ?.copy(wantsInboxTabs = session.wantsInboxTabs)
+                    ?.copy(
+                        wantsInboxTabs = session.wantsInboxTabs,
+                        conversationView = session.conversationView,
+                    )
             }
 
         return database.withTransaction {
@@ -87,11 +90,21 @@ class MailRepository @Inject constructor(private val database: PlMailDatabase) {
 
             database.accounts().deleteMissing(accounts.map { it.uid })
 
+            // Conversations or single emails (#106): every list of an account that switched
+            // holds rows of the other kind, so all of them are emptied and paged again.
+            val switchedView = accounts.filter { fresh ->
+                existing[fresh.uid]?.let { it.conversationView != fresh.conversationView } == true
+            }
+
+            switchedView.forEach { account -> database.feed().clearAccount(account.uid) }
+
             accounts
                 .filter { fresh ->
                     existing[fresh.uid]?.let { it.wantsInboxTabs != fresh.wantsInboxTabs } == true
                 }
                 .map { it.uid }
+                .plus(switchedView.map { it.uid })
+                .distinct()
         }
     }
 
@@ -496,7 +509,7 @@ private fun isBinned(mailboxIds: Collection<String>, bin: String?, inbox: String
  * Projected in SQL and assembled here rather than loading whole `MailboxEntity` rows: this runs on
  * the write path of every synced page, and the only two columns it needs are the two it selects.
  */
-private suspend fun MailboxDao.bindingKeys(accountKey: String): Map<String, String> =
+internal suspend fun MailboxDao.bindingKeys(accountKey: String): Map<String, String> =
     bindingKeyRows(accountKey).associate { it.mailboxId to it.labelKey }
 
 private const val TRASH_ROLE = "trash"

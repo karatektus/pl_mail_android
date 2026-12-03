@@ -229,6 +229,15 @@ constructor(
             targets.forEach { target ->
                 val threadUid = StoreKey.objectKey(target.accountKey, target.threadId)
 
+                // A row that is one email (#106): the action is that email's alone, here as
+                // on the server. Mark-read from the reader names an email too, and is the one
+                // case the conversation's own handling below already does per email.
+                val emailId = target.emailId
+                if (emailId != null && action !is MailAction.MarkRead) {
+                    applyToEmail(action, target, emailId, threadUid)
+                    return@forEach
+                }
+
                 when (action) {
                     MailAction.Archive ->
                         database.clearFromInboxLists(target.accountKey, target.threadId)
@@ -257,9 +266,14 @@ constructor(
                             database.emails().inThread(target.accountKey, target.threadId)
                         val changed =
                             if (action.pinned) {
-                                listOfNotNull(pinTarget(messages)?.takeIf { !it.isPinned }).map {
-                                    it.copy(isPinned = true)
-                                }
+                                listOfNotNull(
+                                        pinTarget(messages, ownMail(target.accountKey))?.takeIf {
+                                            !it.isPinned
+                                        }
+                                    )
+                                    .map {
+                                        it.copy(isPinned = true)
+                                    }
                             } else {
                                 messages.filter { it.isPinned }.map { it.copy(isPinned = false) }
                             }
@@ -434,6 +448,139 @@ constructor(
      * and swiping it again did nothing visible. The unified inbox was cleared because it was the
      * only list that existed when this was written; the tabs arrived afterwards.
      */
+    /**
+     * The local half of [action] on one email's row (#106), where the user reads mail as single
+     * emails: that email's flags and mailboxes, and its rows, leaving the rest of its conversation
+     * where it is. Snooze and tabs belong to the conversation on the server too, so those still
+     * move all of it.
+     */
+    private suspend fun applyToEmail(
+        action: MailAction,
+        target: ActionTarget,
+        emailId: String,
+        threadUid: String,
+    ) {
+        val messages = database.emails().inThread(target.accountKey, target.threadId)
+        val email = messages.firstOrNull { it.emailId == emailId }
+
+        suspend fun change(transform: (EmailEntity) -> EmailEntity) {
+            email?.let { database.emails().upsert(listOf(transform(it))) }
+        }
+
+        when (action) {
+            MailAction.Archive -> database.clearEmailFromInboxLists(target.accountKey, emailId)
+
+            MailAction.Trash,
+            MailAction.MarkSpam -> database.feed().clearEmailEverywhere(target.accountKey, emailId)
+
+            MailAction.MoveToInbox -> restoreEmailToInbox(target, emailId, threadUid)
+
+            is MailAction.Star -> {
+                change { it.copy(isFlagged = action.flagged) }
+                database
+                    .threads()
+                    .setFlagged(
+                        threadUid,
+                        messages.any {
+                            if (it.emailId == emailId) action.flagged else it.isFlagged
+                        },
+                    )
+            }
+
+            is MailAction.Pin -> {
+                change { it.copy(isPinned = action.pinned) }
+                database
+                    .threads()
+                    .setPinned(
+                        threadUid,
+                        messages.any { if (it.emailId == emailId) action.pinned else it.isPinned },
+                    )
+            }
+
+            is MailAction.MarkRead -> Unit
+
+            is MailAction.SetLabel -> {
+                val binding = action.label.bindings.bindingIn(target.accountKey) ?: return
+
+                change { it.withBinding(binding, action.applied) }
+
+                if (!action.applied) {
+                    database.feed().clearEmail(action.label.feedId, target.accountKey, emailId)
+                }
+
+                mail.refreshLabelsOf(target.accountKey, target.threadId)
+            }
+
+            is MailAction.MoveTo -> {
+                val joining = moveBinding(action.target, target.accountKey)
+                val left = moveBinding(action.leaving, target.accountKey).takeIf { it != joining }
+
+                change { message ->
+                    val joined = joining?.let { message.withBinding(it, true) } ?: message
+                    left?.let { joined.withBinding(it, false) } ?: joined
+                }
+
+                val leaving = action.leaving
+
+                if (leaving == null || leaving.isInbox) {
+                    database.clearEmailFromInboxLists(target.accountKey, emailId)
+                } else {
+                    database.feed().clearEmail(leaving.feedId, target.accountKey, emailId)
+                }
+
+                if (action.target.let { it == null || it.isInbox }) {
+                    restoreEmailToInbox(target, emailId, threadUid)
+                }
+
+                mail.refreshLabelsOf(target.accountKey, target.threadId)
+            }
+
+            // The conversation's, on the server as here: every email of it leaves the inbox.
+            is MailAction.Snooze -> {
+                database.threads().setSnoozedUntil(threadUid, action.until)
+
+                if (action.until != null) {
+                    database.clearFromInboxLists(target.accountKey, target.threadId)
+                } else {
+                    restoreEmailToInbox(target, emailId, threadUid)
+                    snoozedFeedId(target.accountKey)?.let {
+                        database
+                            .feed()
+                            .clearThreadFrom(
+                                accountKey = target.accountKey,
+                                threadId = target.threadId,
+                                feedIds = listOf(it),
+                                prefix = NO_PREFIX,
+                            )
+                    }
+                }
+            }
+
+            is MailAction.MoveToTab -> database.threads().setInboxTab(threadUid, action.tab)
+        }
+    }
+
+    /** [restoreToInbox] for one email's row (#106). */
+    private suspend fun restoreEmailToInbox(
+        target: ActionTarget,
+        emailId: String,
+        threadUid: String,
+    ) {
+        val thread = database.threads().byUid(threadUid) ?: return
+        val sortDate =
+            database
+                .emails()
+                .inThread(target.accountKey, target.threadId)
+                .firstOrNull { it.emailId == emailId }
+                ?.receivedAt ?: thread.latestReceivedAt
+
+        val feeds =
+            listOf(Feed.UNIFIED_INBOX.id) +
+                tabFeedOf(thread)?.let { withInboxCopies(thread.accountKey, it) }.orEmpty()
+
+        database.feed().upsertEntries(feeds.map { emailEntry(it, thread, emailId, sortDate) })
+    }
+
     private suspend fun clearFromInbox(threadUid: String) {
         database.feed().clearThread(Feed.UNIFIED_INBOX.id, threadUid)
 
@@ -518,6 +665,12 @@ constructor(
             threadId = target.threadId,
             emailId = target.threadId,
         )
+
+    /** The account's Sent and Drafts mailboxes, which a conversation's pin never goes on (#105). */
+    private suspend fun ownMail(accountKey: String): Set<String> =
+        listOf(SENT_ROLE, DRAFTS_ROLE)
+            .mapNotNull { database.mailboxes().byRole(accountKey, it)?.mailboxId }
+            .toSet()
 
     /** Where this account's snoozed mail is listed, or null if it has never snoozed anything. */
     private suspend fun snoozedFeedId(accountKey: String): String? =
@@ -676,7 +829,8 @@ constructor(
                                         pinTarget(
                                                 database
                                                     .emails()
-                                                    .inThread(target.accountKey, target.threadId)
+                                                    .inThread(target.accountKey, target.threadId),
+                                                ownMail(target.accountKey),
                                             )
                                             ?.emailId ?: members[target.threadId]?.lastOrNull()
                                     )
@@ -973,6 +1127,8 @@ constructor(
     private companion object {
         /** The role plMail gives the mailbox a snoozed conversation waits in. */
         const val SNOOZED_ROLE = "snoozed"
+        const val SENT_ROLE = "sent"
+        const val DRAFTS_ROLE = "drafts"
 
         /** Spam, by the role JMAP gives it. */
         const val JUNK_ROLE = "junk"
@@ -1031,9 +1187,35 @@ internal suspend fun PlMailDatabase.clearFromInboxLists(accountKey: String, thre
         )
 }
 
+/** [clearFromInboxLists] for one email's rows (#106), where a list shows one row per email. */
+internal suspend fun PlMailDatabase.clearEmailFromInboxLists(accountKey: String, emailId: String) {
+    feed()
+        .clearEmailFrom(
+            accountKey = accountKey,
+            emailId = emailId,
+            feedIds = listOf(Feed.UNIFIED_INBOX.id) + MailCategory.entries.map { it.feedId },
+            prefix = TAB_FEED_PREFIX,
+        )
+
+    // Every unified inbox's own list is an inbox list.
+    feed()
+        .clearEmailFrom(
+            accountKey = accountKey,
+            emailId = emailId,
+            feedIds = emptyList(),
+            prefix = INBOX_SCOPE_PREFIX,
+        )
+}
+
 /**
- * The email a conversation's pin goes on (#105): its newest that is not a draft, as the server puts
- * a conversation's pin on its newest received email. Null when the cache holds none of it.
+ * The email a conversation's pin goes on (#105): its newest received email that is not filed in
+ * [ownMail], the account's Sent and Drafts, as the server puts a conversation's pin there. Null
+ * when the cache holds none of it.
  */
-internal fun pinTarget(messages: List<EmailEntity>): EmailEntity? =
-    messages.filter { !it.isDraft }.maxByOrNull { it.receivedAt ?: Long.MIN_VALUE }
+internal fun pinTarget(messages: List<EmailEntity>, ownMail: Set<String>): EmailEntity? =
+    messages
+        .filter { email -> !email.isDraft && email.mailboxIds.splitIds().none { it in ownMail } }
+        .maxByOrNull { it.receivedAt ?: Long.MIN_VALUE }
+
+/** A `LIKE` prefix no list id starts with, for the scoped removals that name their lists. */
+private const val NO_PREFIX = "\u0000"

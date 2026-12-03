@@ -96,7 +96,7 @@ internal fun labelFeedId(key: String): String = "label.$key"
  * the user expressed on the web rather than an oddity to work around — showing it anyway would mean
  * the phone and the web disagree about a list they curated themselves.
  */
-fun List<MailboxEntity>.asLabels(): List<Label> {
+fun List<MailboxEntity>.asLabels(inEmails: Boolean = false): List<Label> {
     // Built once over *every* row, including the unsubscribed ones, because a
     // visible label may hang under a hidden parent and still needs its path.
     val byUid = associateBy { it.uid }
@@ -120,7 +120,7 @@ fun List<MailboxEntity>.asLabels(): List<Label> {
                 // Summed, because the row is one row: two accounts each holding
                 // four unread in the same label is eight unread to the person
                 // reading it.
-                unreadThreads = bindings.sumOf { it.unreadThreads },
+                unreadThreads = bindings.sumOf { it.unreadShown(inEmails) },
                 totalThreads = bindings.sumOf { it.totalThreads },
                 mayRename = primary.mayRename,
                 mayDelete = primary.mayDelete,

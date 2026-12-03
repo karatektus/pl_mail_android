@@ -37,7 +37,14 @@ constructor(
 ) : KnownLabels {
 
     /** Every label the user has, collapsed across accounts and in sidebar order. */
-    fun observeLabels(): Flow<List<Label>> = database.mailboxes().observeAll().map { it.asLabels() }
+    fun observeLabels(): Flow<List<Label>> =
+        combine(database.mailboxes().observeAll(), database.accounts().observeAll()) {
+                mailboxes,
+                accounts ->
+                // Counted in emails where the user reads single emails (#106).
+                mailboxes.asLabels(inEmails = accounts.inEmails())
+            }
+            .distinctUntilChanged()
 
     /**
      * Whether this server classifies mail into inbox categories, so far as this device can tell.

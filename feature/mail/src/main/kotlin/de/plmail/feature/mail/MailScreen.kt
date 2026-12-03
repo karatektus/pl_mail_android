@@ -1162,7 +1162,8 @@ private fun SelectionBar(
 
 /** One conversation as an action target. */
 private fun ThreadEntity.target(): ActionTarget =
-    ActionTarget(accountKey = accountKey, threadId = threadId)
+    // An email row's actions are that email's alone (#106).
+    ActionTarget(accountKey = accountKey, threadId = threadId, emailId = rowEmailId)
 
 /**
  * The selected conversations, resolved from what Paging currently holds.

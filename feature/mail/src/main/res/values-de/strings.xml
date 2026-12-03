@@ -278,4 +278,9 @@
         <item quantity="one">Du hast schon %1$d angeheftete Unterhaltung. Angeheftete Unterhaltungen bleiben oben in jeder Liste, in der sie sind.</item>
         <item quantity="other">Du hast schon %1$d angeheftete Unterhaltungen. Angeheftete Unterhaltungen bleiben oben in jeder Liste, in der sie sind.</item>
     </plurals>
+    <!-- One email of a conversation, opened from a list of single emails (#106). -->
+    <plurals name="reader_whole_conversation">
+        <item quantity="one">Ganze Unterhaltung zeigen (%1$d weitere)</item>
+        <item quantity="other">Ganze Unterhaltung zeigen (%1$d weitere)</item>
+    </plurals>
 </resources>

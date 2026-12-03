@@ -62,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -115,6 +116,11 @@ fun ReaderScreen(
     fromBin: Boolean = false,
     /** Whether the server offers pins (#105); the pin button is hidden without them. */
     canPin: Boolean = false,
+    /**
+     * Opened from a list of single emails (#106): this email alone, with a way to the whole
+     * conversation. Null shows the conversation.
+     */
+    emailId: String? = null,
     /** Null where the list is already on screen beside this, and there is nothing to go back to. */
     onBack: (() -> Unit)? = null,
     /**
@@ -183,8 +189,8 @@ fun ReaderScreen(
     val context = LocalContext.current
     val snackbars = remember { SnackbarHostState() }
 
-    LaunchedEffect(accountKey, threadId, fromBin) {
-        viewModel.open(accountKey, threadId, subject, fromBin)
+    LaunchedEffect(accountKey, threadId, fromBin, emailId) {
+        viewModel.open(accountKey, threadId, subject, fromBin, emailId)
     }
 
     // The attachment the save picker is currently being opened for. Held here
@@ -318,6 +324,25 @@ fun ReaderScreen(
                     )
                 }
 
+                // Opened as one email of a list of single emails (#106): the rest of
+                // its conversation is a tap away.
+                if (state.hiddenCount > 0) {
+                    item(key = WHOLE_CONVERSATION_KEY) {
+                        TextButton(
+                            onClick = viewModel::showWholeConversation,
+                            modifier = Modifier.padding(horizontal = PlMailTheme.spacing.small),
+                        ) {
+                            Text(
+                                pluralStringResource(
+                                    R.plurals.reader_whole_conversation,
+                                    state.hiddenCount,
+                                    state.hiddenCount,
+                                )
+                            )
+                        }
+                    }
+                }
+
                 entries.forEach { entry ->
                     when (entry) {
                         is FoldSegment.Folded ->
@@ -375,6 +400,8 @@ fun ReaderScreen(
 }
 
 /** The subject row's key in the reader's list, which no message uid can collide with. */
+private const val WHOLE_CONVERSATION_KEY = "whole-conversation"
+
 private const val SUBJECT_KEY = "reader:subject"
 
 /**

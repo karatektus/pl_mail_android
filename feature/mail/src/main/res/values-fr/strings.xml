@@ -278,4 +278,10 @@
         <item quantity="many">Vous avez déjà %1$d épingles. Les conversations épinglées restent en haut de chaque liste où elles se trouvent.</item>
         <item quantity="other">Vous avez déjà %1$d épingles. Les conversations épinglées restent en haut de chaque liste où elles se trouvent.</item>
     </plurals>
+    <!-- One email of a conversation, opened from a list of single emails (#106). -->
+    <plurals name="reader_whole_conversation">
+        <item quantity="one">Afficher toute la conversation (%1$d de plus)</item>
+        <item quantity="many">Afficher toute la conversation (%1$d de plus)</item>
+        <item quantity="other">Afficher toute la conversation (%1$d de plus)</item>
+    </plurals>
 </resources>

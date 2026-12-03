@@ -16,6 +16,8 @@ data class FeedRow(
     val id: String,
     val threadId: String,
     val sortDate: Long,
+    /** A row for this one email rather than its conversation (#106): [id] is the email. */
+    val isEmail: Boolean = false,
 )
 
 /** A page of rows from one account, newest first. */

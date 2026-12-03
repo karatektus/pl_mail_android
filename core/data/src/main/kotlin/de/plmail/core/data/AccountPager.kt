@@ -72,6 +72,10 @@ class AccountPager(
     ): FeedPage {
         val request = RequestBuilder()
 
+        // The user's list view (#106): one row per conversation unless they
+        // turned that off, and then one per email, each dated by itself.
+        val conversations = client.session().conversationView
+
         val query =
             request.add(
                 EmailQuery(
@@ -81,7 +85,7 @@ class AccountPager(
                     // One row per conversation: this is a thread list, and
                     // without it a chatty thread fills the whole page with
                     // itself.
-                    collapseThreads = true,
+                    collapseThreads = conversations,
                     // Over-fetch by exactly what has to be discarded. Every id
                     // already emitted at the boundary second will come back
                     // again, so asking for `limit` would return a short page
@@ -143,6 +147,7 @@ class AccountPager(
                         id = email.id.value,
                         threadId = email.threadId?.value ?: email.id.value,
                         sortDate = sortDate,
+                        isEmail = !conversations,
                     )
                 }
 

@@ -312,7 +312,9 @@ private fun FeedRow.toEntry(feedId: String): FeedEntryEntity =
         // Keyed on the feed and the thread, so the same conversation appearing
         // in two lists is two rows and re-paging one list replaces its own row
         // rather than duplicating it.
-        uid = "$feedId#${StoreKey.objectKey(accountKey, threadId)}",
+        uid =
+            if (isEmail) emailEntryUid(feedId, accountKey, threadId, id)
+            else "$feedId#${StoreKey.objectKey(accountKey, threadId)}",
         feedId = feedId,
         sortDate = sortDate,
         accountKey = accountKey,
