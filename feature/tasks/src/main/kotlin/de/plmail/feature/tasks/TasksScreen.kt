@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -38,6 +39,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -95,6 +97,51 @@ fun TasksScreen(
     // Back from a list goes to My Day first, as the web's pane does.
     BackHandler(enabled = state.view != TaskView.MyDay) { viewModel.show(TaskView.MyDay) }
 
+    val editor = state.editor
+    if (editor != null) {
+        var discarding by rememberSaveable { mutableStateOf(false) }
+        // Unsaved changes are asked about rather than dropped; nothing changed, it just closes.
+        val leave = { if (editor.isDirty) discarding = true else viewModel.close() }
+
+        BackHandler(onBack = leave)
+
+        TaskEditorScreen(
+            state = editor,
+            snackbars = snackbars,
+            onEdit = viewModel::edit,
+            onClose = leave,
+            onSave = viewModel::save,
+            onDelete = viewModel::delete,
+            onToggleStep = viewModel::setCompleted,
+            onAddStep = viewModel::addStep,
+            onRenameStep = viewModel::renameStep,
+            onDeleteStep = viewModel::deleteStep,
+        )
+
+        if (discarding) {
+            AlertDialog(
+                onDismissRequest = { discarding = false },
+                title = { Text(stringResource(R.string.tasks_editor_discard_title)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            discarding = false
+                            viewModel.close()
+                        }
+                    ) {
+                        Text(stringResource(R.string.tasks_editor_discard))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { discarding = false }) {
+                        Text(stringResource(R.string.tasks_editor_keep_editing))
+                    }
+                },
+            )
+        }
+        return
+    }
+
     TasksContent(
         state = state,
         snackbars = snackbars,
@@ -105,6 +152,7 @@ fun TasksScreen(
         onToggleDone = viewModel::toggleDone,
         onToggleSteps = viewModel::toggleSteps,
         onAdd = viewModel::add,
+        onOpen = viewModel::open,
     )
 }
 
@@ -120,6 +168,7 @@ internal fun TasksContent(
     onToggleDone: () -> Unit,
     onToggleSteps: (TaskEntity) -> Unit,
     onAdd: (String) -> Unit,
+    onOpen: (TaskEntity) -> Unit = {},
 ) {
     val theme = PlMailTheme.values
 
@@ -189,7 +238,7 @@ internal fun TasksContent(
                         }
                     }
                 } else {
-                    TaskSections(state, onToggle, onToggleDone, onToggleSteps)
+                    TaskSections(state, onToggle, onToggleDone, onToggleSteps, onOpen)
                 }
             }
         }
@@ -230,6 +279,7 @@ private fun TaskSections(
     onToggle: (TaskEntity, Boolean) -> Unit,
     onToggleDone: () -> Unit,
     onToggleSteps: (TaskEntity) -> Unit,
+    onOpen: (TaskEntity) -> Unit,
 ) {
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         state.sections.forEach { section ->
@@ -255,6 +305,7 @@ private fun TaskSections(
                     stepsFolded = row.task.uid in state.foldedSteps,
                     onToggle = onToggle,
                     onToggleSteps = onToggleSteps,
+                    onOpen = onOpen,
                 )
             }
         }
@@ -314,9 +365,11 @@ private fun TaskRowItem(
     stepsFolded: Boolean,
     onToggle: (TaskEntity, Boolean) -> Unit,
     onToggleSteps: (TaskEntity) -> Unit,
+    onOpen: (TaskEntity) -> Unit,
 ) {
     val theme = PlMailTheme.values
     val task = row.task
+    val openLabel = stringResource(R.string.tasks_open)
 
     Column {
         Row(
@@ -328,7 +381,12 @@ private fun TaskRowItem(
         ) {
             Tick(task, onToggle)
 
-            Column(modifier = Modifier.weight(1f).padding(vertical = theme.spacing.small)) {
+            Column(
+                modifier =
+                    Modifier.weight(1f)
+                        .clickable(onClickLabel = openLabel) { onOpen(task) }
+                        .padding(vertical = theme.spacing.small)
+            ) {
                 Text(
                     text = task.title,
                     style = MaterialTheme.typography.bodyLarge,
@@ -364,7 +422,12 @@ private fun TaskRowItem(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Tick(step, onToggle)
+                    // A step opens its task: steps are edited there, as on the web.
                     Text(
+                        modifier =
+                            Modifier.weight(1f)
+                                .clickable(onClickLabel = openLabel) { onOpen(task) }
+                                .padding(vertical = theme.spacing.small),
                         text = step.title,
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (step.isDone) theme.colors.inkMuted else theme.colors.inkSoft,

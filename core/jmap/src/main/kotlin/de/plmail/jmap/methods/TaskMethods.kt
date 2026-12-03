@@ -10,6 +10,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -144,6 +145,92 @@ class TaskSet(
         fun progress(completed: Boolean): JsonObject = buildJsonObject {
             put("progress", if (completed) Task.PROGRESS_COMPLETED else Task.PROGRESS_NEEDS_ACTION)
         }
+    }
+}
+
+/**
+ * An update to one task: only the properties named, so a property the app does not show — a start
+ * date, a priority, a custom repeat rule — is never written over by one it does.
+ *
+ * Whole properties, never patch paths: plMail refuses those, and a task's `alerts` and
+ * `recurrenceRule` are small enough to send whole.
+ */
+class TaskPatch {
+    private val fields = linkedMapOf<String, JsonElement>()
+
+    val isEmpty: Boolean
+        get() = fields.isEmpty()
+
+    fun title(title: String) = apply { fields["title"] = JsonPrimitive(title) }
+
+    fun description(text: String) = apply { fields["description"] = JsonPrimitive(text) }
+
+    /**
+     * Due on [day] ("2026-12-03"), at [time] ("09:30") in [zone] when there is one; null [day] for
+     * no due date. A day alone is the draft's midnight with `showWithoutTime`, so it is that day
+     * wherever the reader is.
+     */
+    fun due(day: String?, time: String? = null, zone: String? = null) = apply {
+        when {
+            day == null -> fields["due"] = JsonNull
+            time == null -> {
+                fields["due"] = JsonPrimitive("${day}T00:00:00")
+                fields["showWithoutTime"] = JsonPrimitive(true)
+                fields["timeZone"] = JsonNull
+            }
+            else -> {
+                fields["due"] = JsonPrimitive("${day}T$time:00")
+                fields["showWithoutTime"] = JsonPrimitive(false)
+                fields["timeZone"] = zone?.let(::JsonPrimitive) ?: JsonNull
+            }
+        }
+    }
+
+    /** The one reminder, at a UTC instant ("2026-12-03T08:00:00Z"), or none. */
+    fun remindAt(utc: String?) = apply {
+        fields["alerts"] =
+            if (utc == null) JsonNull
+            else
+                buildJsonObject {
+                    put(
+                        REMINDER,
+                        buildJsonObject {
+                            put("@type", "Alert")
+                            put(
+                                "trigger",
+                                buildJsonObject {
+                                    put("@type", "AbsoluteTrigger")
+                                    put("when", utc)
+                                },
+                            )
+                        },
+                    )
+                }
+    }
+
+    /** One of [Task.REPEATS], or null for no repeat. A custom rule is never written from here. */
+    fun repeat(frequency: String?) = apply {
+        require(frequency == null || frequency in Task.REPEATS) { "not a plain repeat: $frequency" }
+
+        fields["recurrenceRule"] =
+            if (frequency == null) JsonNull
+            else
+                buildJsonObject {
+                    put("@type", "RecurrenceRule")
+                    put("frequency", frequency)
+                }
+    }
+
+    /** Moves the task to another list. */
+    fun list(taskListId: String) = apply {
+        fields["taskListIds"] = buildJsonObject { put(taskListId, true) }
+    }
+
+    fun build(): JsonObject = JsonObject(fields)
+
+    private companion object {
+        /** The id the one alert is written under; the server keeps one reminder and no id. */
+        const val REMINDER = "reminder"
     }
 }
 

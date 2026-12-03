@@ -3,6 +3,7 @@ package de.plmail.feature.tasks
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import de.plmail.core.data.TaskEdit
 import de.plmail.core.data.TaskRefresh
 import de.plmail.core.data.TaskWrite
 import de.plmail.core.data.TasksRepository
@@ -32,6 +33,8 @@ data class TasksUiState(
     val isRefreshing: Boolean = false,
     /** Whether the cache or a refresh has had its say, so "nothing to do" can be told apart. */
     val isLoaded: Boolean = false,
+    /** The task open in the editor, or null for the lists. */
+    val editor: TaskEditorState? = null,
 ) {
     /** The list a quick add lands in: the one on screen, else the default. */
     val addTarget: TaskListEntity?
@@ -46,6 +49,21 @@ data class TasksUiState(
             (view as? TaskView.InList)
                 ?.let { v -> lists.firstOrNull { it.listId == v.listId } }
                 ?.name
+}
+
+/** One task in the editor: as the cache has it, and as the user has changed it so far. */
+data class TaskEditorState(
+    val task: TaskEntity,
+    val steps: List<TaskEntity>,
+    val draft: TaskEdit,
+    /** The lists it can be moved to; empty when it cannot move (a step, a finished entry). */
+    val moveTargets: List<TaskListEntity>,
+    /** A list that mirrors somewhere read-only: shown, not changed. */
+    val isReadOnly: Boolean,
+    val isDirty: Boolean,
+) {
+    val canSave: Boolean
+        get() = isDirty && draft.isValid && !isReadOnly
 }
 
 sealed interface TasksEvent {
@@ -67,6 +85,8 @@ constructor(
     private val folded = MutableStateFlow(emptySet<String>())
     private val refreshing = MutableStateFlow(false)
     private val loaded = MutableStateFlow(false)
+    private val editing = MutableStateFlow<String?>(null)
+    private val draft = MutableStateFlow<TaskEdit?>(null)
 
     private val _events = Channel<TasksEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
@@ -78,8 +98,10 @@ constructor(
             Controls(v, done, fold, busy, ready)
         }
 
+    private val editorInput = combine(editing, draft) { uid, edit -> uid to edit }
+
     val state: StateFlow<TasksUiState> =
-        combine(cache, controls) { (lists, all), c ->
+        combine(cache, controls, editorInput) { (lists, all), c, (uid, edit) ->
                 // A list that went away on the web takes the screen back to My Day.
                 val shown =
                     c.view.takeIf { v ->
@@ -94,6 +116,7 @@ constructor(
                     foldedSteps = c.folded,
                     isRefreshing = c.refreshing,
                     isLoaded = c.loaded || lists.isNotEmpty(),
+                    editor = editorState(uid, edit, lists, all),
                 )
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MILLIS), TasksUiState())
@@ -141,6 +164,87 @@ constructor(
         val dueDay = today().takeIf { state.value.view == TaskView.MyDay }
 
         viewModelScope.launch { report(tasks.add(title, target.listId, dueDay = dueDay)) }
+    }
+
+    /** Opens [task] in the editor, a step's task when a step is tapped. */
+    fun open(task: TaskEntity) {
+        editing.value = task.uid
+        draft.value = TaskEdit.of(task, clock.zone)
+    }
+
+    fun edit(change: (TaskEdit) -> TaskEdit) {
+        draft.update { it?.let(change) }
+    }
+
+    /** Closes the editor without saving. */
+    fun close() {
+        editing.value = null
+        draft.value = null
+    }
+
+    /**
+     * Saves and closes. The list shows the change at once; a refusal comes back as a message and
+     * the refresh puts the task back as the server has it.
+     */
+    fun save() {
+        val editor = state.value.editor ?: return
+        if (!editor.canSave) return
+        close()
+
+        viewModelScope.launch { report(tasks.save(editor.task, editor.draft, clock.zone)) }
+    }
+
+    /** Deletes the open task, and its steps with it. */
+    fun delete() {
+        val editor = state.value.editor ?: return
+        if (editor.isReadOnly) return
+        close()
+
+        viewModelScope.launch { report(tasks.delete(editor.task)) }
+    }
+
+    /** A step added to the open task: saved at once, as on the web. */
+    fun addStep(title: String) {
+        val task = state.value.editor?.task ?: return
+        val list = task.listId ?: return
+        if (title.isBlank()) return
+
+        viewModelScope.launch { report(tasks.add(title, list, parentId = task.taskId)) }
+    }
+
+    fun renameStep(step: TaskEntity, title: String) {
+        viewModelScope.launch { report(tasks.rename(step, title)) }
+    }
+
+    fun deleteStep(step: TaskEntity) {
+        viewModelScope.launch { report(tasks.delete(step)) }
+    }
+
+    /**
+     * The editor's state, or null when nothing is open or the task has gone — deleted on the web,
+     * or left behind by a refresh — which closes the editor rather than editing a ghost.
+     */
+    private fun editorState(
+        uid: String?,
+        edit: TaskEdit?,
+        lists: List<TaskListEntity>,
+        all: List<TaskEntity>,
+    ): TaskEditorState? {
+        val task = all.firstOrNull { it.uid == uid } ?: return null
+        val draft = edit ?: return null
+        val list = lists.firstOrNull { it.listId == task.listId }
+        val movable = task.parentId == null && task.occurrenceOf == null
+
+        return TaskEditorState(
+            task = task,
+            steps =
+                all.filter { it.parentId == task.taskId && it.accountKey == task.accountKey }
+                    .sortedWith(compareBy({ it.sortOrder }, { it.title })),
+            draft = draft,
+            moveTargets = if (movable) lists.filter { it.mayWrite } else emptyList(),
+            isReadOnly = list?.mayWrite == false,
+            isDirty = !draft.patchFor(task, clock.zone).isEmpty,
+        )
     }
 
     private suspend fun report(outcome: TaskWrite) {

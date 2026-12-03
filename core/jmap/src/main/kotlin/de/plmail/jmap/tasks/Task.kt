@@ -53,7 +53,7 @@ data class Task(
     /** When it was completed, UTC, for a completed task. */
     val progressUpdated: String? = null,
     val priority: Int = 0,
-    /** Present on a repeating task; the app shows that it repeats and leaves the rule alone. */
+    /** Present on a repeating task. See [repeat] for what the app makes of it. */
     val recurrenceRule: JsonElement? = null,
     val alerts: JsonElement? = null,
     val sortOrder: Int = 0,
@@ -61,12 +61,35 @@ data class Task(
     @SerialName("plmail.org:parentId") val parentId: String? = null,
     /** The repeating task this finished entry was left by. */
     @SerialName("plmail.org:occurrenceOf") val occurrenceOf: String? = null,
+    /**
+     * A rule the server keeps but cannot say as a JSCalendar RecurrenceRule, as RFC 5545 text.
+     * [recurrenceRule] is null beside it, and the task repeats all the same.
+     */
+    @SerialName("plmail.org:rrule") val rawRule: String? = null,
 ) {
     val taskListId: String?
         get() = taskListIds.entries.firstOrNull { it.value }?.key
 
     val isRepeating: Boolean
-        get() = recurrenceRule != null && recurrenceRule.toString() != "null"
+        get() = repeat != null
+
+    /**
+     * How the task repeats, as the web's editor offers it: [REPEATS] by name, [REPEAT_CUSTOM] for
+     * any rule with more to it than a frequency (an interval, an end, chosen weekdays) or one only
+     * [rawRule] carries, and null for a task that does not repeat. A custom rule is shown and left
+     * alone, as the web leaves it, rather than flattened into the nearest plain one.
+     */
+    val repeat: String?
+        get() {
+            val rule = recurrenceRule as? JsonObject
+
+            if (rule == null) return if (rawRule != null) REPEAT_CUSTOM else null
+
+            val frequency = (rule["frequency"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+            val plain = rule.keys.all { it == "@type" || it == "frequency" }
+
+            return if (plain && frequency in REPEATS) frequency else REPEAT_CUSTOM
+        }
 
     /**
      * The earliest absolute reminder, UTC, or null. `alerts` is a map of id to Alert; plMail writes
@@ -86,5 +109,11 @@ data class Task(
         const val PROGRESS_IN_PROCESS = "in-process"
         const val PROGRESS_COMPLETED = "completed"
         const val PROGRESS_CANCELLED = "cancelled"
+
+        /** The repeats the web's editor offers, as JSCalendar frequencies. */
+        val REPEATS = listOf("daily", "weekly", "monthly", "yearly")
+
+        /** A rule none of [REPEATS] describes. Kept as it is; see [repeat]. */
+        const val REPEAT_CUSTOM = "custom"
     }
 }

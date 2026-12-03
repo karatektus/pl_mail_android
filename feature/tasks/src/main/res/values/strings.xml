@@ -29,4 +29,44 @@
     <string name="tasks_add_today">Add a task for today</string>
     <string name="tasks_add_to">Add a task to %1$s</string>
     <string name="tasks_add">Add</string>
+
+    <!-- The editor (#130, part 2). -->
+    <string name="tasks_open">Open task</string>
+    <string name="tasks_editor_title">Edit task</string>
+    <string name="tasks_editor_view">Task</string>
+    <string name="tasks_editor_close">Close</string>
+    <string name="tasks_editor_save">Save</string>
+    <string name="tasks_editor_read_only">This list is read-only: it mirrors somewhere that does not accept changes.</string>
+    <string name="tasks_editor_name">Title</string>
+    <string name="tasks_editor_notes">Notes</string>
+    <string name="tasks_editor_delete">Delete</string>
+    <string name="tasks_editor_delete_title">Delete task?</string>
+    <string name="tasks_editor_delete_body">“%1$s” will be deleted.</string>
+    <string name="tasks_editor_delete_body_steps">“%1$s” and its steps will be deleted.</string>
+    <string name="tasks_editor_cancel">Cancel</string>
+    <string name="tasks_editor_ok">OK</string>
+    <string name="tasks_editor_steps">Steps</string>
+    <string name="tasks_editor_rename_step">Rename step</string>
+    <string name="tasks_editor_delete_step">Delete step “%1$s”</string>
+    <string name="tasks_editor_add_step">Add a step</string>
+    <string name="tasks_editor_due">Due</string>
+    <string name="tasks_editor_add_due">Add due date</string>
+    <string name="tasks_editor_clear_due">Remove due date</string>
+    <string name="tasks_editor_add_time">Add time</string>
+    <string name="tasks_editor_clear_time">Remove time</string>
+    <string name="tasks_editor_reminder">Reminder</string>
+    <string name="tasks_editor_add_reminder">Remind me</string>
+    <string name="tasks_editor_clear_reminder">Remove reminder</string>
+    <string name="tasks_editor_repeat">Repeat</string>
+    <string name="tasks_repeat_none">Never</string>
+    <string name="tasks_repeat_daily">Daily</string>
+    <string name="tasks_repeat_weekly">Weekly</string>
+    <string name="tasks_repeat_monthly">Monthly</string>
+    <string name="tasks_repeat_yearly">Yearly</string>
+    <string name="tasks_repeat_custom">Custom</string>
+    <string name="tasks_editor_list">List</string>
+    <string name="tasks_editor_choose_list">Choose a list</string>
+    <string name="tasks_editor_discard_title">Discard your changes?</string>
+    <string name="tasks_editor_discard">Discard</string>
+    <string name="tasks_editor_keep_editing">Keep editing</string>
 </resources>

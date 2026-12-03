@@ -61,7 +61,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             TaskListEntity::class,
             TaskEntity::class,
         ],
-    version = 16,
+    version = 17,
     exportSchema = true,
     autoMigrations =
         [
@@ -70,6 +70,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             AutoMigration(from = 13, to = 14, spec = PlMailDatabase.FromV13::class),
             AutoMigration(from = 14, to = 15),
             AutoMigration(from = 15, to = 16),
+            // Tasks remember how they repeat, for the editor (#130).
+            AutoMigration(from = 16, to = 17),
         ],
 )
 abstract class PlMailDatabase : RoomDatabase() {

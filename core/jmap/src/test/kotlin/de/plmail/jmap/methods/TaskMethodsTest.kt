@@ -4,11 +4,14 @@ import de.plmail.jmap.protocol.AccountId
 import de.plmail.jmap.protocol.MethodHandle
 import de.plmail.jmap.protocol.MethodResults
 import de.plmail.jmap.protocol.StateToken
+import de.plmail.jmap.tasks.Task
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -106,5 +109,86 @@ class TaskMethodsTest {
 
         assertEquals("42", step["plmail.org:parentId"]?.jsonPrimitive?.content)
         assertNull(step["due"])
+    }
+
+    private fun task(rule: String?, raw: String? = null): Task {
+        val body =
+            """
+            {"sessionState":"s","methodResponses":[
+              ["Task/get",{"accountId":"1","state":"t","list":[
+                {"id":"1","title":"t","recurrenceRule":${rule ?: "null"}${raw?.let { ",\"plmail.org:rrule\":\"$it\"" } ?: ""}}
+              ],"notFound":[]},"g0"]]}
+            """
+
+        return constructed(body).result(MethodHandle(TaskGet(AccountId("1")), "g0")).list.single()
+    }
+
+    @Test
+    fun `a plain rule repeats by its frequency, anything more is custom, none is null`() {
+        assertEquals("weekly", task("""{"@type":"RecurrenceRule","frequency":"weekly"}""").repeat)
+        assertEquals(
+            Task.REPEAT_CUSTOM,
+            task("""{"@type":"RecurrenceRule","frequency":"weekly","interval":2}""").repeat,
+        )
+        assertEquals(
+            Task.REPEAT_CUSTOM,
+            task("""{"@type":"RecurrenceRule","frequency":"hourly"}""").repeat,
+        )
+        // A rule the server could not say as JSCalendar still repeats.
+        assertEquals(Task.REPEAT_CUSTOM, task(null, raw = "FREQ=WEEKLY;BYSETPOS=-1").repeat)
+        assertTrue(task(null, raw = "FREQ=WEEKLY;BYSETPOS=-1").isRepeating)
+        assertNull(task(null).repeat)
+        assertFalse(task(null).isRepeating)
+    }
+
+    @Test
+    fun `a patch names only what it was given`() {
+        assertTrue(TaskPatch().isEmpty)
+
+        val patch = TaskPatch().title("Pay rent").build()
+
+        assertEquals(setOf("title"), patch.keys)
+    }
+
+    @Test
+    fun `a due day is midnight without a time, a due time is wall clock in a zone`() {
+        val day = TaskPatch().due("2026-12-03").build()
+        assertEquals("2026-12-03T00:00:00", day["due"]?.jsonPrimitive?.content)
+        assertEquals("true", day["showWithoutTime"]?.jsonPrimitive?.content)
+        assertEquals(JsonNull, day["timeZone"])
+
+        val timed = TaskPatch().due("2026-12-03", "09:30", "Europe/Berlin").build()
+        assertEquals("2026-12-03T09:30:00", timed["due"]?.jsonPrimitive?.content)
+        assertEquals("false", timed["showWithoutTime"]?.jsonPrimitive?.content)
+        assertEquals("Europe/Berlin", timed["timeZone"]?.jsonPrimitive?.content)
+
+        assertEquals<Map<String, Any>>(mapOf("due" to JsonNull), TaskPatch().due(null).build())
+    }
+
+    @Test
+    fun `a reminder is one absolute alert, and none is null`() {
+        val alerts = TaskPatch().remindAt("2026-12-03T08:00:00Z").build()["alerts"]?.jsonObject
+
+        val trigger = alerts?.values?.single()?.jsonObject?.get("trigger")?.jsonObject
+        assertEquals("AbsoluteTrigger", trigger?.get("@type")?.jsonPrimitive?.content)
+        assertEquals("2026-12-03T08:00:00Z", trigger?.get("when")?.jsonPrimitive?.content)
+
+        assertEquals(JsonNull, TaskPatch().remindAt(null).build()["alerts"])
+    }
+
+    @Test
+    fun `a repeat is a plain JSCalendar rule, and a move names one list`() {
+        val rule = TaskPatch().repeat("monthly").build()["recurrenceRule"]?.jsonObject
+        assertEquals("monthly", rule?.get("frequency")?.jsonPrimitive?.content)
+        assertEquals(setOf("@type", "frequency"), rule?.keys)
+        assertEquals(JsonNull, TaskPatch().repeat(null).build()["recurrenceRule"])
+
+        val moved = TaskPatch().list("8").build()["taskListIds"]?.jsonObject
+        assertEquals(setOf("8"), moved?.keys)
+    }
+
+    @Test
+    fun `a custom rule cannot be written from a patch`() {
+        assertFailsWith<IllegalArgumentException> { TaskPatch().repeat(Task.REPEAT_CUSTOM) }
     }
 }
