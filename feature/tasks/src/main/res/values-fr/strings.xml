@@ -71,4 +71,5 @@
     <string name="tasks_editor_discard_title">Abandonner vos modifications ?</string>
     <string name="tasks_editor_discard">Abandonner</string>
     <string name="tasks_editor_keep_editing">Continuer</string>
+    <string name="tasks_editor_done">Terminé</string>
 </resources>

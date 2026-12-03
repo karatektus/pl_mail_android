@@ -69,4 +69,5 @@
     <string name="tasks_editor_discard_title">Änderungen verwerfen?</string>
     <string name="tasks_editor_discard">Verwerfen</string>
     <string name="tasks_editor_keep_editing">Weiter bearbeiten</string>
+    <string name="tasks_editor_done">Fertig</string>
 </resources>

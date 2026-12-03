@@ -69,4 +69,5 @@
     <string name="tasks_editor_discard_title">Discard your changes?</string>
     <string name="tasks_editor_discard">Discard</string>
     <string name="tasks_editor_keep_editing">Keep editing</string>
+    <string name="tasks_editor_done">Done</string>
 </resources>

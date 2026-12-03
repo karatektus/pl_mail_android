@@ -103,6 +103,17 @@ internal fun TaskEditorScreen(
     val draft = state.draft
     val enabled = !state.isReadOnly
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    // The step being typed, held here so Save can add it rather than lose it.
+    var newStep by rememberSaveable { mutableStateOf("") }
+    val pendingStep = newStep.isNotBlank() && state.task.parentId == null
+    val finish = {
+        if (pendingStep) {
+            onAddStep(newStep)
+            newStep = ""
+        }
+        // Steps are saved as they go, so with nothing else changed this is Done, not Save.
+        if (state.isDirty) onSave() else onClose()
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize().imePadding(),
@@ -132,8 +143,13 @@ internal fun TaskEditorScreen(
                 },
                 actions = {
                     if (enabled) {
-                        TextButton(onClick = onSave, enabled = state.canSave) {
-                            Text(stringResource(R.string.tasks_editor_save))
+                        TextButton(onClick = finish, enabled = draft.isValid) {
+                            Text(
+                                stringResource(
+                                    if (state.isDirty || pendingStep) R.string.tasks_editor_save
+                                    else R.string.tasks_editor_done
+                                )
+                            )
                         }
                     }
                 },
@@ -180,7 +196,16 @@ internal fun TaskEditorScreen(
             )
 
             if (state.task.parentId == null) {
-                Steps(state, enabled, onToggleStep, onAddStep, onRenameStep, onDeleteStep)
+                Steps(
+                    state = state,
+                    enabled = enabled,
+                    newStep = newStep,
+                    onNewStep = { newStep = it },
+                    onToggle = onToggleStep,
+                    onAdd = onAddStep,
+                    onRename = onRenameStep,
+                    onDelete = onDeleteStep,
+                )
             }
 
             Due(draft, enabled, onEdit)
@@ -258,6 +283,8 @@ internal fun TaskEditorScreen(
 private fun Steps(
     state: TaskEditorState,
     enabled: Boolean,
+    newStep: String,
+    onNewStep: (String) -> Unit,
     onToggle: (TaskEntity, Boolean) -> Unit,
     onAdd: (String) -> Unit,
     onRename: (TaskEntity, String) -> Unit,
@@ -265,11 +292,10 @@ private fun Steps(
 ) {
     val theme = PlMailTheme.values
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
-    var newStep by rememberSaveable { mutableStateOf("") }
     val add = {
         if (newStep.isNotBlank()) {
             onAdd(newStep)
-            newStep = ""
+            onNewStep("")
         }
     }
 
@@ -332,7 +358,7 @@ private fun Steps(
         if (enabled) {
             OutlinedTextField(
                 value = newStep,
-                onValueChange = { newStep = it },
+                onValueChange = onNewStep,
                 singleLine = true,
                 placeholder = { Text(stringResource(R.string.tasks_editor_add_step)) },
                 keyboardOptions =
