@@ -29,4 +29,45 @@
     <string name="tasks_add_today">Aufgabe für heute hinzufügen</string>
     <string name="tasks_add_to">Aufgabe zu %1$s hinzufügen</string>
     <string name="tasks_add">Hinzufügen</string>
+
+    <!-- The editor (#130, part 2). -->
+    <string name="tasks_open">Aufgabe öffnen</string>
+    <string name="tasks_editor_title">Aufgabe bearbeiten</string>
+    <string name="tasks_editor_view">Aufgabe</string>
+    <string name="tasks_editor_close">Schließen</string>
+    <string name="tasks_editor_save">Speichern</string>
+    <string name="tasks_editor_read_only">Diese Liste ist schreibgeschützt: Sie spiegelt eine Quelle, die keine Änderungen annimmt.</string>
+    <string name="tasks_editor_name">Titel</string>
+    <string name="tasks_editor_notes">Notizen</string>
+    <string name="tasks_editor_delete">Löschen</string>
+    <string name="tasks_editor_delete_title">Aufgabe löschen?</string>
+    <string name="tasks_editor_delete_body">„%1$s“ wird gelöscht.</string>
+    <string name="tasks_editor_delete_body_steps">„%1$s“ und ihre Schritte werden gelöscht.</string>
+    <string name="tasks_editor_cancel">Abbrechen</string>
+    <string name="tasks_editor_ok">OK</string>
+    <string name="tasks_editor_steps">Schritte</string>
+    <string name="tasks_editor_rename_step">Schritt umbenennen</string>
+    <string name="tasks_editor_delete_step">Schritt „%1$s“ löschen</string>
+    <string name="tasks_editor_add_step">Schritt hinzufügen</string>
+    <string name="tasks_editor_due">Fällig</string>
+    <string name="tasks_editor_add_due">Fälligkeitsdatum hinzufügen</string>
+    <string name="tasks_editor_clear_due">Fälligkeitsdatum entfernen</string>
+    <string name="tasks_editor_add_time">Uhrzeit hinzufügen</string>
+    <string name="tasks_editor_clear_time">Uhrzeit entfernen</string>
+    <string name="tasks_editor_reminder">Erinnerung</string>
+    <string name="tasks_editor_add_reminder">Erinnern</string>
+    <string name="tasks_editor_clear_reminder">Erinnerung entfernen</string>
+    <string name="tasks_editor_repeat">Wiederholen</string>
+    <string name="tasks_repeat_none">Nie</string>
+    <string name="tasks_repeat_daily">Täglich</string>
+    <string name="tasks_repeat_weekly">Wöchentlich</string>
+    <string name="tasks_repeat_monthly">Monatlich</string>
+    <string name="tasks_repeat_yearly">Jährlich</string>
+    <string name="tasks_repeat_custom">Benutzerdefiniert</string>
+    <string name="tasks_editor_list">Liste</string>
+    <string name="tasks_editor_choose_list">Liste wählen</string>
+    <string name="tasks_editor_discard_title">Änderungen verwerfen?</string>
+    <string name="tasks_editor_discard">Verwerfen</string>
+    <string name="tasks_editor_keep_editing">Weiter bearbeiten</string>
+    <string name="tasks_editor_done">Fertig</string>
 </resources>

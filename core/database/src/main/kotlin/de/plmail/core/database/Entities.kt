@@ -745,6 +745,8 @@ data class TaskEntity(
     val remindAt: String? = null,
     val priority: Int = 0,
     val isRepeating: Boolean = false,
+    /** `daily`, `weekly`, `monthly`, `yearly`, `custom` for any other rule, or null. */
+    val repeat: String? = null,
     val sortOrder: Int = 0,
     /** The task this is a step of, or null for a task of its own. */
     val parentId: String? = null,

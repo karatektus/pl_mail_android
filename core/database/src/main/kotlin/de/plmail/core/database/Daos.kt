@@ -919,6 +919,12 @@ interface TaskDao {
 
     @Upsert suspend fun upsertTasks(tasks: List<TaskEntity>)
 
+    /** A task and its steps, gone from the cache until the server says otherwise. */
+    @Query(
+        "DELETE FROM tasks WHERE uid = :uid OR (accountKey = :accountKey AND parentId = :taskId)"
+    )
+    suspend fun deleteWithSteps(uid: String, accountKey: String, taskId: String)
+
     @Query("DELETE FROM task_lists WHERE accountKey = :accountKey")
     suspend fun clearLists(accountKey: String)
 

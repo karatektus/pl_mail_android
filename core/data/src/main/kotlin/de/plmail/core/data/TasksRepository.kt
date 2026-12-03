@@ -10,6 +10,7 @@ import de.plmail.jmap.methods.SetError
 import de.plmail.jmap.methods.TaskChanges
 import de.plmail.jmap.methods.TaskGet
 import de.plmail.jmap.methods.TaskListGet
+import de.plmail.jmap.methods.TaskPatch
 import de.plmail.jmap.methods.TaskSet
 import de.plmail.jmap.protocol.AccountId
 import de.plmail.jmap.protocol.Capability
@@ -20,6 +21,7 @@ import de.plmail.jmap.tasks.Task
 import de.plmail.jmap.tasks.TaskList
 import java.io.IOException
 import java.time.LocalDate
+import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -156,6 +158,38 @@ constructor(
         )
     }
 
+    /**
+     * Saves what the editor changed, and nothing else: see [TaskEdit.patchFor]. The cache shows the
+     * edit at once; the refresh after the server's answer brings back what it made of it — a due
+     * date on a list that keeps days only loses its time there, as on the web.
+     */
+    suspend fun save(task: TaskEntity, edit: TaskEdit, zone: ZoneId): TaskWrite {
+        val patch = edit.patchFor(task, zone)
+        if (patch.isEmpty) return TaskWrite.Saved
+
+        database.tasks().upsertTasks(listOf(edit.applyTo(task, zone)))
+
+        return write { account -> TaskSet(account, update = mapOf(task.taskId to patch.build())) }
+    }
+
+    /** Renames a step, or a task, without opening anything else of it. */
+    suspend fun rename(task: TaskEntity, title: String): TaskWrite {
+        if (title.isBlank() || title.trim() == task.title) return TaskWrite.Saved
+
+        database.tasks().upsertTasks(listOf(task.copy(title = title.trim())))
+
+        return write { account ->
+            TaskSet(account, update = mapOf(task.taskId to TaskPatch().title(title.trim()).build()))
+        }
+    }
+
+    /** Deletes a task, and its steps with it, as the web does. */
+    suspend fun delete(task: TaskEntity): TaskWrite {
+        database.tasks().deleteWithSteps(task.uid, task.accountKey, task.taskId)
+
+        return write { account -> TaskSet(account, destroy = listOf(task.taskId)) }
+    }
+
     // ── Plumbing ──────────────────────────────────────────────────────────
 
     private suspend fun write(build: (AccountId) -> TaskSet): TaskWrite {
@@ -275,6 +309,7 @@ internal fun Task.toEntity(accountKey: String) =
         remindAt = remindAt(),
         priority = priority,
         isRepeating = isRepeating,
+        repeat = repeat,
         sortOrder = sortOrder,
         parentId = parentId,
         occurrenceOf = occurrenceOf,
