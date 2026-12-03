@@ -361,4 +361,10 @@
     <string name="reader_to">To</string>
     <string name="reader_cc">Cc</string>
     <string name="reader_bcc">Bcc</string>
+    <!-- The long-conversation fold (#138). -->
+    <plurals name="fold_count">
+        <item quantity="one">1 earlier message</item>
+        <item quantity="other">%1$d earlier messages</item>
+    </plurals>
+    <string name="fold_show_label">Show the folded messages</string>
 </resources>

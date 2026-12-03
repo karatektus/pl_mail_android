@@ -93,6 +93,11 @@ data class ReaderMessage(
     val html: String?,
     val text: String?,
     val isExpanded: Boolean,
+    /**
+     * Whether this message stays out of a fold (#138): it was unread when the conversation opened.
+     * Decided once, like [isExpanded], because reading it marks it read.
+     */
+    val keptInView: Boolean = false,
     /** Files this message carries. Inline parts are excluded — they are in the body. */
     val attachments: List<AttachmentEntity> = emptyList(),
     /** Per message: a plain reply and the marketing mail it quotes need different treatment. */
@@ -183,6 +188,8 @@ data class ReaderMessage(
 data class ReaderUiState(
     val subject: String? = null,
     val messages: List<ReaderMessage> = emptyList(),
+    /** The folds of a long conversation the user has opened, by [foldKey] (#138). */
+    val openFolds: Set<String> = emptySet(),
     val isLoading: Boolean = true,
     /**
      * When this conversation is sleeping until, or null.
@@ -390,6 +397,7 @@ constructor(
                         html = body?.htmlBody,
                         text = body?.textBody,
                         isExpanded = startsExpanded(email, newest?.uid, previous?.isExpanded),
+                        keptInView = previous?.keptInView ?: !email.isSeen,
                         attachments = mail.attachments(email.uid),
                         remoteImages = previous?.remoteImages ?: RemoteImages.BLOCKED,
                         showOriginal = previous?.showOriginal ?: false,
@@ -446,6 +454,9 @@ constructor(
                 // conversation opened from a notification may have nothing
                 // cached, and its first rebuild is the one after the download.
                 firstUnread = startAt(current.messages, messages, current.firstUnread),
+                // The folds the user has opened stay open across a rebuild,
+                // which happens again once bodies arrive.
+                openFolds = current.openFolds,
             )
         }
 
@@ -692,6 +703,11 @@ constructor(
     }
 
     private var nextFailureId = 1L
+
+    /** Opens a fold of a long conversation (#138); see [folded]. */
+    fun openFold(key: String) {
+        _state.update { it.copy(openFolds = it.openFolds + key) }
+    }
 
     fun toggleExpanded(uid: String) {
         _state.update { current ->

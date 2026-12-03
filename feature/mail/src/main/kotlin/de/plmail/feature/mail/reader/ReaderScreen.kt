@@ -154,14 +154,18 @@ fun ReaderScreen(
     // into this conversation: the view model outlives a swipe, and until it has
     // opened the next one its state still holds the last.
     val listState = rememberLazyListState()
+    // The conversation with its middle folded (#138). The list walks these,
+    // not the messages, so a message's item is its place among them.
+    val entries =
+        remember(state.messages, state.openFolds) { state.messages.folded(state.openFolds) }
     val firstUnread = state.firstUnread
     LaunchedEffect(firstUnread) {
-        val at =
-            state.messages.indexOfFirst {
-                it.email.uid == firstUnread &&
-                    it.email.accountKey == accountKey &&
-                    it.email.threadId == threadId
-            }
+        val at = entries.indexOfFirst { entry ->
+            entry is FoldSegment.Shown &&
+                entry.item.email.uid == firstUnread &&
+                entry.item.email.accountKey == accountKey &&
+                entry.item.email.threadId == threadId
+        }
         if (at >= 0) listState.scrollToItem(at + 1)
     }
 
@@ -308,33 +312,56 @@ fun ReaderScreen(
                     )
                 }
 
-                items(items = state.messages, key = { it.email.uid }) { message ->
-                    Message(
-                        message = message,
-                        isDark = isDark,
-                        palette = palette,
-                        busyAttachments = state.busyAttachments,
-                        onToggle = { viewModel.toggleExpanded(message.email.uid) },
-                        onShowImages = { viewModel.allowRemoteImages(message.email.uid) },
-                        onToggleOriginal = { viewModel.toggleOriginal(message.email.uid) },
-                        onDisplayed = { viewModel.markRead(accountKey, message.email) },
-                        onOpenAttachment = viewModel::openAttachment,
-                        onSaveAttachment = { attachment ->
-                            saving = attachment
-                            savePicker.launch(attachment.name ?: DEFAULT_SAVE_NAME)
-                        },
-                        onShowSource = { viewModel.showSource(message) },
-                        onSenderContact =
-                            onSenderContact?.let { open ->
-                                message.email.fromAddress
-                                    ?.takeIf { it.isNotBlank() }
-                                    ?.let { address -> { open(message.email.fromName, address) } }
-                            },
-                        onEditDraft = { onEditDraft(message.email.emailId) },
-                        onDiscardDraft = { viewModel.discardDraft(message) },
-                        onRetryDecryption = { viewModel.retryDecryption(message.email.uid) },
-                        onSwipe = { next -> (if (next) onNext else onPrevious)?.invoke() },
-                    )
+                entries.forEach { entry ->
+                    when (entry) {
+                        is FoldSegment.Folded ->
+                            item(key = entry.foldKey) {
+                                FoldCard(
+                                    messages = entry.items,
+                                    onOpen = { viewModel.openFold(entry.foldKey) },
+                                )
+                            }
+                        is FoldSegment.Shown ->
+                            item(key = entry.item.email.uid) {
+                                val message = entry.item
+                                Message(
+                                    message = message,
+                                    isDark = isDark,
+                                    palette = palette,
+                                    busyAttachments = state.busyAttachments,
+                                    onToggle = { viewModel.toggleExpanded(message.email.uid) },
+                                    onShowImages = {
+                                        viewModel.allowRemoteImages(message.email.uid)
+                                    },
+                                    onToggleOriginal = {
+                                        viewModel.toggleOriginal(message.email.uid)
+                                    },
+                                    onDisplayed = { viewModel.markRead(accountKey, message.email) },
+                                    onOpenAttachment = viewModel::openAttachment,
+                                    onSaveAttachment = { attachment ->
+                                        saving = attachment
+                                        savePicker.launch(attachment.name ?: DEFAULT_SAVE_NAME)
+                                    },
+                                    onShowSource = { viewModel.showSource(message) },
+                                    onSenderContact =
+                                        onSenderContact?.let { open ->
+                                            message.email.fromAddress
+                                                ?.takeIf { it.isNotBlank() }
+                                                ?.let { address ->
+                                                    { open(message.email.fromName, address) }
+                                                }
+                                        },
+                                    onEditDraft = { onEditDraft(message.email.emailId) },
+                                    onDiscardDraft = { viewModel.discardDraft(message) },
+                                    onRetryDecryption = {
+                                        viewModel.retryDecryption(message.email.uid)
+                                    },
+                                    onSwipe = { next ->
+                                        (if (next) onNext else onPrevious)?.invoke()
+                                    },
+                                )
+                            }
+                    }
                 }
             }
         }
