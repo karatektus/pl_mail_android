@@ -12,6 +12,7 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import de.plmail.BuildConfig
 import de.plmail.core.data.FcmAvailability
 import de.plmail.core.data.FcmSupport
 import de.plmail.core.data.PushUnavailable
@@ -87,6 +88,27 @@ class GoogleFcmSupport @Inject constructor(@param:ApplicationContext private val
     override suspend fun prepare(config: FcmConfig): FcmAvailability = mutex.withLock {
         if (!config.isComplete) {
             return@withLock FcmAvailability.Unavailable(PushUnavailable.SERVER_CONFIG_INCOMPLETE)
+        }
+
+        // Asked before anything is asked of the device, because this one can
+        // never work and costs nothing to find out. Firebase binds the
+        // applicationId above to one Android package; a registration from any
+        // other is refused inside Google, so an instance whose project
+        // registers a package this build does not use would otherwise spend a
+        // network round trip to come back as INIT_FAILED with a sentence about
+        // a project. See FcmConfig.packageName for why an empty one is not a
+        // mismatch: a server older than that field publishes none, and every
+        // install that works today would start failing here.
+        if (config.packageName.isNotBlank() && config.packageName != BuildConfig.APPLICATION_ID) {
+            return@withLock FcmAvailability.Unavailable(
+                PushUnavailable.PACKAGE_MISMATCH,
+                // Both names, in the order the admin has to act on them: what
+                // the server has, then what it needs. Untranslated like the
+                // other details here, and the only one of them this app writes
+                // itself rather than quoting Google -- the string resource
+                // carries the sentence, this carries the two facts.
+                "${config.packageName}  \u2192  ${BuildConfig.APPLICATION_ID}",
+            )
         }
 
         playServices()?.let {

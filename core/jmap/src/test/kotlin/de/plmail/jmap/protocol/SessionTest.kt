@@ -76,7 +76,8 @@ class SessionTest {
                         "projectId": "plmail-abc123",
                         "applicationId": "1:1234567890:android:0123456789abcdef",
                         "apiKey": "AIza",
-                        "senderId": "1234567890"
+                        "senderId": "1234567890",
+                        "packageName": "de.plmail.google"
                       }
                     }
                   }
@@ -92,7 +93,52 @@ class SessionTest {
         assertTrue(push.fcm)
         assertEquals("plmail-abc123", push.fcmConfig?.projectId)
         assertEquals("1234567890", push.fcmConfig?.senderId)
+        assertEquals("de.plmail.google", push.fcmConfig?.packageName)
         assertTrue(push.fcmConfig?.isComplete == true)
+    }
+
+    /**
+     * A server that publishes no `packageName` is not a server with the wrong one.
+     *
+     * The field was added so the app could name a project registered against an Android package no
+     * plMail build uses — a configuration that is complete, valid and undeliverable, because
+     * Firebase binds a `mobilesdk_app_id` to one package. Every server older than it publishes four
+     * values and nothing else, so an empty string has to mean "unknown" and not "wrong": read the
+     * other way, FCM would stop working on every instance it works on today. `isComplete` has to
+     * stay true for the same reason — the four inputs to `FirebaseOptions` are all there.
+     */
+    @Test
+    fun `a server that publishes no package name leaves it empty rather than failing`() {
+        val older =
+            LENIENT_JSON.decodeFromString(
+                Session.serializer(),
+                """
+                {
+                  "apiUrl": "https://mail.example.com/jmap/api",
+                  "downloadUrl": "https://mail.example.com/jmap/download",
+                  "uploadUrl": "https://mail.example.com/jmap/upload",
+                  "capabilities": {
+                    "urn:plmail:params:jmap:push": {
+                      "vapidPublicKey": "BN",
+                      "fcm": true,
+                      "fcmConfig": {
+                        "projectId": "plmail-abc123",
+                        "applicationId": "1:1234567890:android:0123456789abcdef",
+                        "apiKey": "AIza",
+                        "senderId": "1234567890"
+                      }
+                    }
+                  }
+                }
+                """
+                    .trimIndent(),
+            )
+
+        val config = older.push?.fcmConfig
+
+        assertNotNull(config)
+        assertEquals("", config.packageName, "an absent package must not become a mismatch")
+        assertTrue(config.isComplete, "the four FirebaseOptions inputs are all present")
     }
 
     /**

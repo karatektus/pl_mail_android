@@ -70,6 +70,22 @@ enum class PushUnavailable {
     /** FCM is on but the published configuration is incomplete, so Firebase cannot be built. */
     SERVER_CONFIG_INCOMPLETE,
 
+    /**
+     * The server's Firebase project registers a different Android package than this app.
+     *
+     * Its own category rather than a flavour of [INIT_FAILED], because it is the one failure here
+     * that nobody can diagnose from the outside and the only one whose fix is a *new app in the
+     * Firebase console*. Firebase binds a `mobilesdk_app_id` to one Android package and refuses a
+     * registration from any other, so this configuration is complete, valid, reported live by the
+     * server's own admin page, and incapable of delivering anything. Before the server published
+     * the package there was nothing on the wire to tell this from a broken Firebase, and it
+     * surfaced as whatever sentence Google happened to return.
+     *
+     * The detail carries both package names, because neither alone is actionable: the admin has to
+     * know what to register, and the one who registered the wrong one has to see it to believe it.
+     */
+    PACKAGE_MISMATCH,
+
     /** This build contains no Firebase code. The fix is the other build, and that is deliberate. */
     NOT_IN_THIS_BUILD,
 

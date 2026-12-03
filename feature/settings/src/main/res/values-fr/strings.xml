@@ -41,6 +41,7 @@
     <string name="push_reason_server_too_old">Ce serveur ne connaît pas encore Firebase. Mettre à jour plMail sur le serveur ajoute cette option.</string>
     <string name="push_reason_server_disabled">Firebase est désactivé sur ce serveur. Activez-le dans Push, dans l’administration du serveur.</string>
     <string name="push_reason_server_config">La configuration Firebase de ce serveur est incomplète, il est donc impossible de le démarrer.</string>
+    <string name="push_reason_package_mismatch">Le projet Firebase de ce serveur est enregistré pour un autre paquet Android, et Firebase refuse une inscription qui ne lui correspond pas. Son administration doit y ajouter une application Android pour le second paquet ci-dessous.</string>
     <string name="push_reason_not_in_build">Cette version est celle sans Google, qui ne contient aucun code Firebase. C’est voulu.</string>
     <string name="push_reason_no_play_services">Cet appareil n’a pas de services Google Play utilisables.</string>
     <string name="push_reason_init_failed">Firebase n’a pas pu démarrer avec la configuration de ce serveur.</string>
