@@ -22,9 +22,9 @@ data class SeparateAppIcon(
         /**
          * Every separate app's icon in this build, one per alias.
          *
-         * Lazy, and the three below with it: the generated table that holds these is initialised
-         * by the same class initialiser that constructs them, so a plain read here would see the
-         * table half-built — null — the first time anything touched a `SeparateAppIcon`.
+         * Lazy, and the three below with it: the generated table that holds these is initialised by
+         * the same class initialiser that constructs them, so a plain read here would see the table
+         * half-built — null — the first time anything touched a `SeparateAppIcon`.
          */
         val all: List<SeparateAppIcon> by lazy { SEPARATE_APP_ICONS }
 
