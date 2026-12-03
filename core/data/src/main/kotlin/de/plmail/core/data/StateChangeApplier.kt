@@ -1,6 +1,8 @@
 package de.plmail.core.data
 
+import de.plmail.core.database.CollectionStateDao
 import de.plmail.core.database.PlMailDatabase
+import de.plmail.core.database.StoreKey
 import de.plmail.jmap.protocol.AccountId
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -91,14 +93,24 @@ constructor(
         // inboxes move, and every one of them answers with the same list.
         if (changed.values.any { UNIFIED_INBOX_TYPE in it }) runCatching { inboxes.refresh() }
 
-        // Once as well: tasks live in one account, and the refresh finds it itself. Before the
-        // mail loop, whose early returns skip whatever follows them.
+        // Once as well: the refresh reads every account that serves tasks (#158), mail or not.
+        // Before the mail loop, whose early returns skip whatever follows them.
         // Compared with the stored cursors like the mail one, so a server that repeats every
-        // state on every push costs nothing here.
+        // state on every push costs nothing here. The cursors are kept under the account key,
+        // which an account without mail (`local`, `c<id>`) has no row to borrow the origin from,
+        // so it is tried under every origin this device knows.
+        val origins = accounts.map { it.uid.substringBeforeLast('/') }.distinct()
+        val cursors = database.collectionStates()
+
+        suspend fun held(accountId: String, type: String): String? = origins.firstNotNullOfOrNull {
+            cursors.get(StoreKey.account(it, accountId), type)
+        }
+
         val tasksMoved = changed.any { (accountId, states) ->
-            val held = accounts.firstOrNull { it.accountId == accountId }
-            (states[TASK_TYPE] ?: held?.taskState) != held?.taskState ||
-                (states[TASK_LIST_TYPE] ?: held?.taskListState) != held?.taskListState
+            states[TASK_TYPE]?.let { it != held(accountId, CollectionStateDao.TASK) } == true ||
+                states[TASK_LIST_TYPE]?.let {
+                    it != held(accountId, CollectionStateDao.TASK_LIST)
+                } == true
         }
         if (tasksMoved) runCatching { tasks.refreshTasks() }
 

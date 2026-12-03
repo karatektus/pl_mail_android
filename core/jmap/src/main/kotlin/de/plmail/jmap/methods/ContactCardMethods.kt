@@ -23,8 +23,8 @@ import kotlinx.serialization.json.put
  * method for stays plMail's own, under `urn:plmail:params:jmap:contacts`: `Contact/duplicates`,
  * `/merge`, `/mergeUndo` and `/referenceEmails`. Both families name a contact by the same id.
  *
- * On plMail the RFC methods answer on one account only (Session.primaryContactCardsAccount), and
- * `ContactCard/query` takes no condition but `inAddressBook` and no sort: searching is done over the
+ * On plMail the RFC methods answer for the books of the account that owns them, one account per
+ * owner since pl_mail#923 (Session.contactCardsAccounts), and `ContactCard/query` takes no condition but `inAddressBook` and no sort: searching is done over the
  * cards on the phone.
  */
 

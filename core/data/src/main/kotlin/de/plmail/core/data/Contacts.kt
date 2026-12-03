@@ -98,6 +98,11 @@ sealed interface ContactWrite {
  * the screen opens. Search runs over the cards here, because `ContactCard/query` on plMail filters
  * by book and nothing else.
  *
+ * **Every account that serves cards is read** (#158): since pl_mail#923 each book is published
+ * under the account that owns it — plMail's own under `local`, a CardDAV connection's under `c<id>`
+ * — and every other account answers `notFound` for its cards. Which account each book and card came
+ * from is remembered at the read, and every later call about one goes there.
+ *
  * **Photos** are not in the list's answer — each is a `data:` URI inside its card — and are fetched
  * per card as the list draws them, batched into one request per screenful by [photo], and kept on
  * disk by card id and `updated`, which moves whenever the card does.
@@ -120,6 +125,12 @@ constructor(
 
     private val loading = Mutex()
 
+    /** The account each book was read from, as of the last read. Ids are unique per server. */
+    @Volatile private var bookOwners: Map<String, AccountId> = emptyMap()
+
+    /** The account each card was read from, as of the last read. */
+    @Volatile private var cardOwners: Map<ContactId, AccountId> = emptyMap()
+
     /**
      * Whether the server serves contacts as RFC 9610, which decides whether the drawer has a
      * Contacts row and the reader offers the sender as one. Asked again when the connection or the
@@ -133,7 +144,9 @@ constructor(
             .distinctUntilChanged()
             .transformLatest {
                 emit(
-                    runCatching { clients.current()?.session()?.primaryContactCardsAccount != null }
+                    runCatching {
+                            clients.current()?.session()?.contactCardsAccounts?.isNotEmpty() == true
+                        }
                         .getOrDefault(false)
                 )
             }
@@ -142,34 +155,53 @@ constructor(
 
     /** Reads the whole book again and publishes it in [book]. */
     suspend fun refresh(): ContactBook = loading.withLock {
-        val (client, account) = connection()
+        val (client, accounts) = connection()
         val max = client.session().core.maxObjectsInGet.coerceAtLeast(1)
-        val first = request(client)
-        val books = first.add(AddressBookGet(account))
-        val query = first.add(ContactCardQuery(account))
-        val answered = client.send(first)
-        val ids = answered.result(query).ids
+        val maxCalls = client.session().core.maxCallsInRequest.coerceAtLeast(1)
+        val books = mutableListOf<AddressBook>()
         val cards = mutableListOf<ContactCard>()
+        val readBooks = mutableMapOf<String, AccountId>()
+        val readCards = mutableMapOf<ContactId, AccountId>()
 
-        // ContactCard/get refuses more than maxObjectsInGet ids rather than answering a part,
-        // so a large book is read in that many at a time.
-        ids.chunked(max)
-            .chunked(client.session().core.maxCallsInRequest.coerceAtLeast(1))
-            .forEach { chunks ->
+        for (account in accounts) {
+            val first = request(client)
+            val bookCall = first.add(AddressBookGet(account))
+            val query = first.add(ContactCardQuery(account))
+            val answered = client.send(first)
+            val ids = answered.result(query).ids
+
+            answered.result(bookCall).list.forEach {
+                books += it
+                readBooks[it.id] = account
+            }
+
+            // ContactCard/get refuses more than maxObjectsInGet ids rather than answering a part,
+            // so a large book is read in that many at a time.
+            ids.chunked(max).chunked(maxCalls).forEach { chunks ->
                 val request = request(client)
                 val gets = chunks.map {
                     request.add(ContactCardGet(account, it, ContactCard.LIST_PROPERTIES))
                 }
                 val results = client.send(request)
-                gets.forEach { cards += results.result(it).list }
+                gets.forEach { get ->
+                    results.result(get).list.forEach {
+                        cards += it
+                        readCards[it.id] = account
+                    }
+                }
             }
+        }
 
-        ContactBook(answered.result(books).list, cards).also { _book.value = it }
+        bookOwners = readBooks
+        cardOwners = readCards
+
+        ContactBook(books, cards).also { _book.value = it }
     }
 
     /** One card with everything in it, the photo included, or null when it is gone. */
     suspend fun full(id: ContactId): ContactCard? {
-        val (client, account) = connection()
+        val (client, accounts) = connection()
+        val account = cardOwners[id] ?: accounts.first()
         val request = request(client)
         val get = request.add(ContactCardGet(account, listOf(id)))
 
@@ -178,7 +210,7 @@ constructor(
 
     /** Creates a contact in [addressBookId]. */
     suspend fun create(draft: ContactDraft, addressBookId: String): ContactWrite =
-        write { account ->
+        write(bookOwners[addressBookId]) { account ->
             ContactCardSet(account, create = mapOf(NEW to draft.toCreate(addressBookId)))
         }
 
@@ -187,17 +219,27 @@ constructor(
         val patch = draft.toUpdate(original)
         if (patch.isEmpty()) return ContactWrite.Saved(original.id)
 
-        return write { account -> ContactCardSet(account, update = mapOf(original.id to patch)) }
+        val owner = cardOwners[original.id] ?: bookOwners[original.addressBookId]
+
+        return write(owner) { account ->
+                ContactCardSet(account, update = mapOf(original.id to patch))
+            }
             .also { if (it is ContactWrite.Saved) forgetPhoto(original.id) }
     }
 
     /** Moves the contact to the bin, as deleting one on the web does. */
-    suspend fun delete(id: ContactId): ContactWrite = write { account ->
-        ContactCardSet(account, destroy = listOf(id))
-    }
+    suspend fun delete(id: ContactId): ContactWrite =
+        write(cardOwners[id]) { account ->
+            ContactCardSet(account, destroy = listOf(id))
+        }
 
-    private suspend fun write(method: (AccountId) -> ContactCardSet): ContactWrite {
-        val (client, account) = connection()
+    /** Sends [method] to [owner], the account the book or card was read from, else the primary. */
+    private suspend fun write(
+        owner: AccountId?,
+        method: (AccountId) -> ContactCardSet,
+    ): ContactWrite {
+        val (client, accounts) = connection()
+        val account = owner ?: accounts.first()
         val request = request(client)
         val set = request.add(method(account))
         val result = client.send(request).result(set)
@@ -214,7 +256,7 @@ constructor(
 
     /** The mail exchanged with [id], newest first. */
     suspend fun referenceEmails(id: ContactId): List<ReferenceEmail> {
-        val (client, account) = connection()
+        val (client, account) = everyBook()
         val request = request(client)
         val call = request.add(ContactReferenceEmails(account, id))
 
@@ -266,7 +308,7 @@ constructor(
 
     /** The pairs the server takes for one person. */
     suspend fun duplicates(): List<DuplicatePair> {
-        val (client, account) = connection()
+        val (client, account) = everyBook()
         val request = request(client)
         val call = request.add(ContactDuplicates(account))
 
@@ -275,7 +317,7 @@ constructor(
 
     /** Folds [mergeIds] into [keepId]; the answer is what [undoMerge] takes. */
     suspend fun merge(keepId: ContactId, mergeIds: List<ContactId>): String {
-        val (client, account) = connection()
+        val (client, account) = everyBook()
         val request = request(client)
         val call = request.add(ContactMerge(account, keepId, mergeIds))
         val record = client.send(request).result(call).mergeRecordId
@@ -288,7 +330,7 @@ constructor(
 
     /** Puts back what a merge folded away. The merged contacts come back under new ids. */
     suspend fun undoMerge(mergeRecordId: String) {
-        val (client, account) = connection()
+        val (client, account) = everyBook()
         val request = request(client)
         request.add(ContactMergeUndo(account, mergeRecordId)).let {
             client.send(request).result(it)
@@ -350,13 +392,18 @@ constructor(
                 val batch = pendingLock.withLock { pending.toMap().also { pending.clear() } }
 
                 runCatching {
-                    val (client, account) = connection()
-                    batch.keys.chunked(PHOTO_BATCH_SIZE).forEach { ids ->
-                        val request = request(client)
-                        val get = request.add(ContactCardGet(account, ids, listOf("media")))
-                        val found = client.send(request).result(get).list.associateBy { it.id }
-                        ids.forEach { batch[it]?.complete(found[it]?.photo) }
-                    }
+                    val (client, accounts) = connection()
+                    batch.keys
+                        .groupBy { cardOwners[it] ?: accounts.first() }
+                        .forEach { (account, ofAccount) ->
+                            ofAccount.chunked(PHOTO_BATCH_SIZE).forEach { ids ->
+                                val request = request(client)
+                                val get = request.add(ContactCardGet(account, ids, listOf("media")))
+                                val found =
+                                    client.send(request).result(get).list.associateBy { it.id }
+                                ids.forEach { batch[it]?.complete(found[it]?.photo) }
+                            }
+                        }
                 }
                     .onFailure { error -> batch.values.forEach { it.completeExceptionally(error) } }
             }
@@ -390,14 +437,23 @@ constructor(
         runCatching { refresh() }
     }
 
-    private suspend fun connection(): Pair<JmapClient, AccountId> {
+    /** The client and every account that serves cards, the primary first; never empty. */
+    private suspend fun connection(): Pair<JmapClient, List<AccountId>> {
         val client = clients.current() ?: throw JmapError.NotAuthenticated("Not connected.")
-        val account =
-            client.session().primaryContactCardsAccount
-                ?: throw JmapError.MalformedResponse("This server does not serve contacts.")
+        val accounts =
+            client.session().contactCardsAccounts.ifEmpty {
+                throw JmapError.MalformedResponse("This server does not serve contacts.")
+            }
 
-        return client to account
+        return client to accounts
     }
+
+    /**
+     * Where plMail's own contact methods go — duplicates, merge, the mail exchanged with somebody.
+     * They span every book the user has, so any account answers; the primary is asked.
+     */
+    private suspend fun everyBook(): Pair<JmapClient, AccountId> =
+        connection().let { (client, accounts) -> client to accounts.first() }
 
     private suspend fun request(client: JmapClient) =
         RequestBuilder(

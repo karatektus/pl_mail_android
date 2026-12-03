@@ -772,3 +772,16 @@ data class TaskEntity(
     val isDone: Boolean
         get() = progress == "completed" || progress == "cancelled"
 }
+
+/**
+ * One sync cursor of one JMAP account, by type: `Calendar`, `CalendarEvent`, `TaskList`, `Task`
+ * (#158).
+ *
+ * The calendar and task cursors used to be columns on [AccountEntity], which has a row for each
+ * mail account only. Since pl_mail#923 calendars and tasks are also published under accounts that
+ * carry no mail — a connection's `c<id>`, the user's own `local` — and those had nowhere to keep a
+ * cursor, so every refresh read them in full. The columns on [AccountEntity] are no longer read;
+ * the first refresh after the upgrade reads once and starts the cursors here.
+ */
+@Entity(tableName = "collection_states", primaryKeys = ["accountKey", "type"])
+data class CollectionStateEntity(val accountKey: String, val type: String, val state: String)

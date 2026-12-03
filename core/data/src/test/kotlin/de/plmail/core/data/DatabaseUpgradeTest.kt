@@ -3,6 +3,7 @@ package de.plmail.core.data
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
+import de.plmail.core.database.CollectionStateDao
 import de.plmail.core.database.PlMailDatabase
 import java.io.File
 import kotlin.test.assertEquals
@@ -147,6 +148,28 @@ class DatabaseUpgradeTest {
         assertNull(account?.darkColor)
     }
 
+    /**
+     * #158: the calendar and task cursors move to a table of their own, which starts empty. The
+     * calendars and tasks are read in full once, and the mail cursors stay where they were.
+     */
+    @Test
+    fun `the collection cursors start empty and the mail ones stay`() = runTest {
+        seed(version = 19) {
+            execSQL(
+                """
+                INSERT INTO accounts (uid, serverId, accountId, name, isPersonal, isReadOnly,
+                  sortIndex, wantsInboxTabs, emailState, calendarState)
+                VALUES ('a1', 's', '13', 'Me', 1, 0, 0, 0, 'e5', 'c5')
+                """
+            )
+        }
+
+        val database = PlMailDatabase.create(context).also { opened = it }
+
+        assertEquals("e5", database.accounts().byUid("a1")?.emailState)
+        assertNull(database.collectionStates().get("a1", CollectionStateDao.CALENDAR))
+    }
+
     @Test
     fun `the exported schema is the one compiled`() = runTest {
         seed(version = CURRENT) {}
@@ -214,6 +237,6 @@ class DatabaseUpgradeTest {
         val SCHEMAS = File("../database/schemas/de.plmail.core.database.PlMailDatabase")
 
         /** The version the app opens at, which `PlMailDatabase` declares. */
-        const val CURRENT = 19
+        const val CURRENT = 20
     }
 }

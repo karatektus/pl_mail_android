@@ -60,8 +60,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             UnifiedInboxEntity::class,
             TaskListEntity::class,
             TaskEntity::class,
+            CollectionStateEntity::class,
         ],
-    version = 19,
+    version = 20,
     exportSchema = true,
     autoMigrations =
         [
@@ -76,6 +77,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             AutoMigration(from = 17, to = 18),
             // List view (#106): the account's answer, and a row's email.
             AutoMigration(from = 18, to = 19),
+            // Calendar and task cursors for accounts without mail (#158).
+            AutoMigration(from = 19, to = 20),
         ],
 )
 abstract class PlMailDatabase : RoomDatabase() {
@@ -101,6 +104,8 @@ abstract class PlMailDatabase : RoomDatabase() {
     abstract fun unifiedInboxes(): UnifiedInboxDao
 
     abstract fun tasks(): TaskDao
+
+    abstract fun collectionStates(): CollectionStateDao
 
     companion object {
         const val NAME = "plmail.db"

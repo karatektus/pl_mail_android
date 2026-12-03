@@ -1,5 +1,6 @@
 package de.plmail.core.data
 
+import de.plmail.core.database.CollectionStateDao
 import de.plmail.core.database.PlMailDatabase
 import de.plmail.core.database.StoreKey
 import de.plmail.core.database.TaskEntity
@@ -60,8 +61,8 @@ sealed interface TaskWrite {
 }
 
 /**
- * Tasks over JMAP (#130): draft-ietf-jmap-tasks-07 as plMail serves it, from the calendars'
- * account.
+ * Tasks over JMAP (#130): draft-ietf-jmap-tasks-07 as plMail serves it, from every account that
+ * serves tasks — each list under the account that owns it (#158, pl_mail#923).
  *
  * **Cached in Room** and read in full: a user's lists and tasks are a few hundred rows, so a change
  * is answered by reading everything again rather than by applying a delta. The `TaskList` and
@@ -80,6 +81,9 @@ constructor(
     private val credentials: CredentialStore,
 ) : TasksPushRefresh {
     private val refreshing = Mutex()
+
+    private val cursors
+        get() = database.collectionStates()
 
     override suspend fun refreshTasks() {
         refresh()
@@ -102,7 +106,9 @@ constructor(
             .distinctUntilChanged()
             .transformLatest {
                 emit(
-                    runCatching { clients.current()?.session()?.primaryTasksAccount != null }
+                    runCatching {
+                            clients.current()?.session()?.tasksAccounts?.isNotEmpty() == true
+                        }
                         .getOrDefault(false)
                 )
             }
@@ -112,9 +118,17 @@ constructor(
     /** Reads the lists and tasks again when the server says they changed, or when unsure. */
     suspend fun refresh(): TaskRefresh = refreshing.withLock {
         try {
-            val (client, account, accountKey) = connection() ?: return TaskRefresh.NoTasks
+            val (client, origin, accounts) = connection() ?: return TaskRefresh.NoTasks
 
-            if (!unchanged(client, account, accountKey)) read(client, account, accountKey)
+            if (accounts.isEmpty()) return TaskRefresh.NoTasks
+
+            forgetAccountsOfferingNoTasks(origin, accounts)
+
+            for (account in accounts) {
+                val accountKey = StoreKey.account(origin, account.value)
+
+                if (!unchanged(client, account, accountKey)) read(client, account, accountKey)
+            }
 
             TaskRefresh.Refreshed
         } catch (offline: IOException) {
@@ -139,24 +153,31 @@ constructor(
                 )
             )
 
-        return write { account ->
+        return write(task.accountKey) { account ->
             TaskSet(account, update = mapOf(task.taskId to TaskSet.progress(completed)))
         }
     }
 
-    /** A new task with [title] in [listId], or a step of [parentId], due on [dueDay] if given. */
+    /**
+     * A new task with [title] in [listId] of the account [accountKey] holds it under, or a step of
+     * [parentId], due on [dueDay] if given.
+     */
     suspend fun add(
         title: String,
+        accountKey: String,
         listId: String,
         parentId: String? = null,
         dueDay: LocalDate? = null,
-    ): TaskWrite = write { account ->
-        TaskSet(
-            account,
-            create =
-                mapOf(NEW to TaskSet.newTask(title.trim(), listId, parentId, dueDay?.toString())),
-        )
-    }
+    ): TaskWrite =
+        write(accountKey) { account ->
+            TaskSet(
+                account,
+                create =
+                    mapOf(
+                        NEW to TaskSet.newTask(title.trim(), listId, parentId, dueDay?.toString())
+                    ),
+            )
+        }
 
     /**
      * Saves what the editor changed, and nothing else: see [TaskEdit.patchFor]. The cache shows the
@@ -169,7 +190,9 @@ constructor(
 
         database.tasks().upsertTasks(listOf(edit.applyTo(task, zone)))
 
-        return write { account -> TaskSet(account, update = mapOf(task.taskId to patch.build())) }
+        return write(task.accountKey) { account ->
+            TaskSet(account, update = mapOf(task.taskId to patch.build()))
+        }
     }
 
     /** Renames a step, or a task, without opening anything else of it. */
@@ -178,7 +201,7 @@ constructor(
 
         database.tasks().upsertTasks(listOf(task.copy(title = title.trim())))
 
-        return write { account ->
+        return write(task.accountKey) { account ->
             TaskSet(account, update = mapOf(task.taskId to TaskPatch().title(title.trim()).build()))
         }
     }
@@ -187,16 +210,23 @@ constructor(
     suspend fun delete(task: TaskEntity): TaskWrite {
         database.tasks().deleteWithSteps(task.uid, task.accountKey, task.taskId)
 
-        return write { account -> TaskSet(account, destroy = listOf(task.taskId)) }
+        return write(task.accountKey) { account -> TaskSet(account, destroy = listOf(task.taskId)) }
     }
 
     // ── Plumbing ──────────────────────────────────────────────────────────
 
-    private suspend fun write(build: (AccountId) -> TaskSet): TaskWrite {
+    /**
+     * Sends a change to the account that holds the task or list: since pl_mail#923 every other
+     * account answers `notFound` (#158).
+     */
+    private suspend fun write(accountKey: String, build: (AccountId) -> TaskSet): TaskWrite {
         val outcome =
             try {
-                val (client, account, _) =
+                val (client, _, accounts) =
                     connection() ?: return TaskWrite.Refused("This server does not serve tasks.")
+                val account =
+                    AccountId(accountKey.substringAfterLast('/')).takeIf { it in accounts }
+                        ?: return TaskWrite.Refused("This server does not serve tasks.")
                 val request = request(client)
                 val set = request.add(build(account))
                 val failure: SetError? = client.send(request).result(set).firstFailure()
@@ -207,7 +237,8 @@ constructor(
             }
 
         // Either way: a saved change brings back what the server made of it, and a refused one
-        // puts the optimistic change back.
+        // puts the optimistic change back. Every account's cursors go, as a move to a list of
+        // another account changes both.
         forget()
         refresh()
 
@@ -216,8 +247,32 @@ constructor(
 
     /** Drops the cursors, so the next refresh reads. */
     private suspend fun forget() {
-        val (_, _, accountKey) = runCatching { connection() }.getOrNull() ?: return
-        database.accounts().setTaskStates(accountKey, null, null)
+        val (_, origin, accounts) = runCatching { connection() }.getOrNull() ?: return
+
+        accounts.forEach { forgetCursors(StoreKey.account(origin, it.value)) }
+    }
+
+    private suspend fun forgetCursors(accountKey: String) {
+        cursors.set(accountKey, CollectionStateDao.TASK_LIST, null)
+        cursors.set(accountKey, CollectionStateDao.TASK, null)
+    }
+
+    /**
+     * Drops the lists and tasks of this server held under an account that no longer serves tasks —
+     * where an older server's copies were, before pl_mail#923 published each list under its owner.
+     */
+    private suspend fun forgetAccountsOfferingNoTasks(origin: String, offering: List<AccountId>) {
+        val kept = offering.mapTo(mutableSetOf()) { StoreKey.account(origin, it.value) }
+        val prefix = StoreKey.account(origin, "")
+
+        database
+            .tasks()
+            .accountKeys()
+            .filter { it.startsWith(prefix) && it !in kept }
+            .forEach {
+                database.tasks().replace(it, emptyList(), emptyList())
+                forgetCursors(it)
+            }
     }
 
     private suspend fun unchanged(
@@ -225,9 +280,8 @@ constructor(
         account: AccountId,
         accountKey: String,
     ): Boolean {
-        val stored = database.accounts().byUid(accountKey) ?: return false
-        val listState = stored.taskListState ?: return false
-        val taskState = stored.taskState ?: return false
+        val listState = cursors.get(accountKey, CollectionStateDao.TASK_LIST) ?: return false
+        val taskState = cursors.get(accountKey, CollectionStateDao.TASK) ?: return false
 
         val request = request(client)
         val lists = request.add(TaskChanges(TaskChanges.TASK_LIST, account, StateToken(listState)))
@@ -257,15 +311,16 @@ constructor(
                 listResult.list.map { it.toEntity(accountKey) },
                 taskResult.list.map { it.toEntity(accountKey) },
             )
-        database.accounts().setTaskStates(accountKey, listResult.state, taskResult.state)
+        cursors.set(accountKey, CollectionStateDao.TASK_LIST, listResult.state)
+        cursors.set(accountKey, CollectionStateDao.TASK, taskResult.state)
     }
 
-    private suspend fun connection(): Triple<JmapClient, AccountId, String>? {
+    /** The client, the server's origin, and every account that serves tasks, the primary first. */
+    private suspend fun connection(): Triple<JmapClient, String, List<AccountId>>? {
         val origin = credentials.connection.first()?.address?.origin ?: return null
         val client = clients.current() ?: return null
-        val account = client.session().primaryTasksAccount ?: return null
 
-        return Triple(client, account, StoreKey.account(origin, account.value))
+        return Triple(client, origin, client.session().tasksAccounts)
     }
 
     private suspend fun request(client: JmapClient) =
