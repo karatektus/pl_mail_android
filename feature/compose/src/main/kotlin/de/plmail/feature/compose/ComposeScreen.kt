@@ -21,11 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.outlined.Article
-import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FormatBold
@@ -33,7 +30,6 @@ import androidx.compose.material.icons.filled.FormatItalic
 import androidx.compose.material.icons.filled.FormatUnderlined
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -51,7 +47,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -252,85 +247,60 @@ fun ComposeScreen(
         contentWindowInsets = contentInsets,
         snackbarHost = { SnackbarHost(snackbars) },
         topBar = {
-            TopAppBar(
+            ComposeTopBar(
                 windowInsets =
                     contentInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
-                title = { Text(stringResource(R.string.compose_title)) },
-                navigationIcon = {
-                    IconButton(onClick = { viewModel.close(onClose) }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.compose_back),
-                        )
-                    }
+                canSend = !state.isUnopenable,
+                onBack = { viewModel.close(onClose) },
+                onInsertImage = {
+                    imagePicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
                 },
-                actions = {
-                    IconButton(
-                        onClick = {
-                            imagePicker.launch(
-                                PickVisualMediaRequest(
-                                    ActivityResultContracts.PickVisualMedia.ImageOnly
-                                )
-                            )
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Image,
-                            contentDescription = stringResource(R.string.compose_insert_image),
-                        )
-                    }
-
-                    IconButton(onClick = { picker.launch(arrayOf("*/*")) }) {
-                        Icon(
-                            imageVector = Icons.Filled.AttachFile,
-                            contentDescription = stringResource(R.string.compose_attach),
-                        )
-                    }
-
+                onAttach = { picker.launch(arrayOf("*/*")) },
+                onSend = { viewModel.send(onClose) },
+                encryption =
                     if (state.encryption.available) {
-                        // The panel is anchored to the lock it opens from.
-                        Box {
-                            EncryptButton(
-                                isEncrypting = state.encryption.encrypt,
-                                onClick = viewModel::toggleEncryption,
-                            )
+                        {
+                            // The panel is anchored to the lock it opens from.
+                            Box {
+                                EncryptButton(
+                                    isEncrypting = state.encryption.encrypt,
+                                    onClick = viewModel::toggleEncryption,
+                                )
 
-                            RecipientPolicyPanel(
-                                isOpen = state.isPolicyPanelOpen,
-                                recipients = state.policyRecipients,
-                                onDismiss = viewModel::closePolicyPanel,
-                                onChoose = viewModel::setRecipientPolicy,
-                            )
+                                RecipientPolicyPanel(
+                                    isOpen = state.isPolicyPanelOpen,
+                                    recipients = state.policyRecipients,
+                                    onDismiss = viewModel::closePolicyPanel,
+                                    onChoose = viewModel::setRecipientPolicy,
+                                )
+                            }
                         }
-                    }
+                    } else {
+                        null
+                    },
+                overflow = {
+                    // A Box, so the send-later presets are anchored under the
+                    // overflow button they were opened from, where the finger
+                    // already is.
+                    Box {
+                        OverflowMenu(
+                            canSchedule = state.canScheduleSend,
+                            hasTemplates = state.hasTemplates,
+                            onTemplates = viewModel::openTemplates,
+                            onSendLater = { isChoosingWhen = true },
+                            onDiscard = { viewModel.discard(onClose) },
+                        )
 
-                    IconButton(
-                        onClick = { viewModel.send(onClose) },
-                        enabled = !state.isUnopenable,
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Send,
-                            contentDescription = stringResource(R.string.compose_send),
+                        SendLaterMenu(
+                            isOpen = isChoosingWhen,
+                            latest = state.latestSendAt(Instant.now()),
+                            onDismiss = { isChoosingWhen = false },
+                            onChosen = { at -> viewModel.sendLater(at, onClose) },
+                            onPickExact = { isPickingExactTime = true },
                         )
                     }
-
-                    OverflowMenu(
-                        canSchedule = state.canScheduleSend,
-                        hasTemplates = state.hasTemplates,
-                        onTemplates = viewModel::openTemplates,
-                        onSendLater = { isChoosingWhen = true },
-                        onDiscard = { viewModel.discard(onClose) },
-                    )
-
-                    // Anchored under the overflow button it was opened from, so
-                    // the presets appear where the finger already is.
-                    SendLaterMenu(
-                        isOpen = isChoosingWhen,
-                        latest = state.latestSendAt(Instant.now()),
-                        onDismiss = { isChoosingWhen = false },
-                        onChosen = { at -> viewModel.sendLater(at, onClose) },
-                        onPickExact = { isPickingExactTime = true },
-                    )
                 },
             )
         },

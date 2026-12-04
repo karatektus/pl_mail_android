@@ -1,11 +1,16 @@
 package de.plmail.feature.compose
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,6 +57,36 @@ import org.robolectric.annotation.GraphicsMode
 class ComposerScreenshotTest {
 
     @get:Rule val compose = createComposeRule()
+
+    /**
+     * The bar in German on a 360dp phone, with the lock: the narrowest case there is.
+     *
+     * It is here because it broke. The title "Neue Nachricht" shared the row with five actions and
+     * wrapped onto three lines; now there is no title on screen, and every action keeps its place.
+     */
+    @Test
+    @Config(qualifiers = "de-rDE-w360dp-h640dp-normal-long-notround-any-420dpi")
+    fun topBarInGermanOnASmallPhone() {
+        capture("composer-top-bar-de-360", width = 360.dp, height = 64.dp) {
+            ComposeTopBar(
+                canSend = true,
+                onBack = {},
+                onInsertImage = {},
+                onAttach = {},
+                onSend = {},
+                encryption = { EncryptButton(isEncrypting = true, onClick = {}) },
+                overflow = {
+                    IconButton(onClick = {}) {
+                        Icon(
+                            imageVector = Icons.Filled.MoreHoriz,
+                            contentDescription = null,
+                        )
+                    }
+                },
+                windowInsets = WindowInsets(0),
+            )
+        }
+    }
 
     /**
      * The header open, which is how every composer starts.
