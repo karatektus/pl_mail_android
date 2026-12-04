@@ -19,13 +19,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Snooze
-import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -89,10 +84,9 @@ data class ReaderHeaderState(
  * after "Re: Ihre Anf…" names nothing, and the reader is the one screen whose job is to show the
  * thing in full.
  *
- * **The star is here rather than in the bar**, beside the thing it marks, where Gmail has taught
- * everybody to look for it. It also *shows* the state, which the overflow's "Star" never could: a
- * menu item is a verb, and a starred conversation offered "Star" again is a control that does
- * nothing.
+ * **The subject's row is the subject's alone.** The star and the pin are the first buttons of the
+ * bar above it (see ReaderBar), where they stay on screen as the conversation scrolls and the
+ * subject keeps the full width to wrap in.
  *
  * **A chip is two controls.** A tap goes to that label's list; a long press takes the label off,
  * and says so to TalkBack as the long-click action. A separate × per chip would be the more
@@ -109,9 +103,6 @@ data class ReaderHeaderState(
 internal fun ReaderHeader(
     subject: String,
     state: ReaderHeaderState,
-    onStar: (Boolean) -> Unit,
-    /** Pins or unpins the conversation (#105); null where the server offers no pins. */
-    onPin: ((Boolean) -> Unit)?,
     onOpenLabel: (Label) -> Unit,
     onRemoveLabel: (Label) -> Unit,
     onAddLabel: () -> Unit,
@@ -125,45 +116,15 @@ internal fun ReaderHeader(
         modifier =
             modifier.fillMaxWidth().padding(start = spacing.gutter).padding(bottom = spacing.small)
     ) {
-        Row(verticalAlignment = Alignment.Top) {
-            Text(
-                text = subject,
-                style = MaterialTheme.typography.titleLarge,
-                color = colors.ink,
-                modifier =
-                    Modifier.weight(1f)
-                        // Level with the star's glyph rather than with its 48dp
-                        // box, so the first line and the star read as one row.
-                        .padding(top = spacing.small)
-                        .semantics { heading() },
-            )
-
-            if (onPin != null) {
-                IconButton(onClick = { onPin(!state.isPinned) }) {
-                    Icon(
-                        imageVector =
-                            if (state.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-                        contentDescription =
-                            stringResource(
-                                if (state.isPinned) R.string.action_unpin else R.string.action_pin
-                            ),
-                        tint = if (state.isPinned) colors.accent else colors.inkSoft,
-                    )
-                }
-            }
-
-            IconButton(onClick = { onStar(!state.isStarred) }) {
-                Icon(
-                    imageVector =
-                        if (state.isStarred) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                    contentDescription =
-                        stringResource(
-                            if (state.isStarred) R.string.action_unstar else R.string.action_star
-                        ),
-                    tint = if (state.isStarred) colors.accent else colors.inkSoft,
-                )
-            }
-        }
+        Text(
+            text = subject,
+            style = MaterialTheme.typography.titleLarge,
+            color = colors.ink,
+            modifier =
+                Modifier.fillMaxWidth()
+                    .padding(top = spacing.small, end = spacing.gutter)
+                    .semantics { heading() },
+        )
 
         FlowRow(
             modifier = Modifier.padding(end = spacing.gutter),

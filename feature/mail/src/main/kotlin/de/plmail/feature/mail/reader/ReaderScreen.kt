@@ -37,8 +37,12 @@ import androidx.compose.material.icons.automirrored.outlined.ReplyAll
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ArrowDropUp
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -289,6 +293,8 @@ fun ReaderScreen(
             topBar = {
                 ReaderBar(
                     isSnoozed = state.snoozedUntil != null,
+                    isStarred = header.isStarred,
+                    isPinned = header.isPinned.takeIf { canPin },
                     onBack = onBack,
                     onAction = onAction,
                     onLabel = onLabel,
@@ -332,11 +338,6 @@ fun ReaderScreen(
                             state.subject?.takeIf { it.isNotBlank() }
                                 ?: stringResource(UiR.string.no_subject),
                         state = header,
-                        onStar = { onAction(MailAction.Star(flagged = it)) },
-                        onPin =
-                            if (canPin) {
-                                { onAction(MailAction.Pin(pinned = it)) }
-                            } else null,
                         onOpenLabel = onOpenLabel,
                         onRemoveLabel = { onAction(MailAction.SetLabel(it, applied = false)) },
                         onAddLabel = onLabel,
@@ -579,6 +580,9 @@ private fun CompactAction(icon: ImageVector, label: String, onClick: () -> Unit)
 @Composable
 private fun ReaderBar(
     isSnoozed: Boolean,
+    isStarred: Boolean,
+    /** Null where the server offers no pins (#105). */
+    isPinned: Boolean?,
     onBack: (() -> Unit)?,
     onAction: (MailAction) -> Unit,
     onLabel: () -> Unit,
@@ -625,6 +629,31 @@ private fun ReaderBar(
             }
         },
         actions = {
+            // The conversation's own state first, then what to do with it:
+            // star and pin show whether they are on, the rest are verbs.
+            IconButton(onClick = { onAction(MailAction.Star(flagged = !isStarred)) }) {
+                Icon(
+                    imageVector = if (isStarred) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                    contentDescription =
+                        stringResource(
+                            if (isStarred) R.string.action_unstar else R.string.action_star
+                        ),
+                    tint = if (isStarred) PlMailTheme.colors.accent else PlMailTheme.colors.inkSoft,
+                )
+            }
+            isPinned?.let { pinned ->
+                IconButton(onClick = { onAction(MailAction.Pin(pinned = !pinned)) }) {
+                    Icon(
+                        imageVector = if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                        contentDescription =
+                            stringResource(
+                                if (pinned) R.string.action_unpin else R.string.action_pin
+                            ),
+                        tint =
+                            if (pinned) PlMailTheme.colors.accent else PlMailTheme.colors.inkSoft,
+                    )
+                }
+            }
             IconButton(onClick = { onAction(MailAction.Archive) }) {
                 Icon(
                     imageVector = Icons.Outlined.Archive,
@@ -651,8 +680,8 @@ private fun ReaderBar(
             }
 
             DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
-                // No "Star" here: it is a button beside the subject now, where it
-                // can show whether the conversation already is one.
+                // No "Star" here: it is the bar's first button, where it can show
+                // whether the conversation already is one.
                 // Marking unread rather than read: the reader has just marked
                 // every message it showed as read, so "mark read" here is a
                 // control that never does anything.
