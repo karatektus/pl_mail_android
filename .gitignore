@@ -19,4 +19,6 @@ captures/
 signing.properties
 *.jks
 *.keystore
-.claude/
+# Claude Code's local state, except the project's skills
+.claude/*
+!.claude/skills/

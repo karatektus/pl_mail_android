@@ -1,7 +1,9 @@
 # Releasing
 
-A release is a pushed tag. `.github/workflows/release.yml` does the rest: it runs the unit tests,
-builds and signs both flavours, and publishes a GitHub Release with the artifacts attached.
+A release is a pushed tag. `.github/workflows/release.yml` does the rest: it builds and signs both
+flavours, publishes a GitHub Release with the artifacts attached, and sends the google bundle to
+Google Play. Coding agents follow `.claude/skills/release/SKILL.md`, which is this page as a
+checklist.
 
 ## Cutting one
 
@@ -12,16 +14,21 @@ The version lives in exactly one place —
 private const val VERSION_NAME = "0.1.0"
 ```
 
-So a release is two steps, in this order:
+So a release is three steps, in this order:
+
+1. Bump `VERSION_NAME`, write the Play release notes (see "Google Play"), and merge both into
+   `main` (a pull request labelled `chore`, which needs no linked issue).
+2. Wait for CI on that commit of `main` to go green.
+3. Tag that commit and push the tag:
 
 ```bash
-# 1. Bump VERSION_NAME, write the Play release notes (see "Google Play"), then commit both.
-git commit -am "chore: 0.2.0"
-
-# 2. Tag that commit and push both.
-git tag v0.2.0
-git push origin main v0.2.0
+git tag v0.2.0 <commit>
+git push origin v0.2.0
 ```
+
+Tag only after CI is green. The release workflow reads CI's verdict on the tagged commit: green,
+and it skips the unit tests CI already ran and builds largely from CI's build cache; red, and it
+stops; no finished run (a docs-only commit, or one still building), and it runs the tests itself.
 
 The tag must be the version with a `v` in front. The workflow's first step asks the build what
 version it produces (`./gradlew -q :app:printVersionName`) and fails the release if the two
