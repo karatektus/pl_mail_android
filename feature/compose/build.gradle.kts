@@ -33,6 +33,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.androidx.compose.material.icons.extended)
+    // The images in a message's text (#153).
+    implementation(libs.coil.compose)
     // Only for the window size class: whether there is room to present the
     // composer as a dialog rather than as a screen is a question about the
     // window, and asking it any other way means hardcoding a breakpoint that

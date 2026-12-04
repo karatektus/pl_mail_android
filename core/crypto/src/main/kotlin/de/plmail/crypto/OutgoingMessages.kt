@@ -19,7 +19,16 @@ import org.pgpainless.encryption_signing.SigningOptions
 data class MailAddress(val email: String, val name: String? = null)
 
 /** A file inside an encrypted message. */
-class OutgoingFile(val name: String, val type: String, val bytes: ByteArray)
+class OutgoingFile(
+    val name: String,
+    val type: String,
+    val bytes: ByteArray,
+    /**
+     * The Content-ID of an image the HTML shows as `cid:` (#153), or null for an attachment. Such
+     * an image goes inside the HTML's `multipart/related`, inline, as the web app writes it.
+     */
+    val cid: String? = null,
+)
 
 /** What an encrypted message says, before it is built. */
 data class OutgoingContent(
@@ -123,22 +132,36 @@ object OutgoingMessages {
      */
     private fun buildBody(content: OutgoingContent, body: StringBuilder): String {
         val text = leaf("text/plain; charset=utf-8", content.text.toByteArray(Charsets.UTF_8))
+        val (inline, attached) = content.files.partition { it.cid != null }
+
         val readable =
             content.html?.let { html ->
-                multipart(
-                    "alternative",
-                    listOf(
-                        text,
-                        leaf("text/html; charset=utf-8", html.toByteArray(Charsets.UTF_8)),
-                    ),
-                )
+                val htmlLeaf = leaf("text/html; charset=utf-8", html.toByteArray(Charsets.UTF_8))
+
+                // The images the HTML shows by `cid:`, beside it, as `buildBody` in the web
+                // app's mime.js puts them (#153). Without HTML there is nothing to show them in.
+                val htmlPart =
+                    if (inline.isEmpty()) {
+                        htmlLeaf
+                    } else {
+                        multipart(
+                            "related",
+                            listOf(htmlLeaf) + inline.map(::inlineImage),
+                            extra = "type=\"text/html\"",
+                        )
+                    }
+
+                multipart("alternative", listOf(text, htmlPart))
             } ?: text
 
+        // An inline image with no HTML to show it is sent as an attachment rather than lost.
+        val files = if (content.html == null) content.files else attached
+
         val whole =
-            if (content.files.isEmpty()) {
+            if (files.isEmpty()) {
                 readable
             } else {
-                multipart("mixed", listOf(readable) + content.files.map(::attachment))
+                multipart("mixed", listOf(readable) + files.map(::attachment))
             }
 
         val split = whole.indexOf(CRLF + CRLF)
@@ -166,12 +189,22 @@ object OutgoingMessages {
         )
     }
 
-    private fun multipart(subtype: String, parts: List<String>): String {
+    /** An image the HTML shows by `cid:`, as the web app writes one. */
+    private fun inlineImage(file: OutgoingFile): String =
+        leaf(
+            file.type,
+            file.bytes,
+            listOf("Content-ID: <${file.cid}>", "Content-Disposition: inline"),
+        )
+
+    private fun multipart(subtype: String, parts: List<String>, extra: String? = null): String {
         val boundary = boundary()
 
         return buildString {
             append("Content-Type: multipart/").append(subtype)
-            append("; boundary=\"").append(boundary).append('"').append(CRLF)
+            append("; boundary=\"").append(boundary).append('"')
+            extra?.let { append("; ").append(it) }
+            append(CRLF)
             append(CRLF)
             parts.forEach { part ->
                 append("--").append(boundary).append(CRLF)

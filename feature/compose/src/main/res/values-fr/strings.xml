@@ -174,4 +174,5 @@
     <string name="compose_image_medium">Moyenne (1280 px)</string>
     <string name="compose_image_small">Petite (800 px)</string>
     <string name="compose_attachments_total">%1$s au total</string>
+    <string name="compose_insert_image">Insérer une image</string>
 </resources>

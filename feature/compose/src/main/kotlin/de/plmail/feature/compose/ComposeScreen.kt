@@ -2,6 +2,7 @@ package de.plmail.feature.compose
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.filled.FormatItalic
 import androidx.compose.material.icons.filled.FormatUnderlined
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -51,6 +53,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -66,9 +69,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.rememberAsyncImagePainter
+import com.mohamedrejeb.richeditor.annotation.ExperimentalRichTextApi
+import com.mohamedrejeb.richeditor.model.ImageData
+import com.mohamedrejeb.richeditor.model.ImageLoader
+import com.mohamedrejeb.richeditor.model.LocalImageLoader
 import com.mohamedrejeb.richeditor.model.rememberRichTextState
 import com.mohamedrejeb.richeditor.ui.material3.RichTextEditor
 import com.mohamedrejeb.richeditor.ui.material3.RichTextEditorDefaults
+import de.plmail.core.data.DraftImageUri
 import de.plmail.core.data.ImageScaler
 import de.plmail.core.data.ImageSize
 import de.plmail.core.data.StagedAttachment
@@ -89,7 +98,7 @@ import java.time.Instant
  *
  * Reached through [ComposeHost], which decides whether this fills the window or floats in it.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalRichTextApi::class)
 @Composable
 fun ComposeScreen(
     request: ComposeRequest,
@@ -218,6 +227,13 @@ fun ComposeScreen(
             viewModel.attachPicked(uris)
         }
 
+    // Images into the text, at the caret (#153), from the photo picker.
+    val imagePicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris
+            ->
+            viewModel.insertImages(uris)
+        }
+
     state.error?.let { error ->
         val message = error.text()
 
@@ -249,6 +265,21 @@ fun ComposeScreen(
                     }
                 },
                 actions = {
+                    IconButton(
+                        onClick = {
+                            imagePicker.launch(
+                                PickVisualMediaRequest(
+                                    ActivityResultContracts.PickVisualMedia.ImageOnly
+                                )
+                            )
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Image,
+                            contentDescription = stringResource(R.string.compose_insert_image),
+                        )
+                    }
+
                     IconButton(onClick = { picker.launch(arrayOf("*/*")) }) {
                         Icon(
                             imageVector = Icons.Filled.AttachFile,
@@ -374,63 +405,73 @@ fun ComposeScreen(
 
                 PlMailDivider()
 
-                if (state.draft.attachments.isNotEmpty()) {
-                    Attachments(
-                        attachments = state.draft.attachments,
-                        onRemove = viewModel::detach,
-                    )
+                // Files only: an image in the text is shown in the text (#153).
+                val attached = state.draft.attachments.filterNot { it.isInline }
 
-                    // As soon as there is an image this phone can make smaller (#100).
-                    if (
-                        state.draft.attachments.any {
-                            it.uri != null && ImageScaler.isScalable(it.originalType)
-                        }
-                    ) {
-                        ImageSizeChoice(
-                            size = state.draft.imageSize,
-                            total = state.attachmentsTotal,
-                            onChoose = viewModel::setImageSize,
-                        )
-                    }
+                if (attached.isNotEmpty()) {
+                    Attachments(attachments = attached, onRemove = viewModel::detach)
                 }
 
-                RichTextEditor(
-                    state = body,
-                    placeholder = { Text(stringResource(R.string.compose_body_hint)) },
-                    // Its own defaults draw the Material filled-field container --
-                    // a grey block behind the message, which turns "write" into
-                    // "fill in". The editor is the page here, so it takes the page.
-                    colors =
-                        RichTextEditorDefaults.richTextEditorColors(
-                            containerColor = PlMailTheme.colors.surface,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent,
-                            disabledIndicatorColor = Color.Transparent,
-                            cursorColor = PlMailTheme.colors.accent,
-                            placeholderColor = PlMailTheme.colors.fieldPlaceholder,
-                            textColor = PlMailTheme.colors.ink,
-                        ),
-                    modifier =
-                        Modifier.fillMaxWidth().heightIn(min = 240.dp).onFocusChanged { focus ->
-                            // Set here and cleared only when the header opens --
-                            // never on losing focus. Tapping Bold may take focus off
-                            // the editor, and a bar that hid itself the instant it
-                            // was used would be worse than one drawn over the
-                            // message. Opening the header is the honest signal that
-                            // the user has gone back to the envelope.
-                            if (focus.isFocused) isWritingBody = true
+                // As soon as there is an image this phone can make smaller (#100), in the
+                // text or attached.
+                if (
+                    state.draft.attachments.any {
+                        it.uri != null && ImageScaler.isScalable(it.originalType)
+                    }
+                ) {
+                    ImageSizeChoice(
+                        size = state.draft.imageSize,
+                        total = state.attachmentsTotal,
+                        onChoose = viewModel::setImageSize,
+                    )
+                }
 
-                            // Folded when the message itself takes the cursor, and
-                            // on nothing else -- not on the keyboard appearing,
-                            // which also happens when the user taps To. And never
-                            // over an empty To line: there is nothing to summarise
-                            // yet, and hiding the field somebody has still to fill
-                            // in would be the worst moment to save four rows.
-                            if (focus.isFocused && state.draft.hasRecipients) {
-                                isHeaderExpanded = false
-                            }
-                        },
-                )
+                // The text's images are `cid:` references, resolved here to the file this
+                // phone holds or to the part already on the server (#153).
+                val images =
+                    remember(state.draft.attachments, state.draft.accountKey) {
+                        DraftImageLoader(state.draft.accountKey, state.draft.attachments)
+                    }
+
+                CompositionLocalProvider(LocalImageLoader provides images) {
+                    RichTextEditor(
+                        state = body,
+                        placeholder = { Text(stringResource(R.string.compose_body_hint)) },
+                        // Its own defaults draw the Material filled-field container --
+                        // a grey block behind the message, which turns "write" into
+                        // "fill in". The editor is the page here, so it takes the page.
+                        colors =
+                            RichTextEditorDefaults.richTextEditorColors(
+                                containerColor = PlMailTheme.colors.surface,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent,
+                                disabledIndicatorColor = Color.Transparent,
+                                cursorColor = PlMailTheme.colors.accent,
+                                placeholderColor = PlMailTheme.colors.fieldPlaceholder,
+                                textColor = PlMailTheme.colors.ink,
+                            ),
+                        modifier =
+                            Modifier.fillMaxWidth().heightIn(min = 240.dp).onFocusChanged { focus ->
+                                // Set here and cleared only when the header opens --
+                                // never on losing focus. Tapping Bold may take focus off
+                                // the editor, and a bar that hid itself the instant it
+                                // was used would be worse than one drawn over the
+                                // message. Opening the header is the honest signal that
+                                // the user has gone back to the envelope.
+                                if (focus.isFocused) isWritingBody = true
+
+                                // Folded when the message itself takes the cursor, and
+                                // on nothing else -- not on the keyboard appearing,
+                                // which also happens when the user taps To. And never
+                                // over an empty To line: there is nothing to summarise
+                                // yet, and hiding the field somebody has still to fill
+                                // in would be the worst moment to save four rows.
+                                if (focus.isFocused && state.draft.hasRecipients) {
+                                    isHeaderExpanded = false
+                                }
+                            },
+                    )
+                }
 
                 if (state.signatureHtml.isNotBlank()) {
                     Signature(html = state.signatureHtml, onRemove = viewModel::removeSignature)
@@ -914,3 +955,28 @@ private val UNDERLINE =
     androidx.compose.ui.text.SpanStyle(
         textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline
     )
+
+/**
+ * Draws the images in the text (#153): each `cid:` the editor holds, found among the draft's images
+ * by Content-ID — the picked file while this phone has it, the part on the server otherwise.
+ */
+@OptIn(ExperimentalRichTextApi::class)
+private class DraftImageLoader(
+    private val accountKey: String,
+    private val attachments: List<StagedAttachment>,
+) : ImageLoader {
+    @Composable
+    override fun load(model: Any): ImageData? {
+        val cid = (model as? String)?.removePrefix("cid:") ?: return null
+        val image = attachments.firstOrNull { it.cid == cid } ?: return null
+        val source =
+            image.uri
+                ?: image.blobId?.let { DraftImageUri.of(accountKey, it, image.originalType) }
+                ?: return null
+
+        return ImageData(
+            painter = rememberAsyncImagePainter(source),
+            contentDescription = image.originalName,
+        )
+    }
+}
