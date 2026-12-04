@@ -55,6 +55,26 @@ data class Session(
     val accountIds: List<AccountId>
         get() = accounts.keys.sorted().map(::AccountId)
 
+    /**
+     * The accounts that hold mail, in the order of [accountIds].
+     *
+     * Not every account does since pl_mail#923: the user's own `local` and a connection's `c<id>`
+     * serve calendars, tasks or contacts and nothing else. Taken for a mailbox, such an account
+     * never got a sync cursor, and a list over it was paged from the server again on every switch
+     * because a missing cursor reads as a list nothing can bring up to date.
+     *
+     * Every account, when none declares mail: a server that leaves `accountCapabilities` empty is
+     * not saying it has no mail at all.
+     */
+    val mailAccountIds: List<AccountId>
+        get() {
+            val declaring = accountIds.filter {
+                Capability.MAIL in accounts.getValue(it.value).accountCapabilities
+            }
+
+            return declaring.ifEmpty { accountIds }
+        }
+
     fun account(id: AccountId): Account? = accounts[id.value]
 
     /**

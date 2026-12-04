@@ -62,7 +62,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             TaskEntity::class,
             CollectionStateEntity::class,
         ],
-    version = 23,
+    version = 24,
     exportSchema = true,
     autoMigrations =
         [
@@ -85,6 +85,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             AutoMigration(from = 21, to = 22),
             // Labels listed under their account (#108).
             AutoMigration(from = 22, to = 23),
+            // Lists join their rows by (account, conversation) and (account, email).
+            AutoMigration(from = 23, to = 24),
         ],
 )
 abstract class PlMailDatabase : RoomDatabase() {

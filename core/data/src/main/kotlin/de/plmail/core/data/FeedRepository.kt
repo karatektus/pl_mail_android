@@ -399,7 +399,7 @@ constructor(
                 pageSize = pageSize,
                 client = client,
                 accounts =
-                    session.accountIds.map {
+                    session.mailAccountIds.map {
                         StoreKey.account(server, it.value) to AccountId(it.value)
                     },
                 skipAccountsWithoutFilter = skipOutside,
@@ -548,7 +548,7 @@ constructor(
         val perRequest = (session.core.maxCallsInRequest / CALLS_PER_ACCOUNT).coerceAtLeast(1)
         val probing = mutableListOf<Pair<String, AccountId>>()
 
-        session.accountIds.chunked(perRequest).forEach { chunk ->
+        session.mailAccountIds.chunked(perRequest).forEach { chunk ->
             // Asked of the session rather than tried: a server that predates the
             // extension refuses a request declaring it with `unknownCapability`,
             // which would take the mailboxes in the same batch down with it.
