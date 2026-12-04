@@ -34,16 +34,19 @@ import de.plmail.core.data.SwipeActionsRepository
 import de.plmail.core.data.UndoableAction
 import de.plmail.core.data.UnifiedInboxRepository
 import de.plmail.core.data.isStartDestination
+import de.plmail.core.data.within
 import de.plmail.core.database.AccountEntity
 import de.plmail.core.database.ThreadEntity
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -687,6 +690,34 @@ constructor(
             )
 
     /**
+     * The lists one tap from this one, paged behind it: the inbox's tabs and every label.
+     *
+     * A list nobody had opened had no rows, and its first visit waited on the server — the few
+     * seconds that remained of switching lists once the ones already paged drew from disk. So once
+     * the list on screen has had its turn, the others get their first page; see
+     * [FeedRepository.prefetch] for which and how often. Started again on each switch, because the
+     * tabs belong to the unified inbox on screen, and dropped when the user switches before it
+     * ends.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val prefetch = viewModelScope.launch {
+        shownFeed.collectLatest { view ->
+            delay(PREFETCH_DELAY_MILLIS)
+            connectivity.isOnline.first { it }
+
+            val tabs =
+                if (inboxTabs.wantsTabs.first() && labelRepository.observeHasCategories().first()) {
+                    inboxTabs.strip.first().map { it.view.within(view.inbox) }
+                } else {
+                    emptyList()
+                }
+            val labels = labelRepository.observeLabels().first().map(MailView::Labelled)
+
+            runCatching { feed.prefetch((tabs + labels).filter { it.feedId != view.feedId }) }
+        }
+    }
+
+    /**
      * Failures resolved to names the user recognises.
      *
      * The account row carries the address; the failure only carries a key. Joining them here keeps
@@ -737,6 +768,9 @@ constructor(
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
+
+        /** Long enough for the list on screen to have drawn and paged before this asks for more. */
+        const val PREFETCH_DELAY_MILLIS = 2_000L
     }
 }
 
