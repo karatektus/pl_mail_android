@@ -123,6 +123,11 @@ fun Identity.toEntity(accountKey: String, sortIndex: Int = 0): IdentityEntity =
         // already flattened -- and losing whatever the user actually wrote.
         htmlSignature = htmlSignature,
         sortIndex = sortIndex,
+        mayDelete = mayDelete,
+        bcc =
+            bcc.orEmpty()
+                .mapNotNull { it.email?.trim()?.takeIf(String::isNotEmpty) }
+                .joinToString(","),
     )
 
 /**

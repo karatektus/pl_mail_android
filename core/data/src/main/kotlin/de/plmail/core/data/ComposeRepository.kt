@@ -114,6 +114,7 @@ constructor(
                         name = identity.name,
                         email = identity.email,
                         htmlSignature = identity.htmlSignature,
+                        bcc = identity.bcc.split(',').filter { it.isNotBlank() },
                     )
                 }
                 .sortedBy { ordered.indexOfFirst { account -> account.uid == it.accountKey } }

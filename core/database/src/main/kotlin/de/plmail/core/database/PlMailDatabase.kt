@@ -62,7 +62,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             TaskEntity::class,
             CollectionStateEntity::class,
         ],
-    version = 20,
+    version = 21,
     exportSchema = true,
     autoMigrations =
         [
@@ -79,6 +79,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             AutoMigration(from = 18, to = 19),
             // Calendar and task cursors for accounts without mail (#158).
             AutoMigration(from = 19, to = 20),
+            // Sending addresses: which may be removed, and whom they copy (#119).
+            AutoMigration(from = 20, to = 21),
         ],
 )
 abstract class PlMailDatabase : RoomDatabase() {

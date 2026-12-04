@@ -991,6 +991,9 @@ interface IdentityDao {
     @Query("SELECT * FROM identities ORDER BY accountKey, sortIndex")
     fun observeAll(): Flow<List<IdentityEntity>>
 
+    @Query("SELECT * FROM identities WHERE accountKey = :accountKey ORDER BY sortIndex")
+    fun observeForAccount(accountKey: String): Flow<List<IdentityEntity>>
+
     @Upsert suspend fun upsert(identities: List<IdentityEntity>)
 
     @Query("DELETE FROM identities WHERE accountKey = :accountKey")

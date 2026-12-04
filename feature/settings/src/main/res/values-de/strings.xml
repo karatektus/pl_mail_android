@@ -285,4 +285,19 @@
     <string name="appearance_inbox_tabs">Tabs im Posteingang</string>
     <string name="appearance_inbox_tabs_body">Allgemein, Soziale Netzwerke, Werbung und die übrigen. Aus zeigt den Posteingang als eine Liste. Derselbe Schalter wie im Web, er ändert den Posteingang also auch dort.</string>
     <string name="appearance_inbox_tabs_failed">Der Schalter konnte nicht geändert werden. Der Server ist vielleicht nicht erreichbar oder älter als plMail 0.4.2; schalten Sie ihn stattdessen im Web um.</string>
+    <string name="addresses_open">Absenderadressen</string>
+    <string name="addresses_title">Absenderadressen</string>
+    <string name="addresses_add">Adresse hinzufügen</string>
+    <string name="addresses_edit">Adresse bearbeiten</string>
+    <string name="addresses_explains">Die Namen und Signaturen, mit denen deine Mails versendet werden. Sie gelten auch für plMail im Web: eine Änderung hier ist eine Änderung dort.</string>
+    <string name="addresses_no_signature">Keine Signatur</string>
+    <string name="addresses_email">Adresse</string>
+    <string name="addresses_name">Name</string>
+    <string name="addresses_signature">Signatur</string>
+    <string name="addresses_save">Speichern</string>
+    <string name="addresses_remove">Entfernen</string>
+    <string name="addresses_remove_title">%1$s entfernen?</string>
+    <string name="addresses_remove_explains">Du kannst dann nicht mehr von dieser Adresse senden. Bereits versendete Mails bleiben unberührt.</string>
+    <string name="addresses_cancel">Abbrechen</string>
+    <string name="addresses_refused">Der Server hat die Änderung nicht angenommen.</string>
 </resources>

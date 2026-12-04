@@ -30,6 +30,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -77,6 +80,19 @@ import de.plmail.jmap.protocol.SyncWindow
 @Composable
 fun AccountsScreen(onBack: () -> Unit, viewModel: AccountsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // An account's sending addresses, opened from its row (#119).
+    var addressesOf by rememberSaveable { mutableStateOf<String?>(null) }
+    state.accounts
+        .firstOrNull { it.accountKey == addressesOf }
+        ?.let { account ->
+            SendingAddressesScreen(
+                accountKey = account.accountKey,
+                accountName = account.name,
+                onBack = { addressesOf = null },
+            )
+            return
+        }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -142,6 +158,7 @@ fun AccountsScreen(onBack: () -> Unit, viewModel: AccountsViewModel = hiltViewMo
                     isLast = index == state.accounts.lastIndex,
                     onMove = { by -> viewModel.move(account.accountKey, by) },
                     onNotifying = { viewModel.setNotifying(account.accountKey, it) },
+                    onAddresses = { addressesOf = account.accountKey },
                     webAppBase = state.webAppBase,
                 )
 
@@ -158,6 +175,7 @@ private fun AccountRow(
     isLast: Boolean,
     onMove: (Int) -> Unit,
     onNotifying: (Boolean) -> Unit,
+    onAddresses: () -> Unit,
     webAppBase: String?,
 ) {
     Column(
@@ -228,6 +246,10 @@ private fun AccountRow(
         )
 
         account.serverWindow?.let { ServerWindow(it) }
+
+        TextButton(onClick = onAddresses) {
+            Text(stringResource(R.string.addresses_open))
+        }
 
         webAppBase?.let { base -> OnTheWeb(account, base) }
 

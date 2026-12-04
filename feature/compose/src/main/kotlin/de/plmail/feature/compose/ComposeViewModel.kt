@@ -26,6 +26,7 @@ import de.plmail.core.data.TemplateRepository
 import de.plmail.core.data.TemplateWrite
 import de.plmail.core.data.including
 import de.plmail.core.data.replySender
+import de.plmail.core.data.switchingBcc
 import de.plmail.core.data.withDecrypted
 import de.plmail.feature.compose.templates.TemplateMarkup
 import de.plmail.jmap.mail.DraftComposer
@@ -248,9 +249,11 @@ constructor(
         // The signature follows the address. It is held beside the body, so the
         // swap cannot touch a word of what has been typed.
         _state.update { state ->
-            val draft = state.draft
+            // The old address's always-Bcc goes, the new one's comes (#119).
+            val draft = state.draft.switchingBcc(state.identity, identity)
 
             state.copy(
+                isShowingCopyFields = state.isShowingCopyFields || identity.bcc.isNotEmpty(),
                 draft =
                     if (!changedAccount) {
                         draft.copy(identityId = identity.identityId)
@@ -911,10 +914,13 @@ constructor(
             it.copy(
                 draft =
                     ComposeDraft(
-                        accountKey = identity.accountKey,
-                        identityId = identity.identityId,
-                    ),
+                            accountKey = identity.accountKey,
+                            identityId = identity.identityId,
+                        )
+                        .switchingBcc(null, identity),
                 signatureHtml = identity.htmlSignature,
+                // An address that always copies somebody shows that it does (#119).
+                isShowingCopyFields = identity.bcc.isNotEmpty(),
                 isLoading = false,
             )
         }
@@ -967,22 +973,23 @@ constructor(
             it.copy(
                 draft =
                     ComposeDraft(
-                        accountKey = identity.accountKey,
-                        identityId = identity.identityId,
-                        to = composed.to,
-                        cc = composed.cc,
-                        subject = composed.subject.orEmpty(),
-                        inReplyTo = composed.inReplyTo,
-                        references = composed.references,
-                        // The images the quote shows, by blob id, so they show in the
-                        // answer too (#153) rather than as broken pictures.
-                        attachments = original.attachments.inlineImagesIn(composed.quotedHtml),
-                    ),
+                            accountKey = identity.accountKey,
+                            identityId = identity.identityId,
+                            to = composed.to,
+                            cc = composed.cc,
+                            subject = composed.subject.orEmpty(),
+                            inReplyTo = composed.inReplyTo,
+                            references = composed.references,
+                            // The images the quote shows, by blob id, so they show in the
+                            // answer too (#153) rather than as broken pictures.
+                            attachments = original.attachments.inlineImagesIn(composed.quotedHtml),
+                        )
+                        .switchingBcc(null, identity),
                 // Above the quote, which is where [outgoing] puts it. A sign-off
                 // under somebody else's message is a sign-off nobody reads.
                 signatureHtml = identity.htmlSignature,
                 quotedHtml = composed.quotedHtml,
-                isShowingCopyFields = composed.cc.isNotEmpty(),
+                isShowingCopyFields = composed.cc.isNotEmpty() || identity.bcc.isNotEmpty(),
                 isLoading = false,
             )
         }
@@ -1021,22 +1028,24 @@ constructor(
             it.copy(
                 draft =
                     ComposeDraft(
-                        accountKey = identity.accountKey,
-                        identityId = identity.identityId,
-                        subject = composed.subject.orEmpty(),
-                        // The original's own files travel with the forward, by
-                        // blob id -- nothing is downloaded to the phone and
-                        // re-uploaded to the server it came from. Those of an
-                        // encrypted original are inside its ciphertext, so they
-                        // come from what was decrypted.
-                        attachments =
-                            (decrypted?.attachments?.map(compose::outgoingAttachment)
-                                ?: original.attachments.toStagedAttachments()) +
-                                // And the images its text shows (#153).
-                                original.attachments.inlineImagesIn(composed.quotedHtml),
-                    ),
+                            accountKey = identity.accountKey,
+                            identityId = identity.identityId,
+                            subject = composed.subject.orEmpty(),
+                            // The original's own files travel with the forward, by
+                            // blob id -- nothing is downloaded to the phone and
+                            // re-uploaded to the server it came from. Those of an
+                            // encrypted original are inside its ciphertext, so they
+                            // come from what was decrypted.
+                            attachments =
+                                (decrypted?.attachments?.map(compose::outgoingAttachment)
+                                    ?: original.attachments.toStagedAttachments()) +
+                                    // And the images its text shows (#153).
+                                    original.attachments.inlineImagesIn(composed.quotedHtml),
+                        )
+                        .switchingBcc(null, identity),
                 signatureHtml = identity.htmlSignature,
                 quotedHtml = composed.quotedHtml,
+                isShowingCopyFields = identity.bcc.isNotEmpty(),
                 isLoading = false,
             )
         }
@@ -1115,7 +1124,7 @@ constructor(
                     return
                 }
 
-        val draft = request.asDraft(identity)
+        val draft = request.asDraft(identity).switchingBcc(null, identity)
 
         _state.update {
             it.copy(

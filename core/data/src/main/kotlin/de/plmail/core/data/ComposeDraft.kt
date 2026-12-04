@@ -182,6 +182,11 @@ data class SendIdentity(
      * fetched at that moment would arrive after the user had started typing under it.
      */
     val htmlSignature: String = "",
+    /**
+     * Whom mail from this address always copies (#119), put in Bcc when it is chosen. The server
+     * names them per address; plMail names none today, so this is empty there.
+     */
+    val bcc: List<String> = emptyList(),
 ) {
     /**
      * What the From row shows.
@@ -192,6 +197,23 @@ data class SendIdentity(
      */
     val label: String
         get() = if (name.isNullOrBlank() || name == email) email else "$name <$email>"
+}
+
+/**
+ * [this] with the Bcc of [to], the address now sending it, in place of that of [from], the one it
+ * replaces (#119). Only the addresses an identity adds are taken out again: one the user typed
+ * stays, even when it is also somebody's always-Bcc.
+ */
+fun ComposeDraft.switchingBcc(from: SendIdentity?, to: SendIdentity): ComposeDraft {
+    val dropped =
+        from?.bcc.orEmpty().map { it.lowercase() }.toSet() - to.bcc.map { it.lowercase() }.toSet()
+    val kept = bcc.filterNot { it.email?.lowercase() in dropped }
+    val added =
+        to.bcc
+            .filter { address -> kept.none { it.email.equals(address, ignoreCase = true) } }
+            .map { EmailAddress(email = it) }
+
+    return if (dropped.isEmpty() && added.isEmpty()) this else copy(bcc = kept + added)
 }
 
 /**

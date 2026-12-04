@@ -654,6 +654,13 @@ data class IdentityEntity(
      */
     val htmlSignature: String = "",
     val sortIndex: Int = 0,
+    /** Whether the server lets this address be removed (#119): never the account's own. */
+    @ColumnInfo(defaultValue = "0") val mayDelete: Boolean = false,
+    /**
+     * Who this address always copies, comma-separated, for the composer to put in Bcc. Empty for
+     * nobody — which is every address plMail has today; it does not store one yet.
+     */
+    @ColumnInfo(defaultValue = "") val bcc: String = "",
 )
 
 /**
