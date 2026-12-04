@@ -63,7 +63,6 @@
     <string name="reader_reply">Répondre</string>
     <string name="reader_reply_all">Répondre à tous</string>
     <string name="reader_forward">Transférer</string>
-    <string name="reader_reply_more">Autres options de réponse</string>
     <string name="inbox_empty_body">Les nouveaux messages apparaîtront ici à leur arrivée.</string>
     <string name="inbox_end">C’est tout ce qu’il y a sur cet appareil</string>
     <string name="drawer_title">plMail</string>

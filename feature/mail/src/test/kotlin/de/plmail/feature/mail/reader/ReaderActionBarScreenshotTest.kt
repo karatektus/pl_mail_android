@@ -20,11 +20,10 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * The bar at the foot of the reader, which is now the only place a message is answered from.
  *
- * Worth a baseline for one reason: the reply text links under the message body were removed, and
- * the capability they carried alone — reply-all — moved into this bar's overflow. "Reply all is
- * still reachable" is a claim about a control that is only drawn for some messages, and the way it
- * would go wrong is not a compile error. It is an overflow that never appears, or one that appears
- * on every message including the ones with a single recipient.
+ * Worth a baseline because it has two shapes, chosen by who is in the conversation: Reply and
+ * Forward for one other person, and a wide Reply-all between two round buttons for several, with
+ * nothing behind an overflow. The way that goes wrong is not a compile error: reply-all offered for
+ * a single recipient, or missing where there are several.
  *
  * Two cases and no more, because those are the two states the bar has. The message body above it is
  * a WebView, which Robolectric cannot render at all — see `MessageDocumentTest` for where the body
@@ -39,12 +38,7 @@ class ReaderActionBarScreenshotTest {
 
     @get:Rule val compose = createComposeRule()
 
-    /**
-     * A thread with more than one recipient: reply, forward, and the overflow that holds reply-all.
-     *
-     * The overflow is what this baseline exists for. It is the whole of the move — if it is not in
-     * this picture, a reply-all is not reachable anywhere in the app.
-     */
+    /** A thread with several people in it: Reply-all wide, Reply and Forward round beside it. */
     @Test
     fun withReplyAll() {
         capture("reader-actions-reply-all", canReplyAll = true)
@@ -67,10 +61,17 @@ class ReaderActionBarScreenshotTest {
         capture("reader-actions-german", canReplyAll = true)
     }
 
+    /** German on a small phone: "Allen antworten" still whole, which is why Forward is round. */
+    @Test
+    @Config(qualifiers = "de-rDE-w360dp-h640dp-normal-long-notround-any-420dpi")
+    fun inGermanOnASmallPhone() {
+        capture("reader-actions-german-narrow", canReplyAll = true, width = 360)
+    }
+
     /**
      * A message from one person to one person, where reply-all would reach nobody new.
      *
-     * No overflow at all rather than a greyed one. A control that sends to exactly the same people
+     * No reply-all at all rather than a greyed one. A control that sends to exactly the same people
      * under a different name teaches people not to trust the difference.
      */
     @Test
@@ -84,7 +85,7 @@ class ReaderActionBarScreenshotTest {
      * The scheme is state inside one composition rather than two `setContent` calls, following
      * [de.plmail.feature.mail.SidebarScreenshotTest]: the rule allows exactly one.
      */
-    private fun capture(name: String, canReplyAll: Boolean) {
+    private fun capture(name: String, canReplyAll: Boolean, width: Int = 411) {
         val scheme = mutableStateOf(PlMailThemeChoice.LIGHT)
 
         compose.setContent {
@@ -94,7 +95,7 @@ class ReaderActionBarScreenshotTest {
                 // its top edge is the thing that makes it read as part of the
                 // page rather than as a floating toolbar, and a divider needs
                 // something above it to divide from.
-                Surface(modifier = Modifier.width(411.dp)) {
+                Surface(modifier = Modifier.width(width.dp)) {
                     ReaderActionBar(
                         canReplyAll = canReplyAll,
                         onReply = {},
