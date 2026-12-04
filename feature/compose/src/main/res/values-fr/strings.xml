@@ -175,4 +175,13 @@
     <string name="compose_image_small">Petite (800 px)</string>
     <string name="compose_attachments_total">%1$s au total</string>
     <string name="compose_insert_image">Insérer une image</string>
+    <string name="attach_from_phone">Depuis ce téléphone</string>
+    <string name="attach_from">Depuis %1$s</string>
+    <string name="attach_from_up">Dossier parent</string>
+    <string name="attach_from_empty">Rien ici.</string>
+    <string name="attach_from_unreachable">Impossible d’ouvrir ce dossier. %1$s</string>
+    <string name="attach_from_more">Afficher plus</string>
+    <string name="attach_from_attach">Joindre</string>
+    <string name="attach_from_attach_count">Joindre %1$d</string>
+    <string name="attach_from_failed">Certains fichiers n’ont pas pu être joints. %1$s</string>
 </resources>

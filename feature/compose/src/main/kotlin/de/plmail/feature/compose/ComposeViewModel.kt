@@ -14,6 +14,7 @@ import de.plmail.core.data.EncryptionBlock
 import de.plmail.core.data.EncryptionMode
 import de.plmail.core.data.EncryptionPlan
 import de.plmail.core.data.ImageSize
+import de.plmail.core.data.IntegrationsRepository
 import de.plmail.core.data.RecipientKeys
 import de.plmail.core.data.ReopenedEncryption
 import de.plmail.core.data.ScheduledSend
@@ -34,6 +35,8 @@ import de.plmail.jmap.mail.Email
 import de.plmail.jmap.mail.EmailAddress
 import de.plmail.jmap.mail.Quotes
 import de.plmail.jmap.mail.Signatures
+import de.plmail.jmap.methods.Integration
+import de.plmail.jmap.methods.IntegrationEntry
 import de.plmail.jmap.methods.Template
 import de.plmail.jmap.methods.TemplateFields
 import de.plmail.jmap.methods.TemplatePlacement
@@ -85,6 +88,7 @@ constructor(
     private val sendQueue: SendQueue,
     private val scheduled: ScheduledSends,
     private val templates: TemplateRepository,
+    private val integrations: IntegrationsRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ComposeUiState())
@@ -165,6 +169,7 @@ constructor(
 
             readSendWindow()
             readTemplates()
+            readAttachSources()
             watchForAutosave()
             watchRecipientKeys()
             watchAttachmentSize()
@@ -529,6 +534,164 @@ constructor(
     }
 
     fun keepEditing() = _state.update { it.copy(confirmOpenPlaceholders = null) }
+
+    private suspend fun readAttachSources() {
+        val sources = integrations.targets().filter { it.canAttach }
+
+        _state.update { it.copy(attachSources = sources) }
+    }
+
+    // ------------------------------------------------------- attach from (#176)
+
+    private var browsing: Job? = null
+
+    /** Opens [source] at its root, to choose files the server will attach. */
+    fun openAttachFrom(source: Integration) {
+        _state.update { it.copy(attachPicker = AttachPicker(source = source)) }
+        browse(append = false)
+    }
+
+    fun openFolder(folder: IntegrationEntry) {
+        _state.update { state ->
+            state.copy(
+                attachPicker =
+                    state.attachPicker?.let {
+                        it.copy(path = it.path + folder, entries = emptyList(), nextCursor = null)
+                    }
+            )
+        }
+        browse(append = false)
+    }
+
+    /** One folder up; at the root, nothing. */
+    fun folderUp() {
+        val picker = _state.value.attachPicker ?: return
+        if (picker.path.isEmpty()) return
+
+        _state.update {
+            it.copy(
+                attachPicker =
+                    picker.copy(
+                        path = picker.path.dropLast(1),
+                        entries = emptyList(),
+                        nextCursor = null,
+                    )
+            )
+        }
+        browse(append = false)
+    }
+
+    /** The next page of a long folder, under what is shown. */
+    fun loadMoreFiles() {
+        val picker = _state.value.attachPicker ?: return
+        if (picker.nextCursor == null || picker.isLoading) return
+
+        browse(append = true)
+    }
+
+    fun toggleFile(file: IntegrationEntry) {
+        _state.update { state ->
+            state.copy(
+                attachPicker =
+                    state.attachPicker?.let {
+                        it.copy(
+                            chosen =
+                                if (file.id in it.chosen) it.chosen - file.id
+                                else it.chosen + (file.id to file)
+                        )
+                    }
+            )
+        }
+    }
+
+    fun closeAttachPicker() {
+        browsing?.cancel()
+        _state.update { it.copy(attachPicker = null) }
+    }
+
+    /**
+     * Has the server fetch the chosen files into this message's account and attaches them as
+     * already uploaded: they never come down to the phone. Whatever did not come is named.
+     */
+    fun attachChosen() {
+        val picker = _state.value.attachPicker ?: return
+        if (picker.chosen.isEmpty() || picker.isAttaching) return
+
+        _state.update { it.copy(attachPicker = picker.copy(isAttaching = true)) }
+
+        viewModelScope.launch {
+            val fetched = runCatching {
+                integrations.fetch(
+                    _state.value.draft.accountKey,
+                    picker.source,
+                    picker.chosen.keys.toList(),
+                )
+            }
+
+            fetched.onSuccess { files ->
+                if (files.attachments.isNotEmpty()) {
+                    edit { it.copy(attachments = it.attachments + files.attachments) }
+                }
+            }
+
+            val reasons =
+                fetched.fold(
+                    onSuccess = { it.failures },
+                    onFailure = { listOf(it.message ?: it.javaClass.simpleName) },
+                )
+
+            _state.update { state ->
+                state.copy(
+                    attachPicker = null,
+                    error =
+                        if (reasons.isEmpty()) state.error
+                        else ComposeError.AttachFromFailed(reasons),
+                )
+            }
+        }
+    }
+
+    private fun browse(append: Boolean) {
+        val picker = _state.value.attachPicker ?: return
+
+        browsing?.cancel()
+        _state.update { it.copy(attachPicker = picker.copy(isLoading = true, error = null)) }
+
+        browsing = viewModelScope.launch {
+            val result = runCatching {
+                integrations.browse(
+                    picker.source,
+                    folderId = picker.path.lastOrNull()?.id,
+                    cursor = if (append) picker.nextCursor else null,
+                )
+            }
+
+            _state.update { state ->
+                val current = state.attachPicker ?: return@update state
+
+                state.copy(
+                    attachPicker =
+                        result.fold(
+                            onSuccess = { page ->
+                                current.copy(
+                                    entries =
+                                        if (append) current.entries + page.entries
+                                        else page.entries,
+                                    nextCursor = page.nextCursor,
+                                    isLoading = false,
+                                )
+                            },
+                            onFailure = {
+                                current.copy(
+                                    isLoading = false,
+                                    error = it.message ?: it.javaClass.simpleName,
+                                )
+                            },
+                        )
+                )
+            }
+        }
+    }
 
     private suspend fun readTemplates() {
         val available = runCatching { templates.capability() != null }.getOrDefault(false)

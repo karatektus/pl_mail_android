@@ -1,5 +1,6 @@
 package de.plmail.feature.compose
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -42,6 +43,8 @@ internal fun ComposeTopBar(
     encryption: (@Composable () -> Unit)?,
     overflow: @Composable () -> Unit,
     windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
+    /** What the attach button anchors: the "from this phone or a connection" menu (#176). */
+    attachMenu: @Composable () -> Unit = {},
 ) {
     val title = stringResource(R.string.compose_title)
 
@@ -65,11 +68,15 @@ internal fun ComposeTopBar(
                 )
             }
 
-            IconButton(onClick = onAttach) {
-                Icon(
-                    imageVector = Icons.Filled.AttachFile,
-                    contentDescription = stringResource(R.string.compose_attach),
-                )
+            Box {
+                IconButton(onClick = onAttach) {
+                    Icon(
+                        imageVector = Icons.Filled.AttachFile,
+                        contentDescription = stringResource(R.string.compose_attach),
+                    )
+                }
+
+                attachMenu()
             }
 
             encryption?.invoke()
