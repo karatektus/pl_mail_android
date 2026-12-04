@@ -300,4 +300,7 @@
     <string name="addresses_remove_explains">Du kannst dann nicht mehr von dieser Adresse senden. Bereits versendete Mails bleiben unberührt.</string>
     <string name="addresses_cancel">Abbrechen</string>
     <string name="addresses_refused">Der Server hat die Änderung nicht angenommen.</string>
+    <string name="addresses_bcc">Immer Bcc: %1$s</string>
+    <string name="addresses_bcc_label">Immer Bcc</string>
+    <string name="addresses_bcc_on_web">Wird in den Einstellungen von plMail im Web festgelegt.</string>
 </resources>

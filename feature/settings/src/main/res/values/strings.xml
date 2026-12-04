@@ -448,4 +448,7 @@
     <string name="addresses_remove_explains">You will no longer be able to send from it. Mail already sent is not affected.</string>
     <string name="addresses_cancel">Cancel</string>
     <string name="addresses_refused">The server did not accept the change.</string>
+    <string name="addresses_bcc">Always Bcc: %1$s</string>
+    <string name="addresses_bcc_label">Always Bcc</string>
+    <string name="addresses_bcc_on_web">Set in plMail’s settings on the web.</string>
 </resources>

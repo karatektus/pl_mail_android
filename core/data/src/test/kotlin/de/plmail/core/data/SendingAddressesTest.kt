@@ -117,7 +117,11 @@ class SendingAddressesTest {
         val switched = draft.switchingBcc(home, work)
 
         assertEquals(listOf("me@x.org", "boss@example.org"), switched.bcc.map { it.email })
-        // And none for an address that names nobody, which is every plMail address today.
+        // Nobody the mail already goes to is added (#692, as the web does).
+        val toBoss = draft.copy(to = listOf(EmailAddress(email = "Boss@example.org")))
+        assertEquals(listOf("me@x.org"), toBoss.switchingBcc(home, work).bcc.map { it.email })
+
+        // And none for an address that names nobody.
         assertEquals(
             draft,
             draft.switchingBcc(home, identity("other").copy(bcc = listOf("log@example.org"))),

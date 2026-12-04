@@ -265,4 +265,7 @@
     <string name="addresses_remove_explains">Vous ne pourrez plus envoyer depuis cette adresse. Les e-mails déjà envoyés ne sont pas concernés.</string>
     <string name="addresses_cancel">Annuler</string>
     <string name="addresses_refused">Le serveur n’a pas accepté la modification.</string>
+    <string name="addresses_bcc">Toujours en Cci : %1$s</string>
+    <string name="addresses_bcc_label">Toujours en Cci</string>
+    <string name="addresses_bcc_on_web">Se règle dans les paramètres de plMail sur le web.</string>
 </resources>

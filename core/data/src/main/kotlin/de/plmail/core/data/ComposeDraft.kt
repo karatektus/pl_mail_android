@@ -200,17 +200,22 @@ data class SendIdentity(
 }
 
 /**
- * [this] with the Bcc of [to], the address now sending it, in place of that of [from], the one it
- * replaces (#119). Only the addresses an identity adds are taken out again: one the user typed
- * stays, even when it is also somebody's always-Bcc.
+ * [this] with the Bcc of [next], the address now sending it, in place of that of [previous], the
+ * one it replaces (#119): the default Bcc set in plMail's web settings (#692), as the web's
+ * composer swaps it. Only the old address's defaults are taken out; one the user typed stays,
+ * unless it is also such a default, which cannot be told apart. Nobody the mail already goes to is
+ * added.
  */
-fun ComposeDraft.switchingBcc(from: SendIdentity?, to: SendIdentity): ComposeDraft {
+fun ComposeDraft.switchingBcc(previous: SendIdentity?, next: SendIdentity): ComposeDraft {
     val dropped =
-        from?.bcc.orEmpty().map { it.lowercase() }.toSet() - to.bcc.map { it.lowercase() }.toSet()
+        previous?.bcc.orEmpty().map { it.lowercase() }.toSet() -
+            next.bcc.map { it.lowercase() }.toSet()
     val kept = bcc.filterNot { it.email?.lowercase() in dropped }
     val added =
-        to.bcc
-            .filter { address -> kept.none { it.email.equals(address, ignoreCase = true) } }
+        next.bcc
+            .filter { address ->
+                (to + cc + kept).none { it.email.equals(address, ignoreCase = true) }
+            }
             .map { EmailAddress(email = it) }
 
     return if (dropped.isEmpty() && added.isEmpty()) this else copy(bcc = kept + added)

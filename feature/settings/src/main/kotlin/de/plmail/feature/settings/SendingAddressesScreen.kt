@@ -231,6 +231,13 @@ private fun AddressList(addresses: List<SendingAddress>, onOpen: (SendingAddress
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (address.bcc.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.addresses_bcc, address.bcc.joinToString(", ")),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PlMailTheme.colors.inkMuted,
+                )
+            }
         }
 
         if (index != addresses.lastIndex) PlMailDivider()
@@ -287,6 +294,22 @@ private fun AddressEditor(
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
+
+    // Read only: the web's setting tells "inherit the account's" from "none", and
+    // Identity/set has one value for both, so the server takes it from Settings
+    // only (#692).
+    if (address != null && address.bcc.isNotEmpty()) {
+        Fact(
+            label = stringResource(R.string.addresses_bcc_label),
+            value = address.bcc.joinToString(", "),
+            isMonospace = true,
+        )
+        Text(
+            text = stringResource(R.string.addresses_bcc_on_web),
+            style = MaterialTheme.typography.bodySmall,
+            color = PlMailTheme.colors.inkMuted,
+        )
+    }
 
     OutlinedRichTextEditor(
         state = signature,
