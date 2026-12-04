@@ -124,6 +124,13 @@ object Capability {
      */
     const val TEMPLATES = "urn:plmail:params:jmap:templates"
 
+    /**
+     * The web's AI features (#184, pl_mail#946): `AiJob/set` and `/get`, one object for every
+     * feature, and `features` at the top of the Session saying which this person may use. Absent,
+     * the app offers no AI at all.
+     */
+    const val AI = "urn:plmail:params:jmap:ai"
+
     /** The usual declaration for a mail request. */
     val USING_MAIL = listOf(CORE, MAIL)
 
@@ -182,6 +189,9 @@ object Capability {
 
     /** For the template methods. Per user, so no mail capability is involved. */
     val USING_TEMPLATES = listOf(CORE, TEMPLATES)
+
+    /** For `AiJob/set` and `/get`. Per user, so no mail capability is involved. */
+    val USING_AI = listOf(CORE, AI)
 
     /** For `UnifiedInbox/get`. Only ever sent to an account that advertises [UNIFIED_INBOXES]. */
     val USING_UNIFIED_INBOXES = listOf(CORE, MAIL, UNIFIED_INBOXES)

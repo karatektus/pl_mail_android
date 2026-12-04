@@ -27,6 +27,8 @@ abstract class DataModule {
 
     @Binds @Singleton abstract fun draftSender(real: ComposeRepository): DraftSender
 
+    @Binds @Singleton abstract fun aiService(real: AiRepository): AiService
+
     /**
      * The reconcile's view of the submission methods.
      *

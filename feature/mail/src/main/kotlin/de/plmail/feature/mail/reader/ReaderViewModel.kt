@@ -10,6 +10,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import de.plmail.core.data.ActionOutcome
 import de.plmail.core.data.ActionTarget
+import de.plmail.core.data.AiService
 import de.plmail.core.data.BlobStore
 import de.plmail.core.data.ComposeRepository
 import de.plmail.core.data.DecryptedContent
@@ -309,12 +310,17 @@ constructor(
     private val compose: ComposeRepository,
     private val remoteImageChoices: RemoteImagesRepository,
     private val integrations: IntegrationsRepository,
+    ai: AiService,
     labels: LabelRepository,
     @param:ApplicationContext private val context: Context,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ReaderUiState())
     val state: StateFlow<ReaderUiState> = _state.asStateFlow()
+
+    /** Summaries and translations (#184), kept apart from [state], which rebuilds. */
+    private val readerAi = ReaderAi(ai, viewModelScope)
+    val ai: StateFlow<ReaderAiState> = readerAi.state
 
     init {
         viewModelScope.launch {
@@ -409,6 +415,14 @@ constructor(
             // What is cached, drawn first: a conversation opened twice must not
             // wait on the network to show what is already on disk.
             show(accountKey, threadId, subject)
+
+            // What the server's AI offers here (#184), and a summary it already
+            // has. After the cached draw, so the count is the conversation's.
+            readerAi.open(
+                accountKey,
+                threadId,
+                _state.value.messages.size + _state.value.hiddenCount,
+            )
 
             // A failure here is not fatal -- the cached half is still readable
             // and the reader says which messages have no body. It is logged
@@ -905,6 +919,22 @@ constructor(
             )
         }
     }
+
+    /** Summarise the conversation (#184); [full] reads all of a long one. */
+    fun summarise(full: Boolean = false) = readerAi.summarise(full)
+
+    fun stopSummary() = readerAi.stopSummary()
+
+    /** Shows [message] translated into the reader's language (#184), asking the first time. */
+    fun translate(message: ReaderMessage) =
+        readerAi.translate(
+            message.email.uid,
+            message.email.emailId,
+            context.resources.configuration.locales[0].toLanguageTag(),
+        )
+
+    /** Back from the translation to the mail as it was sent. */
+    fun showUntranslated(uid: String) = readerAi.showOriginal(uid)
 
     fun toggleOriginal(uid: String) {
         _state.update { current ->

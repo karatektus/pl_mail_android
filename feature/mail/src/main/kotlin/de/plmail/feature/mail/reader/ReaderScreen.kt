@@ -167,6 +167,7 @@ fun ReaderScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val header by viewModel.header.collectAsStateWithLifecycle()
+    val ai by viewModel.ai.collectAsStateWithLifecycle()
 
     // Opens at the first message that was unread (#58), once. The subject row
     // is item 0, so a message's item is its index plus one. Keyed on the uid,
@@ -345,6 +346,23 @@ fun ReaderScreen(
                     )
                 }
 
+                // What a model made of the conversation (#184), where the server
+                // offers it and there is more than one message to summarise.
+                val minMessages = ai.capability?.summary?.minMessages
+                if (
+                    minMessages != null &&
+                        header.messageCount.coerceAtLeast(state.messages.size) >= minMessages
+                ) {
+                    item(key = SUMMARY_KEY) {
+                        ConversationSummary(
+                            summary = ai.summary,
+                            isFullRun = ai.summaryFull,
+                            onSummarise = viewModel::summarise,
+                            onStop = viewModel::stopSummary,
+                        )
+                    }
+                }
+
                 // Opened as one email of a list of single emails (#106): the rest of
                 // its conversation is a tap away.
                 if (state.hiddenCount > 0) {
@@ -419,6 +437,21 @@ fun ReaderScreen(
                                     onSwipe = { next ->
                                         (if (next) onNext else onPrevious)?.invoke()
                                     },
+                                    translation =
+                                        if (ai.canTranslate) {
+                                            MessageTranslation(
+                                                answer = ai.translations[message.email.uid],
+                                                isShowing =
+                                                    message.email.uid in ai.showingTranslation,
+                                                language = ai.translationLanguage,
+                                                onTranslate = { viewModel.translate(message) },
+                                                onOriginal = {
+                                                    viewModel.showUntranslated(message.email.uid)
+                                                },
+                                            )
+                                        } else {
+                                            null
+                                        },
                                 )
                             }
                     }
@@ -432,6 +465,18 @@ fun ReaderScreen(
 private const val WHOLE_CONVERSATION_KEY = "whole-conversation"
 
 private const val SUBJECT_KEY = "reader:subject"
+
+private const val SUMMARY_KEY = "reader:summary"
+
+/** A message's translation (#184), as the card draws it; null where translating is off. */
+internal class MessageTranslation(
+    val answer: AiAnswer?,
+    val isShowing: Boolean,
+    /** The person's chosen language, or null for the app's. */
+    val language: String?,
+    val onTranslate: () -> Unit,
+    val onOriginal: () -> Unit,
+)
 
 /**
  * How a conversation is answered, at the foot of the reader, shaped like Gmail's.
@@ -757,6 +802,7 @@ private fun Message(
     onDiscardDraft: () -> Unit,
     onRetryDecryption: () -> Unit,
     onSwipe: (next: Boolean) -> Unit,
+    translation: MessageTranslation? = null,
 ) {
     val context = LocalContext.current
     val body = message.body
@@ -974,6 +1020,51 @@ private fun Message(
                         )
                     )
                 }
+            }
+        }
+
+        // A translation (#184), not for the user's own drafts and not for an
+        // encrypted message, whose text the server does not hand a model.
+        val offered = translation?.takeIf { !message.email.isDraft && message.encryption == null }
+        val shown = offered?.answer?.takeIf { offered.isShowing }
+
+        if (offered != null) {
+            val translation = offered
+            val target =
+                languageName(
+                    translation.language
+                        ?: androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+                            .language
+                )
+
+            TranslationSwitch(
+                showingTranslation = shown != null,
+                sourceLabel = translation.answer?.fromLabel,
+                targetLabel = target,
+                onOriginal = translation.onOriginal,
+                onTranslation = translation.onTranslate,
+                modifier = Modifier.padding(horizontal = spacing.medium, vertical = spacing.tiny),
+            )
+
+            if (shown != null) {
+                TranslationSheet(
+                    answer = shown,
+                    targetLabel = target,
+                    onRetry = translation.onTranslate,
+                    modifier =
+                        Modifier.padding(horizontal = spacing.small, vertical = spacing.tiny),
+                )
+
+                Attachments(
+                    attachments = message.shownAttachments,
+                    busy = busyAttachments,
+                    onOpen = onOpenAttachment,
+                    onSave = onSaveAttachment,
+                    saveTargets = saveTargets,
+                    onSaveTo = onSaveTo,
+                )
+
+                return@Column
             }
         }
 

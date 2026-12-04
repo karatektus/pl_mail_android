@@ -280,4 +280,33 @@
     <string name="attach_from_unnamed">Unnamed</string>
     <string name="attach_from_video">Video</string>
     <string name="attach_from_date_bar">Date bar: touch a month to open the library there</string>
+
+    <!-- "Help me write" (#184): the server's writing help, as the web composer offers it. -->
+    <string name="compose_ai_label">Help me write</string>
+    <string name="compose_ai_tag">AI draft</string>
+    <string name="compose_ai_task_reply">Draft a reply</string>
+    <string name="compose_ai_task_shorten">Make it shorter</string>
+    <string name="compose_ai_task_formal">Make it more formal</string>
+    <string name="compose_ai_task_proofread">Fix spelling and grammar</string>
+    <string name="compose_ai_prompt_toggle">Instructions</string>
+    <string name="compose_ai_prompt_label">How you want to be written for</string>
+    <string name="compose_ai_prompt_placeholder">e.g. Keep it to three sentences and never open with \"I hope this finds you well\".</string>
+    <string name="compose_ai_prompt_hint">This composer only. Settings → AI on the web is where a lasting one is saved.</string>
+    <string name="compose_ai_preview">Suggested text, not yet in your message</string>
+    <string name="compose_ai_waiting">The first request after a while takes about fifteen seconds while the model loads.</string>
+    <string name="compose_ai_working">Writing…</string>
+    <string name="compose_ai_stop">Stop</string>
+    <string name="compose_ai_insert">Insert</string>
+    <string name="compose_ai_replace">Replace my text</string>
+    <string name="compose_ai_again">Try again</string>
+    <string name="compose_ai_discard">Discard</string>
+    <string name="compose_ai_disclaimer">Written by a model. Read it before you send it.</string>
+    <string name="compose_ai_failed">The request could not be sent.</string>
+    <string name="compose_ai_timeout">The model host took too long to answer.</string>
+    <string name="compose_ai_refused">The model host refused the request.</string>
+    <string name="compose_ai_no_answer">The model host gave no answer.</string>
+    <string name="compose_ai_not_pulled">The model host does not have that model. An administrator has to pull it first.</string>
+    <string name="compose_ai_nothing">Write something first, or reply to a message, so there is something to work from.</string>
+    <string name="compose_ai_replaced">Your text was replaced.</string>
+    <string name="compose_ai_undo">Undo</string>
 </resources>

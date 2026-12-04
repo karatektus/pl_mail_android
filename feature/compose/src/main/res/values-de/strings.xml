@@ -213,4 +213,33 @@
     <string name="attach_from_unnamed">Ohne Namen</string>
     <string name="attach_from_video">Video</string>
     <string name="attach_from_date_bar">Datumsleiste: Tippe auf einen Monat, um die Bibliothek dort zu öffnen</string>
+
+    <!-- "Help me write" (#184): the server's writing help, as the web composer offers it. -->
+    <string name="compose_ai_label">Beim Schreiben helfen</string>
+    <string name="compose_ai_tag">KI-Entwurf</string>
+    <string name="compose_ai_task_reply">Antwort entwerfen</string>
+    <string name="compose_ai_task_shorten">Kürzer fassen</string>
+    <string name="compose_ai_task_formal">Förmlicher formulieren</string>
+    <string name="compose_ai_task_proofread">Rechtschreibung und Grammatik korrigieren</string>
+    <string name="compose_ai_prompt_toggle">Anweisungen</string>
+    <string name="compose_ai_prompt_label">Wie für dich geschrieben werden soll</string>
+    <string name="compose_ai_prompt_placeholder">z. B. Höchstens drei Sätze, und fang nie mit „ich hoffe, es geht dir gut“ an.</string>
+    <string name="compose_ai_prompt_hint">Nur in diesem Fenster. Dauerhaft änderst du das im Web unter Einstellungen → KI.</string>
+    <string name="compose_ai_preview">Vorgeschlagener Text, noch nicht in deiner Nachricht</string>
+    <string name="compose_ai_waiting">Die erste Anfrage nach einer Weile dauert etwa fünfzehn Sekunden, solange das Modell lädt.</string>
+    <string name="compose_ai_working">Schreibt…</string>
+    <string name="compose_ai_stop">Anhalten</string>
+    <string name="compose_ai_insert">Einfügen</string>
+    <string name="compose_ai_replace">Meinen Text ersetzen</string>
+    <string name="compose_ai_again">Nochmal versuchen</string>
+    <string name="compose_ai_discard">Verwerfen</string>
+    <string name="compose_ai_disclaimer">Von einem Modell geschrieben. Lies es, bevor du es abschickst.</string>
+    <string name="compose_ai_failed">Die Anfrage konnte nicht gesendet werden.</string>
+    <string name="compose_ai_timeout">Der Modell-Host hat zu lange gebraucht.</string>
+    <string name="compose_ai_refused">Der Modell-Host hat die Anfrage abgelehnt.</string>
+    <string name="compose_ai_no_answer">Der Modell-Host hat nicht geantwortet.</string>
+    <string name="compose_ai_not_pulled">Der Modell-Host hat dieses Modell nicht. Ein Administrator muss es zuerst laden.</string>
+    <string name="compose_ai_nothing">Schreib zuerst etwas oder antworte auf eine Nachricht, damit es etwas zum Arbeiten gibt.</string>
+    <string name="compose_ai_replaced">Dein Text wurde ersetzt.</string>
+    <string name="compose_ai_undo">Rückgängig</string>
 </resources>

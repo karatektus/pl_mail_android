@@ -42,8 +42,10 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldDefaults
@@ -61,6 +63,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -76,6 +80,8 @@ import de.plmail.core.data.DraftImageUri
 import de.plmail.core.data.ImageScaler
 import de.plmail.core.data.ImageSize
 import de.plmail.core.data.StagedAttachment
+import de.plmail.core.designsystem.AiLabel
+import de.plmail.core.designsystem.AiLook
 import de.plmail.core.designsystem.PaneTone
 import de.plmail.core.designsystem.PlMailDivider
 import de.plmail.core.designsystem.PlMailPane
@@ -246,6 +252,36 @@ fun ComposeScreen(
             viewModel.insertImages(uris)
         }
 
+    state.writingHelp?.let { help ->
+        WritingHelpSheet(
+            help = help,
+            tasks = state.writingTasks,
+            onTask = viewModel::write,
+            onNote = viewModel::editWritingNote,
+            onStop = viewModel::stopWriting,
+            onAccept = viewModel::acceptWriting,
+            onDismiss = viewModel::closeWritingHelp,
+        )
+    }
+
+    // A rewrite replaced the draft: one tap puts it back.
+    state.replacedBody?.let { before ->
+        val message = stringResource(R.string.compose_ai_replaced)
+        val undo = stringResource(R.string.compose_ai_undo)
+
+        LaunchedEffect(before) {
+            snackbars.currentSnackbarData?.dismiss()
+            val result =
+                snackbars.showSnackbar(
+                    message = message,
+                    actionLabel = undo,
+                    duration = SnackbarDuration.Long,
+                )
+            if (result == SnackbarResult.ActionPerformed) viewModel.undoWriting()
+            else viewModel.writingUndoShown()
+        }
+    }
+
     state.error?.let { error ->
         val message = error.text()
 
@@ -262,7 +298,9 @@ fun ComposeScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         contentWindowInsets = contentInsets,
-        snackbarHost = { SnackbarHost(snackbars) },
+        // Above the keyboard: the composer is used with it open, and an Undo hidden behind it
+        // times out unseen.
+        snackbarHost = { SnackbarHost(snackbars, modifier = Modifier.imePadding()) },
         topBar = {
             ComposeTopBar(
                 windowInsets =
@@ -326,6 +364,10 @@ fun ComposeScreen(
                             canSchedule = state.canScheduleSend,
                             hasTemplates = state.hasTemplates,
                             onTemplates = viewModel::openTemplates,
+                            onWritingHelp =
+                                viewModel::openWritingHelp.takeIf {
+                                    state.writingTasks.isNotEmpty()
+                                },
                             onSendLater = { isChoosingWhen = true },
                             onDiscard = { viewModel.discard(onClose) },
                         )
@@ -516,6 +558,8 @@ fun ComposeScreen(
                 Formatting(
                     state = body,
                     onTemplates = viewModel::openTemplates.takeIf { state.hasTemplates },
+                    onWritingHelp =
+                        viewModel::openWritingHelp.takeIf { state.writingTasks.isNotEmpty() },
                 )
             }
         }
@@ -759,6 +803,7 @@ private fun OverflowMenu(
     onTemplates: () -> Unit,
     onSendLater: () -> Unit,
     onDiscard: () -> Unit,
+    onWritingHelp: (() -> Unit)? = null,
 ) {
     var isOpen by remember { mutableStateOf(false) }
 
@@ -770,6 +815,16 @@ private fun OverflowMenu(
     }
 
     DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+        onWritingHelp?.let { open ->
+            DropdownMenuItem(
+                text = { AiLabel(stringResource(R.string.compose_ai_label)) },
+                onClick = {
+                    isOpen = false
+                    open()
+                },
+            )
+        }
+
         if (hasTemplates) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.template_insert)) },
@@ -822,6 +877,7 @@ private fun OverflowMenu(
 private fun Formatting(
     state: com.mohamedrejeb.richeditor.model.RichTextState,
     onTemplates: (() -> Unit)? = null,
+    onWritingHelp: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = PlMailTheme.spacing.small),
@@ -850,6 +906,20 @@ private fun Formatting(
         onTemplates?.let {
             IconButton(onClick = it) {
                 Icon(Icons.AutoMirrored.Outlined.Article, stringResource(R.string.template_insert))
+            }
+        }
+
+        // The writing help where the writing is, in the AI look (#184).
+        onWritingHelp?.let {
+            val label = stringResource(R.string.compose_ai_label)
+            IconButton(
+                onClick = it,
+                modifier = Modifier.semantics { contentDescription = label },
+            ) {
+                Text(
+                    text = AiLook.SPARKLE,
+                    style = MaterialTheme.typography.titleLarge.copy(brush = AiLook.gradient),
+                )
             }
         }
     }
