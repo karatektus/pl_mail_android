@@ -3,15 +3,15 @@ name: PR hygiene
 # Two small checks on every pull request, from CONTRIBUTING.md, "How work gets
 # in": label it by the areas it touches, and refuse it when it links no issue.
 #
-# pull_request_target rather than pull_request, because most pull requests
-# here come from forks, and a fork's run gets a read-only token that cannot
-# put a label on anything. That event runs with this repository's token, which
-# is safe ONLY because nothing below checks out or runs the pull request's
-# code: the labeler reads file names through the API, and the issue check reads
-# the pull request's metadata. Do not add a checkout of the head to this file.
+# pull_request, not pull_request_target (#160). GitHub has restricted
+# pull_request_target on public repositories by default since 2026-12-03, and
+# every run of this file ended in startup_failure from then on. A fork's run of
+# pull_request gets a read-only token that cannot label, so the labeler runs on
+# this repository's own branches only, and a maintainer labels a fork's pull
+# request by hand. The issue check only reads, and runs for everybody.
 
 on:
-    pull_request_target:
+    pull_request:
         # labeled/unlabeled too: labelling a pull request `bug` is what lets a
         # bug fix through without an issue, and the check has to see it.
         types: [opened, edited, reopened, synchronize, ready_for_review, labeled, unlabeled]
@@ -23,6 +23,8 @@ permissions:
 
 jobs:
     label-areas:
+        # Not on a fork's pull request: its token is read-only.
+        if: github.event.pull_request.head.repo.full_name == github.repository
         runs-on: ubuntu-latest
         steps:
             - uses: actions/labeler@v7
