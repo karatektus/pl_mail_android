@@ -318,7 +318,7 @@ constructor(
 
     init {
         viewModelScope.launch {
-            val targets = integrations.targets()
+            val targets = integrations.targets().filter { it.canUpload }
             _state.update { it.copy(saveTargets = targets) }
         }
     }

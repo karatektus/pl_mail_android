@@ -194,4 +194,13 @@
     <string name="compose_image_small">Klein (800 px)</string>
     <string name="compose_attachments_total">%1$s insgesamt</string>
     <string name="compose_insert_image">Bild einfügen</string>
+    <string name="attach_from_phone">Von diesem Telefon</string>
+    <string name="attach_from">Aus %1$s</string>
+    <string name="attach_from_up">Einen Ordner nach oben</string>
+    <string name="attach_from_empty">Hier ist nichts.</string>
+    <string name="attach_from_unreachable">Dieser Ordner ließ sich nicht öffnen. %1$s</string>
+    <string name="attach_from_more">Mehr anzeigen</string>
+    <string name="attach_from_attach">Anhängen</string>
+    <string name="attach_from_attach_count">%1$d anhängen</string>
+    <string name="attach_from_failed">Einige Dateien konnten nicht angehängt werden. %1$s</string>
 </resources>

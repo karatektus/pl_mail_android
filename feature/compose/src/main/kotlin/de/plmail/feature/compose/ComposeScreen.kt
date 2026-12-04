@@ -116,6 +116,7 @@ fun ComposeScreen(
     val body = rememberRichTextState()
 
     var isChoosingWhen by remember { mutableStateOf(false) }
+    var isChoosingSource by remember { mutableStateOf(false) }
     var isPickingExactTime by remember { mutableStateOf(false) }
 
     // Open, until the message itself is being written. Saveable because a
@@ -172,6 +173,18 @@ fun ComposeScreen(
         }
 
         viewModel.filled(fill.serial)
+    }
+
+    state.attachPicker?.let { browsing ->
+        AttachFromSheet(
+            picker = browsing,
+            onOpenFolder = viewModel::openFolder,
+            onUp = viewModel::folderUp,
+            onToggle = viewModel::toggleFile,
+            onLoadMore = viewModel::loadMoreFiles,
+            onAttach = viewModel::attachChosen,
+            onDismiss = viewModel::closeAttachPicker,
+        )
     }
 
     state.templatePicker?.let { picker ->
@@ -257,7 +270,27 @@ fun ComposeScreen(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                     )
                 },
-                onAttach = { picker.launch(arrayOf("*/*")) },
+                // Straight to the phone's files where there is nothing else
+                // to attach from, so the common case stays one tap (#176).
+                onAttach = {
+                    if (state.attachSources.isEmpty()) picker.launch(arrayOf("*/*"))
+                    else isChoosingSource = true
+                },
+                attachMenu = {
+                    AttachSourceMenu(
+                        isOpen = isChoosingSource,
+                        sources = state.attachSources,
+                        onDismiss = { isChoosingSource = false },
+                        onPhone = {
+                            isChoosingSource = false
+                            picker.launch(arrayOf("*/*"))
+                        },
+                        onSource = {
+                            isChoosingSource = false
+                            viewModel.openAttachFrom(it)
+                        },
+                    )
+                },
                 onSend = { viewModel.send(onClose) },
                 encryption =
                     if (state.encryption.available) {
@@ -862,6 +895,8 @@ private fun ComposeError.text(): String =
             stringResource(R.string.compose_crypto_draft_not_decrypted)
         is ComposeError.TemplateFailed -> stringResource(R.string.template_failed, message)
         ComposeError.NothingToSaveAsTemplate -> stringResource(R.string.template_nothing_to_save)
+        is ComposeError.AttachFromFailed ->
+            stringResource(R.string.attach_from_failed, reasons.distinct().joinToString(" "))
     }
 
 /**

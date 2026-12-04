@@ -96,6 +96,14 @@ data class ComposeUiState(
     /** The template picker while it is open, null while it is not. */
     val templatePicker: TemplatePicker? = null,
     /**
+     * The user's connections a file can be attached from (#176), as the web composer's picker
+     * offers them; empty on a server without them, and then the attach button just opens the
+     * phone's files.
+     */
+    val attachSources: List<de.plmail.jmap.methods.Integration> = emptyList(),
+    /** Browsing a connection for files to attach, null while not. */
+    val attachPicker: AttachPicker? = null,
+    /**
      * Whether the signature came from a template that named it (`{{signature|account=…}}`). Such a
      * signature stays when From changes; the web keeps it for the same reason.
      */
@@ -223,6 +231,24 @@ data class TemplatePicker(
     val isInserting: Boolean = false,
 )
 
+/**
+ * One connection being browsed for files to attach (#176). The chosen files are kept across
+ * folders, so a scan from one and an invoice from another go in one attach.
+ */
+data class AttachPicker(
+    val source: de.plmail.jmap.methods.Integration,
+    /** The folders opened from the root, in order; empty at the root. */
+    val path: List<de.plmail.jmap.methods.IntegrationEntry> = emptyList(),
+    val entries: List<de.plmail.jmap.methods.IntegrationEntry> = emptyList(),
+    val nextCursor: String? = null,
+    val isLoading: Boolean = true,
+    /** The service's reason the folder could not be read. */
+    val error: String? = null,
+    val chosen: Map<String, de.plmail.jmap.methods.IntegrationEntry> = emptyMap(),
+    /** While the server fetches the chosen files. */
+    val isAttaching: Boolean = false,
+)
+
 /** HTML for the editor to insert, numbered so the same template inserted twice is two edits. */
 data class PendingEdit(val serial: Int, val html: String)
 
@@ -294,6 +320,9 @@ sealed interface ComposeError {
 
     /** A template could not be rendered or saved; [message] is the server's or the network's. */
     data class TemplateFailed(val message: String) : ComposeError
+
+    /** Files the connection did not hand over (#176), with the service's reasons. */
+    data class AttachFromFailed(val reasons: List<String>) : ComposeError
 }
 
 /** What a recipient's chip shows about their key. */

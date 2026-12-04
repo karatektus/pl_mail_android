@@ -261,4 +261,13 @@
     <string name="compose_image_small">Small (800 px)</string>
     <string name="compose_attachments_total">%1$s in all</string>
     <string name="compose_insert_image">Insert image</string>
+    <string name="attach_from_phone">From this phone</string>
+    <string name="attach_from">From %1$s</string>
+    <string name="attach_from_up">Up one folder</string>
+    <string name="attach_from_empty">Nothing here.</string>
+    <string name="attach_from_unreachable">Could not open this folder. %1$s</string>
+    <string name="attach_from_more">Show more</string>
+    <string name="attach_from_attach">Attach</string>
+    <string name="attach_from_attach_count">Attach %1$d</string>
+    <string name="attach_from_failed">Some files could not be attached. %1$s</string>
 </resources>

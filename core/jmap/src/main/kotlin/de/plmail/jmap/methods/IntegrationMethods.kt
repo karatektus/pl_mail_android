@@ -32,6 +32,10 @@ data class Integration(
     val lastDestination: String? = null,
     val isHealthy: Boolean = true,
     val lastError: String? = null,
+    /** Whether the reader's "Save to" offers it. Absent on a server from before #176: true. */
+    val canUpload: Boolean = true,
+    /** Whether the composer's "Attach from" offers it (#176). */
+    val canAttach: Boolean = false,
 ) {
 
     /** Whether an attachment of [type] could land here: a photo library refuses a PDF. */
@@ -90,4 +94,83 @@ class IntegrationUpload(
 data class IntegrationUploadResult(
     val uploaded: List<String> = emptyList(),
     val notUploaded: Map<String, SetError> = emptyMap(),
+)
+
+/** One thing in a connection's folder (#176): a file, or a folder to open. Ids are opaque. */
+@Serializable
+data class IntegrationEntry(
+    val id: String,
+    val name: String,
+    val kind: String = "file",
+    val isFolder: Boolean = false,
+    val size: Long? = null,
+    val type: String? = null,
+    val modifiedAt: String? = null,
+)
+
+/** `Integration/browse`: one folder of [integrationId], its root when [folderId] is null. */
+class IntegrationBrowse(
+    private val integrationId: String,
+    private val folderId: String? = null,
+    private val cursor: String? = null,
+    private val query: String? = null,
+) : JmapMethod<IntegrationBrowseResult> {
+
+    override val name = "Integration/browse"
+
+    override fun arguments(): JsonObject = buildJsonObject {
+        put("integrationId", integrationId)
+        folderId?.let { put("folderId", it) }
+        cursor?.let { put("cursor", it) }
+        query?.let { put("query", it) }
+    }
+
+    override fun decode(json: Json, arguments: JsonObject): IntegrationBrowseResult =
+        json.decodeFromJsonElement(IntegrationBrowseResult.serializer(), arguments)
+}
+
+@Serializable
+data class IntegrationBrowseResult(
+    val entries: List<IntegrationEntry> = emptyList(),
+    /** Root first, this folder last. */
+    val breadcrumb: List<IntegrationEntry> = emptyList(),
+    val shortcuts: List<IntegrationEntry> = emptyList(),
+    val nextCursor: String? = null,
+    val canSearch: Boolean = false,
+)
+
+/**
+ * `Integration/fetch`: the server downloads [fileIds] from [integrationId] and keeps each as an
+ * upload of [accountId] (#176), whose blob id attaches like a file sent from the phone.
+ */
+class IntegrationFetch(
+    private val accountId: AccountId,
+    private val integrationId: String,
+    private val fileIds: List<String>,
+) : JmapMethod<IntegrationFetchResult> {
+
+    override val name = "Integration/fetch"
+
+    override fun arguments(): JsonObject = buildJsonObject {
+        put("accountId", accountId.value)
+        put("integrationId", integrationId)
+        put("fileIds", buildJsonArray { fileIds.forEach { add(it) } })
+    }
+
+    override fun decode(json: Json, arguments: JsonObject): IntegrationFetchResult =
+        json.decodeFromJsonElement(IntegrationFetchResult.serializer(), arguments)
+}
+
+@Serializable
+data class FetchedFile(
+    val blobId: String,
+    val type: String = "application/octet-stream",
+    val size: Long = 0,
+    val name: String = "",
+)
+
+@Serializable
+data class IntegrationFetchResult(
+    val created: Map<String, FetchedFile> = emptyMap(),
+    val notCreated: Map<String, SetError> = emptyMap(),
 )

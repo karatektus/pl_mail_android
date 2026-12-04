@@ -2,6 +2,9 @@ package de.plmail.core.data
 
 import de.plmail.core.database.PlMailDatabase
 import de.plmail.jmap.methods.Integration
+import de.plmail.jmap.methods.IntegrationBrowse
+import de.plmail.jmap.methods.IntegrationBrowseResult
+import de.plmail.jmap.methods.IntegrationFetch
 import de.plmail.jmap.methods.IntegrationGet
 import de.plmail.jmap.methods.IntegrationUpload
 import de.plmail.jmap.protocol.AccountId
@@ -10,6 +13,11 @@ import de.plmail.jmap.protocol.RequestBuilder
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
+
+/**
+ * Files a connection handed over (#176), ready to attach, and the reasons any others did not come.
+ */
+data class FetchedFiles(val attachments: List<StagedAttachment>, val failures: List<String>)
 
 /** What a "Save to" came to: saved, or the reason it was not. */
 sealed interface IntegrationSave {
@@ -83,5 +91,59 @@ constructor(private val clients: AccountClients, private val database: PlMailDat
 
         return if (blobId in result.uploaded) IntegrationSave.Saved
         else IntegrationSave.Failed(result.notUploaded[blobId]?.description)
+    }
+
+    /**
+     * One folder of [integration] (#176), its root for a null [folderId]. Throws with the service's
+     * reason when it cannot be read, for the picker to show where the files would have been.
+     */
+    suspend fun browse(
+        integration: Integration,
+        folderId: String?,
+        cursor: String? = null,
+        query: String? = null,
+    ): IntegrationBrowseResult {
+        val client = clients.current() ?: error("There is no connection to this server.")
+        val request = RequestBuilder(using = Capability.USING_INTEGRATIONS)
+        val browse = request.add(IntegrationBrowse(integration.id, folderId, cursor, query))
+
+        return client.send(request).result(browse)
+    }
+
+    /**
+     * Has the server fetch [fileIds] from [integration] into [accountKey] (#176): each comes back
+     * as an attachment already on the server, as one read back from a saved draft is, so nothing is
+     * downloaded to the phone to be uploaded again.
+     */
+    suspend fun fetch(
+        accountKey: String,
+        integration: Integration,
+        fileIds: List<String>,
+    ): FetchedFiles {
+        val client = clients.current() ?: error("There is no connection to this server.")
+        val accountId =
+            database.accounts().byUid(accountKey)?.accountId ?: error("This account is not known.")
+
+        val request = RequestBuilder(using = Capability.USING_INTEGRATIONS)
+        val fetch = request.add(IntegrationFetch(AccountId(accountId), integration.id, fileIds))
+        val result = client.send(request).result(fetch)
+
+        return FetchedFiles(
+            attachments =
+                fileIds.mapNotNull { id ->
+                    result.created[id]?.let { file ->
+                        StagedAttachment(
+                            name = file.name.ifBlank { id.substringAfterLast('/') },
+                            type = file.type,
+                            size = file.size,
+                            blobId = file.blobId,
+                        )
+                    }
+                },
+            failures =
+                fileIds.mapNotNull { id ->
+                    result.notCreated[id]?.let { it.description ?: it.type }
+                },
+        )
     }
 }

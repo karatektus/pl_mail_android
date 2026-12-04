@@ -91,4 +91,74 @@ class IntegrationMethodsTest {
         assertEquals(listOf("p-1"), outcome.uploaded)
         assertEquals("Quota exceeded", outcome.notUploaded["p-2"]?.description)
     }
+
+    @Test
+    fun `a connection from before attach-from is offered for saving only`() {
+        val old = json.decodeFromString(Integration.serializer(), """{"id":"1","name":"Cloud"}""")
+
+        assertTrue(old.canUpload)
+        assertFalse(old.canAttach)
+    }
+
+    @Test
+    fun `browse names the folder and page only when there is one`() {
+        val root = IntegrationBrowse("7").arguments()
+        val deeper = IntegrationBrowse("7", folderId = "/Scans", cursor = "c2").arguments()
+
+        assertEquals("7", root["integrationId"]!!.jsonPrimitive.content)
+        assertFalse("folderId" in root)
+        assertFalse("cursor" in root)
+        assertEquals("/Scans", deeper["folderId"]!!.jsonPrimitive.content)
+        assertEquals("c2", deeper["cursor"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `a folder and a fetch decode`() {
+        val page =
+            IntegrationBrowse("7")
+                .decode(
+                    json,
+                    json
+                        .parseToJsonElement(
+                            """{"integrationId":"7","folderId":null,"canSearch":true,
+                            "entries":[{"id":"/Scans","name":"Scans","kind":"folder","isFolder":true,
+                            "size":null,"type":null,"modifiedAt":null},
+                            {"id":"/a.pdf","name":"a.pdf","kind":"file","isFolder":false,
+                            "size":12,"type":"application/pdf","modifiedAt":"2026-12-04T10:00:00+01:00"}],
+                            "breadcrumb":[],"shortcuts":[],"nextCursor":"n"}"""
+                        )
+                        .jsonObject,
+                )
+
+        assertEquals(listOf(true, false), page.entries.map { it.isFolder })
+        assertEquals(12L, page.entries[1].size)
+        assertEquals("n", page.nextCursor)
+
+        val fetched =
+            IntegrationFetch(AccountId("a1"), "7", listOf("/a.pdf", "/b"))
+                .decode(
+                    json,
+                    json
+                        .parseToJsonElement(
+                            """{"accountId":"a1","integrationId":"7",
+                            "created":{"/a.pdf":{"blobId":"u-5","type":"application/pdf","size":12,"name":"a.pdf"}},
+                            "notCreated":{"/b":{"type":"tooLarge","description":"Too big"}}}"""
+                        )
+                        .jsonObject,
+                )
+
+        assertEquals("u-5", fetched.created["/a.pdf"]?.blobId)
+        assertEquals("tooLarge", fetched.notCreated["/b"]?.type)
+    }
+
+    @Test
+    fun `fetch names the account and the files`() {
+        val arguments = IntegrationFetch(AccountId("a1"), "7", listOf("/a.pdf")).arguments()
+
+        assertEquals("a1", arguments["accountId"]!!.jsonPrimitive.content)
+        assertEquals(
+            listOf("/a.pdf"),
+            arguments["fileIds"]!!.jsonArray.map { it.jsonPrimitive.content },
+        )
+    }
 }
