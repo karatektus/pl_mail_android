@@ -222,6 +222,7 @@ private suspend fun Call.await(host: String): HttpResponse =
                                 // Non-null since OkHttp 5; an empty body is an
                                 // empty array rather than an absent object.
                                 body = it.body.bytes(),
+                                url = it.request.url.toString(),
                             )
                         )
                     }

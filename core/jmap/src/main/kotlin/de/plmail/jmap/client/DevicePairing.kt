@@ -174,11 +174,13 @@ class DevicePairingClient(
                 PairRequest(code = invitation.code, deviceName = deviceName),
             )
 
+        val url = invitation.address.origin + invitation.address.pathPrefix + PATH
+
         val response =
             try {
                 transport.send(
                     HttpRequest(
-                        url = invitation.address.origin + invitation.address.pathPrefix + PATH,
+                        url = url,
                         method = "POST",
                         headers =
                             mapOf(
@@ -196,6 +198,11 @@ class DevicePairingClient(
             } catch (failed: Exception) {
                 throw JmapError.Unreachable(invitation.address.host, failed)
             }
+
+        // A gateway in front of the host (#94) turns this POST into a redirect to its sign-in page,
+        // which OkHttp follows as a GET; a successful redemption is never redirected, so any answer
+        // from elsewhere is that page, whatever its status.
+        response.gatewayHost(url)?.let { throw JmapError.BehindGateway(it) }
 
         if (!response.isSuccess) throw failure(response)
 

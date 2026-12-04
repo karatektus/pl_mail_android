@@ -106,6 +106,83 @@ class JmapClientTest {
         assertContains(error.reason, "nas.local")
     }
 
+    // ------------------------------------------------- SSO gateway in front (#94)
+
+    /** What arrives once OkHttp has followed a gateway's redirect to its sign-in page. */
+    private fun signInPage(url: String, status: Int = 200) = RecordingTransport {
+        HttpResponse(
+            status = status,
+            headers = mapOf("Content-Type" to "text/html; charset=utf-8"),
+            body = "<html><form>Sign in</form></html>".encodeToByteArray(),
+            url = url,
+        )
+    }
+
+    @Test
+    fun `a sign-in page reached by redirect is reported as a gateway, named by its host`() =
+        runTest {
+            val transport = signInPage("https://auth.example.com/auth/resource/7?redirect=x")
+
+            val error = assertFailsWith<JmapError.BehindGateway> { client(transport).session() }
+
+            assertEquals("auth.example.com", error.host)
+        }
+
+    @Test
+    fun `a gateway on the same host but another path is still a gateway`() = runTest {
+        // Authentik's outpost lives under the protected host itself.
+        val transport =
+            signInPage("https://nas.local/outpost.goauthentik.io/start?rd=x", status = 403)
+
+        val error = assertFailsWith<JmapError.BehindGateway> { client(transport).session() }
+
+        assertEquals("nas.local", error.host)
+    }
+
+    @Test
+    fun `a redirect from http to https on the same path is the server's own, not a gateway`() =
+        runTest {
+            val transport = signInPage("https://nas.local/.well-known/jmap/")
+
+            assertFailsWith<JmapError.MalformedResponse> { client(transport).session() }
+        }
+
+    @Test
+    fun `a 401 that plMail did not write is a gateway rather than a wrong app password`() =
+        runTest {
+            // Authentik with header interception on: no redirect, its own 401.
+            val transport = RecordingTransport {
+                HttpResponse(
+                    status = 401,
+                    headers = mapOf("Content-Type" to "text/html"),
+                    body = "Unauthorized".encodeToByteArray(),
+                    url = "https://nas.local/.well-known/jmap",
+                )
+            }
+
+            val error = assertFailsWith<JmapError.BehindGateway> { client(transport).session() }
+
+            assertEquals("nas.local", error.host)
+        }
+
+    @Test
+    fun `plMail's own 401 still reads as a rejected app password`() = runTest {
+        val transport = RecordingTransport {
+            HttpResponse(
+                status = 401,
+                headers =
+                    mapOf(
+                        "Content-Type" to "application/problem+json",
+                        "WWW-Authenticate" to "Basic realm=\"plMail JMAP\", charset=\"UTF-8\"",
+                    ),
+                body = Fixture.read("error-401.json").encodeToByteArray(),
+                url = "https://nas.local/.well-known/jmap",
+            )
+        }
+
+        assertFailsWith<JmapError.NotAuthenticated> { client(transport).session() }
+    }
+
     @Test
     fun `sends the credential on every request`() = runTest {
         val transport =

@@ -36,5 +36,6 @@
     <string name="onboarding_error_unauthenticated">Dieses App-Passwort wurde abgelehnt. Erstelle ein neues unter Einstellungen → App-Passwörter.</string>
     <string name="onboarding_error_unreachable">%1$s ist nicht erreichbar. Prüfe die Adresse und ob der Server läuft.</string>
     <string name="onboarding_error_certificate_changed">Das Zertifikat für %1$s hat sich seit der letzten Verbindung geändert. Falls du es nicht selbst geändert hast, fahre nicht fort.</string>
+    <string name="onboarding_error_gateway">Statt plMail hat eine Anmeldeseite unter %1$s geantwortet. Wahrscheinlich schützt ein SSO-Gateway wie Pangolin oder Authentik den ganzen Server: Lass die Pfade der App durch, wie in plMails Dokumentation unter „Hinter einem Reverse-Proxy“ beschrieben.</string>
     <string name="onboarding_error_malformed">An dieser Adresse hat etwas geantwortet, aber es war nicht plMail.</string>
 </resources>

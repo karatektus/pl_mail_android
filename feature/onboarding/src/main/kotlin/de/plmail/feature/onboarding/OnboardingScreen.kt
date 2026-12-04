@@ -344,6 +344,7 @@ private fun OnboardingUiState.failureMessage(): String? =
             stringResource(R.string.onboarding_error_unreachable, error.host)
         is JmapError.CertificateChanged ->
             stringResource(R.string.onboarding_error_certificate_changed, error.host)
+        is JmapError.BehindGateway -> stringResource(R.string.onboarding_error_gateway, error.host)
         is JmapError.MalformedResponse -> stringResource(R.string.onboarding_error_malformed)
         else -> error.message
     }

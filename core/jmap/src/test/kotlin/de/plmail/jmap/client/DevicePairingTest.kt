@@ -114,6 +114,26 @@ class DevicePairingTest {
         assertTrue(transport.lastBody!!.contains("\"deviceName\":\"Pixel 8\""))
     }
 
+    @Test
+    fun `a pairing answered by a gateway's sign-in page names the gateway (#94)`() = runTest {
+        val transport = RecordingTransport {
+            HttpResponse(
+                status = 200,
+                headers = mapOf("Content-Type" to "text/html"),
+                body = "<html>Sign in</html>".encodeToByteArray(),
+                url = "https://sso.example.com/if/flow/default-authentication-flow/",
+            )
+        }
+
+        val error =
+            assertFailsWith<JmapError.BehindGateway> {
+                DevicePairingClient(transport)
+                    .redeem(invitation("https://nas.local", "abc"), deviceName = "Pixel 8")
+            }
+
+        assertEquals("sso.example.com", error.host)
+    }
+
     // ------------------------------------------------- keys through pairing (#9)
 
     /** What the web app's pairing page shows while its keyring is open. */

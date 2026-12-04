@@ -53,6 +53,17 @@ sealed class JmapError(message: String, cause: Throwable? = null) : Exception(me
     /** Something answered, but it was not JMAP. */
     class MalformedResponse(val reason: String) : JmapError(reason)
 
+    /**
+     * Something in front of the server asked for a sign-in of its own (#94).
+     *
+     * An SSO gateway — Pangolin, Authentik's proxy outpost, Authelia — guarding the whole host. Not
+     * [MalformedResponse], whose message sends people to check an address that is right; the fix is
+     * on the gateway, which has to let the app's paths through. [host] is where the sign-in page
+     * came from, which is usually the gateway's own name and so tells the reader which one it is.
+     */
+    class BehindGateway(val host: String) :
+        JmapError("A sign-in page at $host answered instead of plMail.")
+
     class UnexpectedStatus(val status: Int) : JmapError("The server answered with HTTP $status.")
 
     /**
