@@ -38,6 +38,9 @@ jobs:
         runs-on: ubuntu-latest
         permissions:
             contents: write
+            # To read the CI runs of the tagged commit; see "Look for CI's
+            # verdict on this commit".
+            actions: read
 
         steps:
             - name: Checkout
@@ -93,6 +96,43 @@ jobs:
                   echo "APP_VERSION=$declared" >> "$GITHUB_ENV"
                   echo "Building $GITHUB_REF_NAME as version $declared."
 
+            # A release is tagged on a main commit that CI has already built,
+            # tested and linted (docs/RELEASING.md), so running the tests again
+            # here cost two of the release's ten minutes and found nothing.
+            # CI's verdict on this exact commit decides instead:
+            #
+            #   success — the tests below are skipped.
+            #   failure — the release stops: it would ship what CI refused.
+            #   anything else (no run because the commit touched only docs,
+            #   still running, cancelled by a newer push) — the tests run here,
+            #   as they always did.
+            #
+            # Tagging after green also means CI's build cache is there for the
+            # release build, so its compile and R8 tasks come from the cache.
+            - name: Look for CI's verdict on this commit
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  set -euo pipefail
+
+                  verdict="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&branch=main" \
+                      -q '[.workflow_runs[] | select(.status == "completed")][0].conclusion // "none"')"
+
+                  case "$verdict" in
+                      success)
+                          echo "CI passed on $GITHUB_SHA; the unit tests are not run again."
+                          echo "CI_PASSED=true" >> "$GITHUB_ENV"
+                          ;;
+                      failure)
+                          echo "::error::CI failed on $GITHUB_SHA. Fix main, then tag a green commit."
+                          exit 1
+                          ;;
+                      *)
+                          echo "No finished CI run on $GITHUB_SHA ($verdict); the unit tests run here."
+                          ;;
+                  esac
+
+            # Only when CI has not already passed on this commit (above).
             # Before the release build, not after, so a failing test costs one
             # Gradle invocation instead of a full R8 run.
             #
@@ -103,6 +143,7 @@ jobs:
             # still be green. The lifecycle task exists in every module and
             # picks up both flavours (14 test tasks, at the time of writing).
             - name: Run the unit tests
+              if: env.CI_PASSED != 'true'
               run: ./gradlew test
 
             # The keystore lives in a secret as base64 and on disk only inside
