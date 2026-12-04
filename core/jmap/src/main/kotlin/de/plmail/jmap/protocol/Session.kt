@@ -257,6 +257,16 @@ data class Session(
     val pins: PinsCapability?
         get() = capabilities[Capability.PINS]?.let(PinsCapability::from)
 
+    /** Whether the server keeps the list of senders whose images load (#57, pl_mail#934). */
+    val hasTrustedImageSenders: Boolean
+        get() = Capability.REMOTE_IMAGES in capabilities
+
+    /** The user's switch to load every message's images, on a server that has one (#57). */
+    val alwaysShowImages: Boolean
+        get() =
+            (capabilities[Capability.REMOTE_IMAGES]?.get("alwaysShowImages") as? JsonPrimitive)
+                ?.booleanOrNull == true
+
     /**
      * Whether lists show one row per conversation (#106). True unless the server says false: a
      * server without the extension lists conversations, as every one did before it.

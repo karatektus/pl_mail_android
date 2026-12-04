@@ -283,4 +283,7 @@
         <item quantity="one">Ganze Unterhaltung zeigen (%1$d weitere)</item>
         <item quantity="other">Ganze Unterhaltung zeigen (%1$d weitere)</item>
     </plurals>
+    <string name="always_show_remote_images">Immer von diesem Absender</string>
+    <string name="stop_remote_images">Bilder dieses Absenders nicht mehr anzeigen</string>
+    <string name="image_trust_failed">Konnte nicht ändern, wessen Bilder angezeigt werden.</string>
 </resources>

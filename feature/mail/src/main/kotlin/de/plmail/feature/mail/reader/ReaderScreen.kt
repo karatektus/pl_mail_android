@@ -70,6 +70,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.plmail.core.data.ImageTrust
 import de.plmail.core.data.Label
 import de.plmail.core.data.MailAction
 import de.plmail.core.database.AttachmentEntity
@@ -229,6 +230,7 @@ fun ReaderScreen(
                     FailedAt.SAVE -> R.string.attachment_save_failed
                     FailedAt.SOURCE -> R.string.source_failed
                     FailedAt.DISCARD -> R.string.draft_discard_failed
+                    FailedAt.IMAGE_TRUST -> R.string.image_trust_failed
                 }
             )
 
@@ -363,6 +365,12 @@ fun ReaderScreen(
                                     onToggle = { viewModel.toggleExpanded(message.email.uid) },
                                     onShowImages = {
                                         viewModel.allowRemoteImages(message.email.uid)
+                                    },
+                                    onTrustImages = {
+                                        viewModel.trustImagesFrom(message.email.uid)
+                                    },
+                                    onDistrustImages = {
+                                        viewModel.distrustImagesFrom(message.email.uid)
                                     },
                                     onToggleOriginal = {
                                         viewModel.toggleOriginal(message.email.uid)
@@ -686,6 +694,8 @@ private fun Message(
     busyAttachments: Set<String>,
     onToggle: () -> Unit,
     onShowImages: () -> Unit,
+    onTrustImages: () -> Unit,
+    onDistrustImages: () -> Unit,
     onToggleOriginal: () -> Unit,
     onDisplayed: () -> Unit,
     onOpenAttachment: (AttachmentEntity) -> Unit,
@@ -877,6 +887,26 @@ private fun Message(
                 // is one the user should get to weigh.
                 TextButton(onClick = onShowImages) {
                     Text(stringResource(R.string.show_remote_images))
+                }
+
+                // Remembered for the sender, on the web's list too (#57).
+                if (message.canTrustImages) {
+                    TextButton(onClick = onTrustImages) {
+                        Text(stringResource(R.string.always_show_remote_images))
+                    }
+                }
+            }
+
+            // Shown because the sender is on the list: say so, and offer the way
+            // off it. Not for the web's "show every message's images" switch,
+            // which is not this sender's to undo.
+            if (
+                message.remoteImages == RemoteImages.ALLOWED &&
+                    message.imageTrust == ImageTrust.TRUSTED &&
+                    profile.hasImagery
+            ) {
+                TextButton(onClick = onDistrustImages) {
+                    Text(stringResource(R.string.stop_remote_images))
                 }
             }
 

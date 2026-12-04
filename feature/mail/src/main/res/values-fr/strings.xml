@@ -284,4 +284,7 @@
         <item quantity="many">Afficher toute la conversation (%1$d de plus)</item>
         <item quantity="other">Afficher toute la conversation (%1$d de plus)</item>
     </plurals>
+    <string name="always_show_remote_images">Toujours pour cet expéditeur</string>
+    <string name="stop_remote_images">Ne plus afficher les images de cet expéditeur</string>
+    <string name="image_trust_failed">Impossible de modifier les expéditeurs dont les images s’affichent.</string>
 </resources>
