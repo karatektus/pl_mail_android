@@ -28,6 +28,8 @@ dependencies {
     // drawn in: below API 33 nothing else applies a language change.
     implementation(libs.androidx.activity.compose)
     implementation(libs.kotlinx.coroutines.core)
+    // The signature editor of a sending address (#119), the composer's own.
+    implementation(libs.richeditor.compose)
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)

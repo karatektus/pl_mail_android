@@ -433,4 +433,25 @@
     <string name="appearance_inbox_tabs">Inbox tabs</string>
     <string name="appearance_inbox_tabs_body">Primary, Social, Promotions and the rest. Off shows the inbox as one list. The same switch as on the web, so it changes the inbox there too.</string>
     <string name="appearance_inbox_tabs_failed">Could not change it. The server may be unreachable, or older than plMail 0.4.2; switch it on the web instead.</string>
+    <string name="addresses_open">Sending addresses</string>
+    <string name="addresses_title">Sending addresses</string>
+    <string name="addresses_add">Add address</string>
+    <string name="addresses_edit">Edit address</string>
+    <string name="addresses_explains">The names and signatures your mail goes out with. They are shared with plMail on the web: a change here is a change there.</string>
+    <string name="addresses_no_signature">No signature</string>
+    <string name="addresses_email">Address</string>
+    <string name="addresses_name">Name</string>
+    <string name="addresses_signature">Signature</string>
+    <string name="addresses_save">Save</string>
+    <string name="addresses_remove">Remove</string>
+    <string name="addresses_remove_title">Remove %1$s?</string>
+    <string name="addresses_remove_explains">You will no longer be able to send from it. Mail already sent is not affected.</string>
+    <string name="addresses_cancel">Cancel</string>
+    <string name="addresses_refused">The server did not accept the change.</string>
+    <string name="addresses_bcc">Always Bcc: %1$s</string>
+    <string name="addresses_bcc_label">Always Bcc</string>
+    <string name="addresses_bcc_on_web">Set in plMail’s settings on the web.</string>
+    <string name="addresses_bcc_inherit">Same as account</string>
+    <string name="addresses_bcc_own">Always Bcc for this address</string>
+    <string name="addresses_bcc_own_hint">Separated by commas. Empty: nobody.</string>
 </resources>

@@ -27,6 +27,11 @@ data class Identity(
     val textSignature: String = "",
     val htmlSignature: String = "",
     val mayDelete: Boolean = false,
+    /**
+     * plMail's (#931): true when [bcc] is the account's Always Bcc rather than this address's own.
+     * Null from a server that does not say — and then cannot take a Bcc in `Identity/set` either.
+     */
+    val bccInherited: Boolean? = null,
 ) {
     val display: String
         get() = name?.takeIf { it.isNotBlank() }?.let { "$it <$email>" } ?: email

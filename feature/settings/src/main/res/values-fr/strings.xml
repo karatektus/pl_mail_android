@@ -250,4 +250,25 @@
     <string name="appearance_inbox_tabs">Onglets de la boîte de réception</string>
     <string name="appearance_inbox_tabs_body">Principal, Réseaux sociaux, Promotions et les autres. Désactivé, la boîte de réception s’affiche en une seule liste. C’est le même réglage que sur le web, il change donc aussi la boîte de réception là-bas.</string>
     <string name="appearance_inbox_tabs_failed">Impossible de le modifier. Le serveur est peut-être injoignable ou antérieur à plMail 0.4.2 ; changez-le plutôt sur le web.</string>
+    <string name="addresses_open">Adresses d’envoi</string>
+    <string name="addresses_title">Adresses d’envoi</string>
+    <string name="addresses_add">Ajouter une adresse</string>
+    <string name="addresses_edit">Modifier l’adresse</string>
+    <string name="addresses_explains">Les noms et signatures avec lesquels vos e-mails partent. Ils sont partagés avec plMail sur le web : un changement ici est un changement là-bas.</string>
+    <string name="addresses_no_signature">Aucune signature</string>
+    <string name="addresses_email">Adresse</string>
+    <string name="addresses_name">Nom</string>
+    <string name="addresses_signature">Signature</string>
+    <string name="addresses_save">Enregistrer</string>
+    <string name="addresses_remove">Supprimer</string>
+    <string name="addresses_remove_title">Supprimer %1$s ?</string>
+    <string name="addresses_remove_explains">Vous ne pourrez plus envoyer depuis cette adresse. Les e-mails déjà envoyés ne sont pas concernés.</string>
+    <string name="addresses_cancel">Annuler</string>
+    <string name="addresses_refused">Le serveur n’a pas accepté la modification.</string>
+    <string name="addresses_bcc">Toujours en Cci : %1$s</string>
+    <string name="addresses_bcc_label">Toujours en Cci</string>
+    <string name="addresses_bcc_on_web">Se règle dans les paramètres de plMail sur le web.</string>
+    <string name="addresses_bcc_inherit">Comme le compte</string>
+    <string name="addresses_bcc_own">Toujours en Cci pour cette adresse</string>
+    <string name="addresses_bcc_own_hint">Séparées par des virgules. Vide : personne.</string>
 </resources>
