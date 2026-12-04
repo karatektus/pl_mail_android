@@ -339,6 +339,12 @@ class JmapClient(
                 )
             )
 
+        // An SSO gateway in front of the host (#94) shows up as one of two things here: a redirect
+        // to its sign-in page, followed to a 200 or whatever that page answers, or a 401 of its
+        // own. Both are told apart only after the answer failed to be a session, so nothing a
+        // working server does can be mistaken for them.
+        val gateway = response.gatewayHost(discoveryUrl)
+
         when {
             response.status == 401 -> {
                 val problem = runCatching {
@@ -346,18 +352,26 @@ class JmapClient(
                 }
                     .getOrNull()
 
+                if (gateway != null) throw JmapError.BehindGateway(gateway)
+                if (response.isForeignChallenge(problemParsed = problem != null)) {
+                    throw JmapError.BehindGateway(hostIn(discoveryUrl))
+                }
+
                 throw JmapError.NotAuthenticated(problem?.detail)
             }
-            !response.isSuccess -> throw JmapError.UnexpectedStatus(response.status)
+            !response.isSuccess ->
+                throw gateway?.let(JmapError::BehindGateway)
+                    ?: JmapError.UnexpectedStatus(response.status)
         }
 
         return runCatching {
             MethodResults.JMAP_JSON.decodeFromString<Session>(response.bodyAsText())
         }
             .getOrElse {
-                throw JmapError.MalformedResponse(
-                    "$discoveryUrl did not return a JMAP session. Is that the right address?"
-                )
+                throw gateway?.let(JmapError::BehindGateway)
+                    ?: JmapError.MalformedResponse(
+                        "$discoveryUrl did not return a JMAP session. Is that the right address?"
+                    )
             }
     }
 }

@@ -90,6 +90,15 @@ data class HttpResponse(
     val status: Int,
     val headers: Map<String, String> = emptyMap(),
     val body: ByteArray = ByteArray(0),
+    /**
+     * The address that finally answered, after any redirects; null when the transport cannot say.
+     *
+     * Kept because a redirect is the one sign of an SSO gateway in front of the server (#94): the
+     * gateway sends a request without its cookie to its own sign-in page, OkHttp follows, and what
+     * arrives is a login form under a 200. Without the final address that is indistinguishable from
+     * a wrong address.
+     */
+    val url: String? = null,
 ) {
     val isSuccess: Boolean
         get() = status in 200..299
@@ -104,13 +113,17 @@ data class HttpResponse(
         if (this === other) return true
         if (other !is HttpResponse) return false
 
-        return status == other.status && headers == other.headers && body.contentEquals(other.body)
+        return status == other.status &&
+            headers == other.headers &&
+            body.contentEquals(other.body) &&
+            url == other.url
     }
 
     override fun hashCode(): Int {
         var result = status
         result = 31 * result + headers.hashCode()
         result = 31 * result + body.contentHashCode()
+        result = 31 * result + (url?.hashCode() ?: 0)
         return result
     }
 }

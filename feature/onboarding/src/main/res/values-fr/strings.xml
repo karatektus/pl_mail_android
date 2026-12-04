@@ -29,5 +29,6 @@
     <string name="onboarding_error_unauthenticated">Ce mot de passe d’application a été refusé. Créez-en un nouveau dans Réglages → Mots de passe d’application.</string>
     <string name="onboarding_error_unreachable">Impossible de joindre %1$s. Vérifiez l’adresse et que le serveur fonctionne.</string>
     <string name="onboarding_error_certificate_changed">Le certificat de %1$s a changé depuis votre dernière connexion. Si ce n’est pas vous qui l’avez changé, n’allez pas plus loin.</string>
+    <string name="onboarding_error_gateway">Une page de connexion sur %1$s a répondu à la place de plMail. Une passerelle SSO comme Pangolin ou Authentik protège sans doute tout le serveur : laissez passer les chemins de l’application, comme décrit dans « Behind a reverse proxy » dans la documentation de plMail.</string>
     <string name="onboarding_error_malformed">Quelque chose a répondu à cette adresse, mais ce n’était pas plMail.</string>
 </resources>
