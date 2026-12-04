@@ -53,7 +53,7 @@ class MailRepository @Inject constructor(private val database: PlMailDatabase) {
      */
     suspend fun replaceAccounts(server: String, session: Session): List<String> {
         val accounts =
-            session.accountIds.mapIndexedNotNull { index, id ->
+            session.mailAccountIds.mapIndexedNotNull { index, id ->
                 session
                     .account(id)
                     ?.toEntity(server, id.value, sortIndex = index)

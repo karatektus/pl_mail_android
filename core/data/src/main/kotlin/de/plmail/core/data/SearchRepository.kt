@@ -133,7 +133,7 @@ constructor(
         val skippedAccounts = mutableListOf<SkippedAccount>()
 
         val sources =
-            session.accountIds.mapNotNull { accountId ->
+            session.mailAccountIds.mapNotNull { accountId ->
                 val accountKey = StoreKey.account(server, accountId.value)
 
                 when (val compiled = compile(query, accountKey)) {

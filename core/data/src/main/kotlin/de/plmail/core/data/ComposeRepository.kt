@@ -148,7 +148,7 @@ constructor(
         // neither of them.
         val server = credentials.connection.first()?.address?.origin ?: return
 
-        client.session().accountIds.chunked(RequestBuilder.DEFAULT_MAX_CALLS).forEach { chunk ->
+        client.session().mailAccountIds.chunked(RequestBuilder.DEFAULT_MAX_CALLS).forEach { chunk ->
             val request = RequestBuilder()
             val gets = chunk.map { it to request.add(IdentityGet(AccountId(it.value))) }
             val results = client.send(request)

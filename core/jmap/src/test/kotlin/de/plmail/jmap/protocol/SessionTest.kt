@@ -8,6 +8,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 
 class SessionTest {
 
@@ -178,6 +179,40 @@ class SessionTest {
         assertEquals(listOf(AccountId("1")), session.accountIds)
         assertEquals("E2E Mailbox", session.account(AccountId("1"))?.name)
         assertEquals(AccountId("1"), session.primaryMailAccount)
+    }
+
+    /**
+     * pl_mail#923's `local`: calendars and tasks, no mail. Taken for a mailbox it had no sync
+     * cursor, and every list over it was paged from the server again on each switch.
+     */
+    @Test
+    fun `an account that serves no mail is not a mail account`() {
+        val mail = assertNotNull(session.account(ID))
+        val calendarsOnly =
+            Account(
+                name = "plMail",
+                accountCapabilities = mapOf(Capability.CALENDARS to JsonObject(emptyMap())),
+            )
+
+        val withLocal = session.copy(accounts = session.accounts + ("local" to calendarsOnly))
+
+        assertTrue(Capability.MAIL in mail.accountCapabilities, "the fixture declares mail")
+        assertEquals(listOf(ID, AccountId("local")), withLocal.accountIds)
+        assertEquals(listOf(ID), withLocal.mailAccountIds)
+    }
+
+    /** A server that declares no capability on any account is not one without mail. */
+    @Test
+    fun `with no account declaring mail, every account is taken for one`() {
+        val bare =
+            session.copy(
+                accounts =
+                    session.accounts.mapValues { (_, it) ->
+                        it.copy(accountCapabilities = emptyMap())
+                    }
+            )
+
+        assertEquals(bare.accountIds, bare.mailAccountIds)
     }
 
     @Test
