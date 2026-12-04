@@ -13,6 +13,8 @@ import de.plmail.core.data.ContactPhotoFetcher
 import de.plmail.core.data.ContactsRepository
 import de.plmail.core.data.DraftImageFetcher
 import de.plmail.core.data.DraftImages
+import de.plmail.core.data.IntegrationThumbnailFetcher
+import de.plmail.core.data.IntegrationsRepository
 import de.plmail.core.data.SenderPictureFetcher
 import de.plmail.core.data.SenderPictures
 import javax.inject.Inject
@@ -57,6 +59,8 @@ class PlMailApplication : Application(), SingletonImageLoader.Factory {
 
     @Inject lateinit var draftImages: DraftImages
 
+    @Inject lateinit var integrations: IntegrationsRepository
+
     /**
      * The app's one image loader, which draws sender pictures (#118) and contact photos (#117).
      *
@@ -71,6 +75,8 @@ class PlMailApplication : Application(), SingletonImageLoader.Factory {
                 add(ContactPhotoFetcher.Factory(contacts))
                 // Images in a draft's text that are on the server (#153).
                 add(DraftImageFetcher.Factory(draftImages))
+                // Previews in the "Attach from" picker (#182).
+                add(IntegrationThumbnailFetcher.Factory(integrations))
                 add(SvgDecoder.Factory())
             }
             .build()

@@ -1,6 +1,7 @@
 package de.plmail.core.data
 
 import de.plmail.core.database.PlMailDatabase
+import de.plmail.jmap.client.JmapClient
 import de.plmail.jmap.methods.Integration
 import de.plmail.jmap.methods.IntegrationBrowse
 import de.plmail.jmap.methods.IntegrationBrowseResult
@@ -109,6 +110,13 @@ constructor(private val clients: AccountClients, private val database: PlMailDat
 
         return client.send(request).result(browse)
     }
+
+    /**
+     * A file's preview in [integrationId] (#182), or null when it has none. The server fetches it
+     * from the service with the connection's credential, which never reaches the phone.
+     */
+    suspend fun thumbnail(integrationId: String, fileId: String): JmapClient.Thumbnail? =
+        clients.current()?.integrationThumbnail(integrationId, fileId)
 
     /**
      * Has the server fetch [fileIds] from [integration] into [accountKey] (#176): each comes back

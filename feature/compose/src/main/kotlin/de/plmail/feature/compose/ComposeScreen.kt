@@ -184,6 +184,10 @@ fun ComposeScreen(
             onLoadMore = viewModel::loadMoreFiles,
             onAttach = viewModel::attachChosen,
             onDismiss = viewModel::closeAttachPicker,
+            onShortcut = viewModel::openShortcut,
+            onQuery = viewModel::typeQuery,
+            onSearch = viewModel::search,
+            onMonth = viewModel::jumpToMonth,
         )
     }
 
