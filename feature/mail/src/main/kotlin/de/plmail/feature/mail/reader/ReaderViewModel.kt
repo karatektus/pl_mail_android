@@ -18,6 +18,8 @@ import de.plmail.core.data.DecryptedHtml
 import de.plmail.core.data.DecryptionProblem
 import de.plmail.core.data.DecryptionResult
 import de.plmail.core.data.ImageTrust
+import de.plmail.core.data.IntegrationSave
+import de.plmail.core.data.IntegrationsRepository
 import de.plmail.core.data.LabelRepository
 import de.plmail.core.data.MailAction
 import de.plmail.core.data.MailActions
@@ -32,6 +34,7 @@ import de.plmail.core.database.EmailEntity
 import de.plmail.core.database.StoreKey
 import de.plmail.crypto.EncryptedMessages
 import de.plmail.jmap.mail.EmailAddress
+import de.plmail.jmap.methods.Integration
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -235,6 +238,13 @@ data class ReaderUiState(
      */
     val failure: ReaderFailure? = null,
     /**
+     * Where an attachment can be saved besides the phone (#24): the connections the web's "Save
+     * to…" offers. Empty on a server without them.
+     */
+    val saveTargets: List<Integration> = emptyList(),
+    /** The last save to a connection that landed, for a snackbar, and null once shown. */
+    val savedTo: SavedNotice? = null,
+    /**
      * The message the reader starts at: the first one that was unread when the conversation was
      * first drawn, or null to start at the top (#58).
      *
@@ -244,6 +254,9 @@ data class ReaderUiState(
      */
     val firstUnread: String? = null,
 )
+
+/** An attachment saved to the connection named [name]; [id] as [ReaderFailure.id]. */
+data class SavedNotice(val id: Long, val name: String)
 
 /** One message's RFC822 source, as the sheet shows it. */
 data class MessageSource(
@@ -268,6 +281,7 @@ enum class FailedAt {
     SOURCE,
     DISCARD,
     IMAGE_TRUST,
+    INTEGRATION_SAVE,
 }
 
 private data class OpenedThread(val accountKey: String, val threadId: String)
@@ -294,12 +308,20 @@ constructor(
     private val decryptedFiles: DecryptedFiles,
     private val compose: ComposeRepository,
     private val remoteImageChoices: RemoteImagesRepository,
+    private val integrations: IntegrationsRepository,
     labels: LabelRepository,
     @param:ApplicationContext private val context: Context,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ReaderUiState())
     val state: StateFlow<ReaderUiState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val targets = integrations.targets()
+            _state.update { it.copy(saveTargets = targets) }
+        }
+    }
 
     /**
      * Files ready to hand to another app, as events rather than state.
@@ -628,6 +650,43 @@ constructor(
     }
 
     /**
+     * Has the server save [attachment] to [integration] (#24): the file goes from the server to the
+     * service and never through the phone, as the web's "Save to…" does.
+     *
+     * Not for a part of a decrypted message: the server holds only its ciphertext, and the reader
+     * does not offer it — see [canSaveTo].
+     */
+    fun saveTo(attachment: AttachmentEntity, integration: Integration) {
+        if (attachment.uid in _state.value.busyAttachments || !canSaveTo(attachment)) return
+
+        _state.update { it.copy(busyAttachments = it.busyAttachments + attachment.uid) }
+
+        viewModelScope.launch {
+            val outcome = runCatching {
+                integrations.save(attachment.accountKey, attachment.blobId, integration)
+            }
+                .getOrElse { IntegrationSave.Failed(it.message) }
+
+            _state.update { it.copy(busyAttachments = it.busyAttachments - attachment.uid) }
+
+            when (outcome) {
+                IntegrationSave.Saved ->
+                    _state.update {
+                        it.copy(
+                            savedTo = SavedNotice(id = nextFailureId++, name = integration.name)
+                        )
+                    }
+                is IntegrationSave.Failed ->
+                    announce(FailedAt.INTEGRATION_SAVE, Exception(outcome.reason))
+            }
+        }
+    }
+
+    fun savedShown(id: Long) {
+        _state.update { if (it.savedTo?.id == id) it.copy(savedTo = null) else it }
+    }
+
+    /**
      * A part of a decrypted message, written out for another app to open, or null for an ordinary
      * attachment. The bytes come from memory; the file goes when the reader does.
      */
@@ -943,3 +1002,7 @@ internal fun needsOpening(email: EmailEntity, html: String?, text: String?): Boo
             text.isNullOrBlank())
 
 private const val OPAQUE_SIGNED_TYPE = "smime_signed"
+
+/** Whether the server holds [attachment] as it reads: not a part of a decrypted message (#9). */
+internal fun canSaveTo(attachment: AttachmentEntity): Boolean =
+    DecryptedParts.parse(attachment.uid) == null

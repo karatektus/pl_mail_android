@@ -14,16 +14,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
+import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import de.plmail.core.database.AttachmentEntity
 import de.plmail.core.designsystem.PlMailTheme
 import de.plmail.feature.mail.R
+import de.plmail.jmap.methods.Integration
 import java.util.Locale
 
 /**
@@ -55,6 +63,9 @@ internal fun Attachments(
     onOpen: (AttachmentEntity) -> Unit,
     onSave: (AttachmentEntity) -> Unit,
     modifier: Modifier = Modifier,
+    /** The connections an attachment can be saved to on the server (#24); empty for none. */
+    saveTargets: List<Integration> = emptyList(),
+    onSaveTo: (AttachmentEntity, Integration) -> Unit = { _, _ -> },
 ) {
     if (attachments.isEmpty()) return
 
@@ -68,6 +79,10 @@ internal fun Attachments(
                 isBusy = attachment.uid in busy,
                 onOpen = { onOpen(attachment) },
                 onSave = { onSave(attachment) },
+                saveTargets =
+                    if (canSaveTo(attachment)) saveTargets.filter { it.accepts(attachment.type) }
+                    else emptyList(),
+                onSaveTo = { onSaveTo(attachment, it) },
             )
         }
     }
@@ -79,6 +94,8 @@ private fun AttachmentRow(
     isBusy: Boolean,
     onOpen: () -> Unit,
     onSave: () -> Unit,
+    saveTargets: List<Integration>,
+    onSaveTo: (Integration) -> Unit,
 ) {
     val colors = PlMailTheme.colors
     val spacing = PlMailTheme.spacing
@@ -140,6 +157,14 @@ private fun AttachmentRow(
             )
         }
 
+        if (saveTargets.isNotEmpty()) {
+            SaveToButton(
+                name = attachment.name ?: stringResource(R.string.attachment_unnamed),
+                targets = saveTargets,
+                onChoose = onSaveTo,
+            )
+        }
+
         IconButton(onClick = onSave) {
             Icon(
                 imageVector = Icons.Outlined.Download,
@@ -150,6 +175,58 @@ private fun AttachmentRow(
                     ),
                 tint = colors.inkSoft,
             )
+        }
+    }
+}
+
+/**
+ * "Save to…" (#24): the user's connections that take this attachment, and the server does the
+ * upload. Beside the download rather than behind it, so saving to the phone stays one tap.
+ *
+ * A menu even for one connection: the button says where the file is going before it goes, and a
+ * file sent to the wrong archive is not something to undo from here.
+ */
+@Composable
+private fun SaveToButton(
+    name: String,
+    targets: List<Integration>,
+    onChoose: (Integration) -> Unit,
+) {
+    var isOpen by remember { mutableStateOf(false) }
+
+    Box {
+        IconButton(onClick = { isOpen = true }) {
+            Icon(
+                imageVector = Icons.Outlined.CloudUpload,
+                contentDescription = stringResource(R.string.attachment_save_to_named, name),
+                tint = PlMailTheme.colors.inkSoft,
+            )
+        }
+
+        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+            targets.forEach { target ->
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(stringResource(R.string.attachment_save_to, target.name))
+                            if (
+                                target.providerName.isNotBlank() &&
+                                    target.providerName != target.name
+                            ) {
+                                Text(
+                                    text = target.providerName,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = PlMailTheme.colors.inkFaint,
+                                )
+                            }
+                        }
+                    },
+                    onClick = {
+                        isOpen = false
+                        onChoose(target)
+                    },
+                )
+            }
         }
     }
 }
