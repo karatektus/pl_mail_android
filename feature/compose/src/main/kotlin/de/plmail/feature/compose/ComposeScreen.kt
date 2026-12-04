@@ -298,7 +298,9 @@ fun ComposeScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         contentWindowInsets = contentInsets,
-        snackbarHost = { SnackbarHost(snackbars) },
+        // Above the keyboard: the composer is used with it open, and an Undo hidden behind it
+        // times out unseen.
+        snackbarHost = { SnackbarHost(snackbars, modifier = Modifier.imePadding()) },
         topBar = {
             ComposeTopBar(
                 windowInsets =

@@ -98,7 +98,9 @@ fun AiSheet(
         Column(
             modifier =
                 Modifier.fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 18.dp),
+                    // Room at the foot for the watermark: behind a paragraph it is a
+                    // mark, behind the last line or a button it is in the way.
+                    .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 40.dp),
             content = content,
         )
     }

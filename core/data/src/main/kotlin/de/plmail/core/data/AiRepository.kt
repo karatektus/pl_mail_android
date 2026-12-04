@@ -212,13 +212,17 @@ constructor(private val clients: AccountClients, private val database: PlMailDat
             return Jsoup.parse(marked).wholeText().replace(Regex("\n{3,}"), "\n\n").trim()
         }
 
-        /** The model's plain text as HTML for the editor: paragraphs, line breaks, nothing else. */
+        /**
+         * The model's plain text as HTML for the editor: paragraphs, line breaks, nothing else. The
+         * editor draws a `<p>` without a gap, so an empty one stands between paragraphs, as a blank
+         * line typed there would.
+         */
         fun html(text: String): String =
             text
                 .trim()
                 .split(Regex("\n{2,}"))
                 .filter { it.isNotBlank() }
-                .joinToString("") { paragraph ->
+                .joinToString("<p><br></p>") { paragraph ->
                     "<p>" +
                         paragraph.lines().joinToString("<br>") { line ->
                             line.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

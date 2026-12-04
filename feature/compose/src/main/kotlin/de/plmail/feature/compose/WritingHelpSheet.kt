@@ -132,10 +132,13 @@ internal fun WritingHelpContent(
             Answer(help)
         }
 
-        Row(
+        // Wrapping rather than squeezing: "Meinen Text ersetzen" beside "Nochmal versuchen" does
+        // not fit a phone's width, and a squeezed button breaks its label mid-word.
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(spacing.small, Alignment.End),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(spacing.tiny),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             when {
                 help.isRunning ->

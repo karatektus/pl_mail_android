@@ -17,6 +17,13 @@ class AiTextTest {
     }
 
     @Test
+    fun `an inserted answer reads back as it was written`() {
+        val text = "Hi Anna,\n\nthe invoice\nis attached."
+
+        assertEquals(text, AiRepository.plainText(AiRepository.html(text)))
+    }
+
+    @Test
     fun `an empty editor is no draft`() {
         assertEquals("", AiRepository.plainText(""))
         assertEquals("", AiRepository.plainText("<p><br></p>"))
@@ -25,7 +32,7 @@ class AiTextTest {
     @Test
     fun `the model's text becomes paragraphs, escaped`() {
         assertEquals(
-            "<p>Hello &lt;Anna&gt; &amp; Ben,</p><p>see you<br>soon</p>",
+            "<p>Hello &lt;Anna&gt; &amp; Ben,</p><p><br></p><p>see you<br>soon</p>",
             AiRepository.html("Hello <Anna> & Ben,\n\nsee you\nsoon\n"),
         )
     }

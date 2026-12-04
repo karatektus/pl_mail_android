@@ -103,7 +103,9 @@ class ReaderAiScreenshotTest {
         }
     }
 
-    /** Both schemes in one composition; the test rule holds infinite animations, so the dots too. */
+    /**
+     * Both schemes in one composition; the test rule holds infinite animations, so the dots too.
+     */
     private fun capture(name: String, content: @Composable () -> Unit) {
         val scheme = mutableStateOf(PlMailThemeChoice.LIGHT)
 
