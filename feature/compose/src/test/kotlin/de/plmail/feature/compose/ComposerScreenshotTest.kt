@@ -100,6 +100,20 @@ class ComposerScreenshotTest {
     }
 
     /**
+     * A new message's header, with nobody on the To line yet.
+     *
+     * The label is the thing to look at: it sat at the top of the empty line, above Cc / Bcc and
+     * above where the subject's hint sits in its own field. It belongs level with both.
+     */
+    @Test
+    fun headerEmpty() {
+        val empty =
+            draft.copy(draft = draft.draft.copy(to = emptyList(), cc = emptyList(), subject = ""))
+
+        capture("header-empty", height = 220.dp) { Header(isExpanded = true, state = empty) }
+    }
+
+    /**
      * The same header folded, which is what it wears while the message is being written.
      *
      * One line where there were four, and it has to stay honest: the sending address, two

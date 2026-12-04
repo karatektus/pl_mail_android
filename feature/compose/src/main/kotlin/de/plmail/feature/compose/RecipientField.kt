@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -192,7 +193,14 @@ internal fun RecipientField(
                     text = label,
                     style = MaterialTheme.typography.bodyLarge,
                     color = theme.colors.fieldPlaceholder,
-                    modifier = Modifier.padding(end = theme.spacing.tiny),
+                    // As tall as a chip's touch target and Cc / Bcc's, and centred in
+                    // it, so it is level with both. Its own height was a line of
+                    // text, and on an empty line -- nothing else to centre it
+                    // against -- the flow put it at the top, above Cc / Bcc.
+                    modifier =
+                        Modifier.heightIn(min = LINE_HEIGHT)
+                            .wrapContentHeight(Alignment.CenterVertically)
+                            .padding(end = theme.spacing.tiny),
                 )
 
                 addresses.forEach { address ->
