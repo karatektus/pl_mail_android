@@ -290,6 +290,15 @@ data class Session(
     val hasIntegrations: Boolean
         get() = Capability.INTEGRATIONS in capabilities
 
+    /**
+     * Where a connection's file previews are (#182, pl_mail#943): a template with `{integrationId}`
+     * and `{fileId}`. Null on a server from before it, whose picker shows names.
+     */
+    val integrationThumbnailUrl: String?
+        get() =
+            (capabilities[Capability.INTEGRATIONS]?.get("thumbnailUrl") as? JsonPrimitive)
+                ?.contentOrNullIfBlank()
+
     /** Whether the server keeps the list of senders whose images load (#57, pl_mail#934). */
     val hasTrustedImageSenders: Boolean
         get() = Capability.REMOTE_IMAGES in capabilities

@@ -247,7 +247,27 @@ data class AttachPicker(
     val chosen: Map<String, de.plmail.jmap.methods.IntegrationEntry> = emptyMap(),
     /** While the server fetches the chosen files. */
     val isAttaching: Boolean = false,
-)
+    /** What is typed in the search field (#182). */
+    val query: String = "",
+    /** The search the listing shows, null when it shows a folder. */
+    val searched: String? = null,
+    /** Whether the service can search where the picker is. */
+    val canSearch: Boolean = false,
+    /** Sideways jumps the service offers, such as a photo library's Albums and People. */
+    val shortcuts: List<de.plmail.jmap.methods.IntegrationEntry> = emptyList(),
+    /** A photo library's months, newest first, for the date bar. */
+    val buckets: List<de.plmail.jmap.methods.TimelineBucket> = emptyList(),
+    /** The month the date bar opened the library at, null for the newest. */
+    val month: de.plmail.jmap.methods.TimelineBucket? = null,
+) {
+    /** Somewhere other than where the picker opened, so the back arrow has something to undo. */
+    val canGoBack: Boolean
+        get() = path.isNotEmpty() || searched != null || month != null
+
+    /** A photo library whose previews can be shown: drawn as a grid, as on the web (#182). */
+    val isPhotoGrid: Boolean
+        get() = source.isMediaLibrary && source.canThumbnail
+}
 
 /** HTML for the editor to insert, numbered so the same template inserted twice is two edits. */
 data class PendingEdit(val serial: Int, val html: String)

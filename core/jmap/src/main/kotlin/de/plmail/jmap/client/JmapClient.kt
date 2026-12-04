@@ -283,6 +283,38 @@ class JmapClient(
     }
 
     /**
+     * A connection file's preview (#182, pl_mail#943), or null when it has none or the server has
+     * no previews at all. Read whole: a preview is a few dozen kilobytes, and it goes straight to
+     * an image decoder.
+     */
+    suspend fun integrationThumbnail(integrationId: String, fileId: String): Thumbnail? {
+        val transport = transport as? DownloadingTransport ?: return null
+        val template = session().integrationThumbnailUrl ?: return null
+        val url =
+            template.expandTemplate(mapOf("integrationId" to integrationId, "fileId" to fileId))
+
+        return withPermit {
+            transport.download(
+                HttpRequest(
+                    url = url,
+                    method = "GET",
+                    headers = mapOf("Authorization" to credential.authorizationHeader),
+                )
+            ) { body ->
+                if (!body.isSuccess) null
+                else
+                    Thumbnail(
+                        bytes = body.bytes.readBytes(),
+                        type = body.contentType?.substringBefore(';')?.trim() ?: "image/jpeg",
+                    )
+            }
+        }
+    }
+
+    /** A preview's bytes and the image type the server gave them. */
+    class Thumbnail(val bytes: ByteArray, val type: String)
+
+    /**
      * Runs [body] holding one concurrency permit.
      *
      * Before the first session arrives there is no advertised limit to respect, and the only

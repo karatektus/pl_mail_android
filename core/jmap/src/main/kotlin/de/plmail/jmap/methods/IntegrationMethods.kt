@@ -36,6 +36,13 @@ data class Integration(
     val canUpload: Boolean = true,
     /** Whether the composer's "Attach from" offers it (#176). */
     val canAttach: Boolean = false,
+    /** Whether its files have previews at the session's `thumbnailUrl` (#182, pl_mail#943). */
+    val canThumbnail: Boolean = false,
+    /**
+     * A photo library (Immich, Google Photos), which the picker draws as a grid of photos, as the
+     * web's does, rather than a list of names (#182).
+     */
+    val isMediaLibrary: Boolean = false,
 ) {
 
     /** Whether an attachment of [type] could land here: a photo library refuses a PDF. */
@@ -96,7 +103,10 @@ data class IntegrationUploadResult(
     val notUploaded: Map<String, SetError> = emptyMap(),
 )
 
-/** One thing in a connection's folder (#176): a file, or a folder to open. Ids are opaque. */
+/**
+ * One thing in a connection's folder (#176): a file, or a folder to open. Ids are opaque. [kind] is
+ * `file`, `folder` or `person`: a person in a photo library opens like a folder and has a portrait.
+ */
 @Serializable
 data class IntegrationEntry(
     val id: String,
@@ -106,7 +116,10 @@ data class IntegrationEntry(
     val size: Long? = null,
     val type: String? = null,
     val modifiedAt: String? = null,
-)
+) {
+    val isPerson: Boolean
+        get() = kind == "person"
+}
 
 /** `Integration/browse`: one folder of [integrationId], its root when [folderId] is null. */
 class IntegrationBrowse(
@@ -137,6 +150,20 @@ data class IntegrationBrowseResult(
     val shortcuts: List<IntegrationEntry> = emptyList(),
     val nextCursor: String? = null,
     val canSearch: Boolean = false,
+    /** A photo library's months, newest first, for the date bar (#182); empty elsewhere. */
+    val buckets: List<TimelineBucket> = emptyList(),
+)
+
+/**
+ * One month of a photo library (#182, pl_mail#943): browsing `timeline` from [cursor] opens the
+ * library there. [label] is the year, [title] the month as the readout names it.
+ */
+@Serializable
+data class TimelineBucket(
+    val cursor: String,
+    val label: String = "",
+    val count: Int = 0,
+    val title: String = "",
 )
 
 /**

@@ -41,6 +41,7 @@ import de.plmail.jmap.methods.Template
 import de.plmail.jmap.methods.TemplateFields
 import de.plmail.jmap.methods.TemplatePlacement
 import de.plmail.jmap.methods.TemplateRecipient
+import de.plmail.jmap.methods.TimelineBucket
 import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
@@ -539,30 +540,63 @@ constructor(
     }
 
     fun openFolder(folder: IntegrationEntry) {
+        moveTo { it.copy(path = it.path + folder) }
+    }
+
+    /**
+     * Back one step: out of a search first, then out of a month the date bar opened, then one
+     * folder up. At the root, nothing.
+     */
+    fun folderUp() {
+        val picker = _state.value.attachPicker ?: return
+
+        when {
+            picker.searched != null -> moveTo { it.copy(searched = null, query = "") }
+            picker.month != null -> moveTo { it.copy(month = null) }
+            picker.path.isNotEmpty() -> moveTo { it.copy(path = it.path.dropLast(1)) }
+        }
+    }
+
+    /**
+     * A sideways jump the service offers (#182), such as a photo library's Albums or People: from
+     * the root, not from inside the folder the picker is in. Null goes back to the root itself,
+     * which in a photo library is all of it, newest first.
+     */
+    fun openShortcut(shortcut: IntegrationEntry?) {
+        moveTo {
+            it.copy(path = listOfNotNull(shortcut), searched = null, query = "", month = null)
+        }
+    }
+
+    /** What is typed in the search field; nothing is asked until it is submitted. */
+    fun typeQuery(query: String) {
+        _state.update { state ->
+            state.copy(attachPicker = state.attachPicker?.copy(query = query))
+        }
+    }
+
+    /** Searches for what is typed, in the folder the picker is in; an empty field ends a search. */
+    fun search() {
+        val picker = _state.value.attachPicker ?: return
+        val query = picker.query.trim().takeIf { it.isNotEmpty() }
+        if (query == picker.searched) return
+
+        moveTo { it.copy(searched = query, month = null) }
+    }
+
+    /** The photo library from [month] on, as the web's date bar opens it (#182). */
+    fun jumpToMonth(month: TimelineBucket) {
+        moveTo { it.copy(path = emptyList(), searched = null, query = "", month = month) }
+    }
+
+    /** Somewhere else in the connection: the listing is read afresh, the ticks are kept. */
+    private fun moveTo(change: (AttachPicker) -> AttachPicker) {
         _state.update { state ->
             state.copy(
                 attachPicker =
                     state.attachPicker?.let {
-                        it.copy(path = it.path + folder, entries = emptyList(), nextCursor = null)
+                        change(it).copy(entries = emptyList(), nextCursor = null)
                     }
-            )
-        }
-        browse(append = false)
-    }
-
-    /** One folder up; at the root, nothing. */
-    fun folderUp() {
-        val picker = _state.value.attachPicker ?: return
-        if (picker.path.isEmpty()) return
-
-        _state.update {
-            it.copy(
-                attachPicker =
-                    picker.copy(
-                        path = picker.path.dropLast(1),
-                        entries = emptyList(),
-                        nextCursor = null,
-                    )
             )
         }
         browse(append = false)
@@ -648,8 +682,10 @@ constructor(
             val result = runCatching {
                 integrations.browse(
                     picker.source,
-                    folderId = picker.path.lastOrNull()?.id,
-                    cursor = if (append) picker.nextCursor else null,
+                    // A month is a place in the library's timeline, which has an id of its own.
+                    folderId = picker.path.lastOrNull()?.id ?: picker.month?.let { TIMELINE },
+                    cursor = if (append) picker.nextCursor else picker.month?.cursor,
+                    query = picker.searched,
                 )
             }
 
@@ -666,6 +702,10 @@ constructor(
                                         else page.entries,
                                     nextCursor = page.nextCursor,
                                     isLoading = false,
+                                    canSearch = page.canSearch,
+                                    shortcuts = page.shortcuts,
+                                    // Kept while paging: only the first page says where it is.
+                                    buckets = if (append) current.buckets else page.buckets,
                                 )
                             },
                             onFailure = {
@@ -1501,6 +1541,9 @@ constructor(
     private companion object {
         const val AUTOSAVE_DELAY_MS = 3_000L
         const val KEY_LOOKUP_DELAY_MS = 500L
+
+        /** A photo library's timeline, the folder the date bar's months are cursors into. */
+        const val TIMELINE = "timeline"
     }
 }
 

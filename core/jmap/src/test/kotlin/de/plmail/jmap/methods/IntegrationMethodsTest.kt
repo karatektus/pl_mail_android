@@ -161,4 +161,53 @@ class IntegrationMethodsTest {
             arguments["fileIds"]!!.jsonArray.map { it.jsonPrimitive.content },
         )
     }
+
+    @Test
+    fun `previews, a photo library and its date bar decode (#182)`() {
+        val photos =
+            json.decodeFromString(
+                Integration.serializer(),
+                """{"id":"3","name":"Photos","canAttach":true,"canThumbnail":true,"isMediaLibrary":true}""",
+            )
+
+        assertTrue(photos.canThumbnail)
+        assertTrue(photos.isMediaLibrary)
+
+        val page =
+            IntegrationBrowse("3")
+                .decode(
+                    json,
+                    json
+                        .parseToJsonElement(
+                            """{"entries":[{"id":"person:p1","name":"Ann","kind":"person","isFolder":true}],
+                            "buckets":[{"cursor":"2026-11-01|1","label":"2026","count":40,"title":"November 2026"}]}"""
+                        )
+                        .jsonObject,
+                )
+
+        assertTrue(page.entries.single().isPerson)
+        assertEquals(
+            TimelineBucket("2026-11-01|1", "2026", 40, "November 2026"),
+            page.buckets.single(),
+        )
+    }
+
+    @Test
+    fun `a server from before previews offers none`() {
+        val old = json.decodeFromString(Integration.serializer(), """{"id":"3","name":"Photos"}""")
+        val page = IntegrationBrowse("3").decode(json, json.parseToJsonElement("{}").jsonObject)
+
+        assertFalse(old.canThumbnail)
+        assertFalse(old.isMediaLibrary)
+        assertTrue(page.buckets.isEmpty())
+    }
+
+    @Test
+    fun `a search is sent only when there is one`() {
+        assertFalse("query" in IntegrationBrowse("3").arguments())
+        assertEquals(
+            "beach",
+            IntegrationBrowse("3", query = "beach").arguments()["query"]!!.jsonPrimitive.content,
+        )
+    }
 }
