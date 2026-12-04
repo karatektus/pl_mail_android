@@ -86,6 +86,7 @@ Console.
 | "CI failed on <sha>" | Fix main, tag the green commit after the fix. |
 | Play: changelog missing | `en-US/changelogs/<versionCode>.txt` absent. Add it on main, then run the **Google Play** workflow by hand from `main` with the tag (`gh workflow run play.yml -f tag=vX.Y.Z`). |
 | Play: versionCode already used | The version was uploaded before. Bump to the next patch version. |
+| `Received status code 429 ... Too Many Requests` from `repo.maven.apache.org` | Maven Central rate-limited the runner; nothing was published. `gh run rerun <id> --failed`. |
 | `linked-issue` red on the release PR | Add the `chore` label; the check re-runs on labelling. |
 
 Never delete a tag whose GitHub Release was published or whose bundle reached Play: cut the next
