@@ -168,7 +168,14 @@ data class MailboxEntity(
     val mayDelete: Boolean = false,
 )
 
-@Entity(tableName = "threads", indices = [Index("accountKey"), Index("latestReceivedAt")])
+// (accountKey, threadId) rather than accountKey alone: it is how every list joins a
+// row to its conversation, and with only accountKey to go on each row of a list
+// scanned all of its account's conversations -- a third of a second on the phone
+// for each switch of list.
+@Entity(
+    tableName = "threads",
+    indices = [Index("accountKey", "threadId"), Index("latestReceivedAt")],
+)
 data class ThreadEntity(
     @PrimaryKey val uid: String,
     val accountKey: String,
@@ -317,7 +324,8 @@ data class ThreadEntity(
 
 @Entity(
     tableName = "emails",
-    indices = [Index("accountKey"), Index("threadId"), Index("receivedAt")],
+    // (accountKey, emailId): a list of single emails (#106) joins on it.
+    indices = [Index("accountKey", "emailId"), Index("threadId"), Index("receivedAt")],
 )
 data class EmailEntity(
     @PrimaryKey val uid: String,

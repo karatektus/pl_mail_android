@@ -36,5 +36,7 @@ HSPLde/plmail/core/designsystem/**->**(**)**
 # What they read: the cache, the sync, and the protocol under both.
 HSPLde/plmail/core/data/**->**(**)**
 HSPLde/plmail/core/database/**->**(**)**
-HSPLde/plmail/core/jmap/**->**(**)**
+# The protocol module is `de.plmail.jmap`, not under core: listed as core/jmap,
+# none of it was ever compiled ahead of time.
+HSPLde/plmail/jmap/**->**(**)**
 HSPLde/plmail/core/datastore/**->**(**)**
