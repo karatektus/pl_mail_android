@@ -124,6 +124,7 @@ fun Identity.toEntity(accountKey: String, sortIndex: Int = 0): IdentityEntity =
         htmlSignature = htmlSignature,
         sortIndex = sortIndex,
         mayDelete = mayDelete,
+        bccInherited = bccInherited,
         bcc =
             bcc.orEmpty()
                 .mapNotNull { it.email?.trim()?.takeIf(String::isNotEmpty) }

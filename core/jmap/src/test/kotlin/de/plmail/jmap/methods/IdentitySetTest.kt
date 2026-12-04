@@ -29,6 +29,21 @@ class IdentitySetTest {
         assertTrue(IdentityPatch().isEmpty)
     }
 
+    /** #931: the address's own Always Bcc, nobody, or the account's again. */
+    @Test
+    fun `a Bcc patch says which of the three it means`() {
+        assertEquals(
+            """{"bcc":[{"email":"a@b.c"}]}""",
+            IdentityPatch(bcc = listOf("a@b.c")).toJson().toString(),
+        )
+        assertEquals("""{"bcc":[]}""", IdentityPatch(bcc = emptyList()).toJson().toString())
+        assertEquals(
+            """{"bccInherited":true}""",
+            IdentityPatch(bcc = listOf("ignored@b.c"), inheritBcc = true).toJson().toString(),
+        )
+        assertTrue(!IdentityPatch(bcc = emptyList()).isEmpty)
+    }
+
     @Test
     fun `a new address sends its address, name and signature and nothing else`() {
         val created =

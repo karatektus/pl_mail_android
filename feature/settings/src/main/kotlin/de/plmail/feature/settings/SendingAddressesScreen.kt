@@ -25,6 +25,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -36,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -174,7 +176,7 @@ fun SendingAddressesScreen(
                     AddressEditor(
                         address = null,
                         isSaving = write == AddressWrite.Saving,
-                        onSave = { email, name, signature ->
+                        onSave = { email, name, signature, _ ->
                             viewModel.add(email, name, signature.orEmpty())
                         },
                         onRemove = {},
@@ -185,8 +187,8 @@ fun SendingAddressesScreen(
                         AddressEditor(
                             address = editing,
                             isSaving = write == AddressWrite.Saving,
-                            onSave = { _, name, signature ->
-                                viewModel.save(editing, name, signature)
+                            onSave = { _, name, signature, bcc ->
+                                viewModel.save(editing, name, signature, bcc)
                             },
                             onRemove = { viewModel.remove(editing) },
                         )
@@ -256,12 +258,18 @@ private fun AddressList(addresses: List<SendingAddress>, onOpen: (SendingAddress
 private fun AddressEditor(
     address: SendingAddress?,
     isSaving: Boolean,
-    onSave: (email: String, name: String, htmlSignature: String?) -> Unit,
+    onSave: (email: String, name: String, htmlSignature: String?, bcc: BccEdit?) -> Unit,
     onRemove: () -> Unit,
 ) {
     var email by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf(address?.name.orEmpty()) }
     var isConfirmingRemove by remember { mutableStateOf(false) }
+    var inheritsBcc by rememberSaveable { mutableStateOf(address?.bccInherited ?: true) }
+    var ownBcc by rememberSaveable {
+        mutableStateOf(
+            address?.takeIf { it.bccInherited == false }?.bcc.orEmpty().joinToString(", ")
+        )
+    }
 
     val signature = rememberRichTextState()
     val untouched =
@@ -295,10 +303,45 @@ private fun AddressEditor(
         modifier = Modifier.fillMaxWidth(),
     )
 
-    // Read only: the web's setting tells "inherit the account's" from "none", and
-    // Identity/set has one value for both, so the server takes it from Settings
-    // only (#692).
-    if (address != null && address.bcc.isNotEmpty()) {
+    // Editable where the server says whether it is the account's (#931): its
+    // three states are this switch and this field. Shown only, elsewhere.
+    if (address?.bccInherited != null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.addresses_bcc_label),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = PlMailTheme.colors.ink,
+                )
+                Text(
+                    text = stringResource(R.string.addresses_bcc_inherit),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PlMailTheme.colors.inkMuted,
+                )
+            }
+            Switch(checked = inheritsBcc, onCheckedChange = { inheritsBcc = it })
+        }
+
+        if (inheritsBcc) {
+            if (address.bccInherited == true && address.bcc.isNotEmpty()) {
+                Text(
+                    text = address.bcc.joinToString(", "),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = PlMailTheme.colors.inkSoft,
+                )
+            }
+        } else {
+            OutlinedTextField(
+                value = ownBcc,
+                onValueChange = { ownBcc = it },
+                label = { Text(stringResource(R.string.addresses_bcc_own)) },
+                supportingText = { Text(stringResource(R.string.addresses_bcc_own_hint)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    } else if (address != null && address.bcc.isNotEmpty()) {
         Fact(
             label = stringResource(R.string.addresses_bcc_label),
             value = address.bcc.joinToString(", "),
@@ -322,7 +365,12 @@ private fun AddressEditor(
             enabled = !isSaving && (address != null || email.contains('@')),
             onClick = {
                 val html = signature.signatureHtml()
-                onSave(email, name, html.takeIf { address == null || it != untouched })
+                onSave(
+                    email,
+                    name,
+                    html.takeIf { address == null || it != untouched },
+                    address?.bccInherited?.let { BccEdit(inheritsBcc, bccList(ownBcc)) },
+                )
             },
         ) {
             Text(stringResource(R.string.addresses_save))
@@ -361,6 +409,14 @@ private fun AddressEditor(
         )
     }
 }
+
+/** The addresses typed into the Bcc field, however they were separated, each once. */
+internal fun bccList(typed: String): List<String> =
+    typed
+        .split(',', ';', ' ', '\n')
+        .map { it.trim().lowercase() }
+        .filter { it.isNotEmpty() }
+        .distinct()
 
 /** The editor's HTML, or empty for a signature with no text in it. */
 private fun RichTextState.signatureHtml(): String =

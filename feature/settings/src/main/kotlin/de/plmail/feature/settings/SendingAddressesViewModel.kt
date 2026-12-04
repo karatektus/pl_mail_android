@@ -30,6 +30,9 @@ sealed interface AddressWrite {
     data class Failed(val message: String?) : AddressWrite
 }
 
+/** An Always Bcc as the editor left it: the account's list, or the address's own (#931). */
+data class BccEdit(val inherit: Boolean, val own: List<String>)
+
 /** One account's sending addresses, and editing them (#119). */
 @HiltViewModel
 class SendingAddressesViewModel @Inject constructor(private val addresses: SendingAddresses) :
@@ -53,13 +56,18 @@ class SendingAddressesViewModel @Inject constructor(private val addresses: Sendi
     fun settle() = _write.update { AddressWrite.Idle }
 
     /** Only what changed is sent; see [IdentityPatch]. */
-    fun save(address: SendingAddress, name: String, htmlSignature: String?) = run {
+    fun save(address: SendingAddress, name: String, htmlSignature: String?, bcc: BccEdit?) = run {
         addresses.update(
             it,
             address.identityId,
             IdentityPatch(
                 name = name.trim().takeIf { new -> new != address.name },
                 htmlSignature = htmlSignature,
+                inheritBcc = bcc?.inherit == true && address.bccInherited != true,
+                bcc =
+                    bcc?.takeIf { edit -> !edit.inherit }
+                        ?.own
+                        ?.takeIf { own -> address.bccInherited == true || own != address.bcc },
             ),
         )
     }

@@ -93,15 +93,35 @@ data class NewIdentity(val email: String, val name: String = "", val htmlSignatu
     }
 }
 
-/** Only what was changed: a name edit must not rewrite a signature the editor never touched. */
-data class IdentityPatch(val name: String? = null, val htmlSignature: String? = null) {
+/**
+ * Only what was changed: a name edit must not rewrite a signature the editor never touched.
+ *
+ * [bcc] is the address's own Always Bcc, an empty list for nobody; [inheritBcc] puts the account's
+ * back instead. Both plMail's (#931), and only for a server that reports `bccInherited`.
+ */
+data class IdentityPatch(
+    val name: String? = null,
+    val htmlSignature: String? = null,
+    val bcc: List<String>? = null,
+    val inheritBcc: Boolean = false,
+) {
     fun toJson(): JsonObject = buildJsonObject {
         name?.let { put("name", it) }
         htmlSignature?.let { put("htmlSignature", it) }
+        if (inheritBcc) {
+            put("bccInherited", true)
+        } else {
+            bcc?.let { list ->
+                put(
+                    "bcc",
+                    buildJsonArray { list.forEach { add(buildJsonObject { put("email", it) }) } },
+                )
+            }
+        }
     }
 
     val isEmpty: Boolean
-        get() = name == null && htmlSignature == null
+        get() = name == null && htmlSignature == null && bcc == null && !inheritBcc
 }
 
 @Serializable

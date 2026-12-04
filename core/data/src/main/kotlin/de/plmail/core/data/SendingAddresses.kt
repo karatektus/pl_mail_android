@@ -21,8 +21,13 @@ data class SendingAddress(
     val htmlSignature: String,
     /** False for the account's own address, which the server will not remove. */
     val mayDelete: Boolean,
-    /** Whom mail from it always copies: set in plMail's web settings, not here (#692). */
+    /** Whom mail from it always copies: its Always Bcc (#692). */
     val bcc: List<String> = emptyList(),
+    /**
+     * Whether [bcc] is the account's list rather than the address's own; null when the server
+     * cannot change it from here (#931), and it is shown, not edited.
+     */
+    val bccInherited: Boolean? = null,
 )
 
 /** The server said no, in its own words when it gave any. */
@@ -54,6 +59,7 @@ constructor(
                     htmlSignature = it.htmlSignature,
                     mayDelete = it.mayDelete,
                     bcc = it.bcc.split(',').filter(String::isNotBlank),
+                    bccInherited = it.bccInherited,
                 )
             }
         }

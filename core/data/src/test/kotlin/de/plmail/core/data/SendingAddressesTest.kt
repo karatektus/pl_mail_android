@@ -92,11 +92,13 @@ class SendingAddressesTest {
                     email = "dana@example.org",
                     bcc = listOf(EmailAddress(email = "archive@example.org"), EmailAddress("x")),
                     mayDelete = true,
+                    bccInherited = false,
                 )
                 .toEntity(testAccountKey)
 
         assertEquals("archive@example.org", entity.bcc)
         assertTrue(entity.mayDelete)
+        assertEquals(false, entity.bccInherited)
     }
 
     @Test

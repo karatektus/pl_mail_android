@@ -62,7 +62,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             TaskEntity::class,
             CollectionStateEntity::class,
         ],
-    version = 21,
+    version = 22,
     exportSchema = true,
     autoMigrations =
         [
@@ -81,6 +81,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             AutoMigration(from = 19, to = 20),
             // Sending addresses: which may be removed, and whom they copy (#119).
             AutoMigration(from = 20, to = 21),
+            // And whether that Bcc is the account's (#931).
+            AutoMigration(from = 21, to = 22),
         ],
 )
 abstract class PlMailDatabase : RoomDatabase() {

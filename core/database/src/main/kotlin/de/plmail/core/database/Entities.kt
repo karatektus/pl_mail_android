@@ -657,10 +657,12 @@ data class IdentityEntity(
     /** Whether the server lets this address be removed (#119): never the account's own. */
     @ColumnInfo(defaultValue = "0") val mayDelete: Boolean = false,
     /**
-     * Who this address always copies, comma-separated, for the composer to put in Bcc. Empty for
-     * nobody — which is every address plMail has today; it does not store one yet.
+     * Who this address always copies, comma-separated, for the composer to put in Bcc: its Always
+     * Bcc in plMail's settings (#692). Empty for nobody.
      */
     @ColumnInfo(defaultValue = "") val bcc: String = "",
+    /** Whether [bcc] is the account's list; null from a server that cannot change it (#931). */
+    val bccInherited: Boolean? = null,
 )
 
 /**

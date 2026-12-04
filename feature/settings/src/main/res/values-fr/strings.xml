@@ -268,4 +268,7 @@
     <string name="addresses_bcc">Toujours en Cci : %1$s</string>
     <string name="addresses_bcc_label">Toujours en Cci</string>
     <string name="addresses_bcc_on_web">Se règle dans les paramètres de plMail sur le web.</string>
+    <string name="addresses_bcc_inherit">Comme le compte</string>
+    <string name="addresses_bcc_own">Toujours en Cci pour cette adresse</string>
+    <string name="addresses_bcc_own_hint">Séparées par des virgules. Vide : personne.</string>
 </resources>
