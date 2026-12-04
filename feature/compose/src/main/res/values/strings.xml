@@ -271,10 +271,12 @@
     <string name="attach_from_attach_count">Attach %1$d</string>
     <string name="attach_from_failed">Some files could not be attached. %1$s</string>
     <string name="attach_from_search_photos">Search your photos</string>
+    <string name="attach_from_search_people">Search people</string>
     <string name="attach_from_search">Search %1$s</string>
     <string name="attach_from_search_clear">Clear search</string>
     <string name="attach_from_all_photos">Photos</string>
     <string name="attach_from_no_results">Nothing found for “%1$s”.</string>
+    <string name="attach_from_searched">“%1$s”</string>
     <string name="attach_from_unnamed">Unnamed</string>
     <string name="attach_from_video">Video</string>
     <string name="attach_from_date_bar">Date bar: touch a month to open the library there</string>

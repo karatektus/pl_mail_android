@@ -95,6 +95,7 @@ import de.plmail.jmap.methods.IntegrationEntry
 import de.plmail.jmap.methods.TimelineBucket
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -218,8 +219,10 @@ internal fun AttachFromContent(
 
             Text(
                 text =
-                    picker.searched?.let { "“$it”" }
-                        ?: picker.month?.title?.takeIf { it.isNotBlank() }
+                    picker.searched?.let { stringResource(R.string.attach_from_searched, it) }
+                        ?: picker.month?.let {
+                            monthName(it, LocalConfiguration.current.locales[0])
+                        }
                         ?: picker.path.lastOrNull()?.name
                         ?: picker.source.name,
                 style = MaterialTheme.typography.titleMedium,
@@ -319,8 +322,14 @@ private fun SearchField(picker: AttachPicker, onQuery: (String) -> Unit, onSearc
         singleLine = true,
         placeholder = {
             Text(
-                if (picker.source.isMediaLibrary) stringResource(R.string.attach_from_search_photos)
-                else stringResource(R.string.attach_from_search, picker.source.name)
+                when {
+                    // In People the service filters faces by name rather than searching photos.
+                    picker.path.lastOrNull()?.id == PEOPLE ->
+                        stringResource(R.string.attach_from_search_people)
+                    picker.source.isMediaLibrary ->
+                        stringResource(R.string.attach_from_search_photos)
+                    else -> stringResource(R.string.attach_from_search, picker.source.name)
+                }
             )
         },
         leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
@@ -416,8 +425,13 @@ private fun PhotoGrid(
     val grid = rememberLazyGridState()
     val locale = LocalConfiguration.current.locales[0]
     val folders = picker.entries.filter { it.isFolder }
+    val photos = picker.entries.filter { !it.isFolder }
+    // A search comes in the service's order of relevance, not by date: headings there gave each
+    // photo a row of its own.
     val days =
-        remember(picker.entries, locale) { byDay(picker.entries.filter { !it.isFolder }, locale) }
+        remember(picker.entries, picker.searched, locale) {
+            if (picker.searched != null) listOf(null to photos) else byDay(photos, locale)
+        }
 
     LaunchedEffect(grid, picker.nextCursor) {
         snapshotFlow { grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
@@ -430,7 +444,7 @@ private fun PhotoGrid(
 
     LazyVerticalGrid(
         state = grid,
-        columns = GridCells.Adaptive(minSize = 88.dp),
+        columns = GridCells.Adaptive(minSize = 80.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
         modifier = modifier.fillMaxHeight(),
@@ -715,7 +729,7 @@ private fun DateBar(
         pointed?.let { month ->
             val shown = buckets.takeWhile { it != month }.sumOf { it.count }
             Text(
-                text = month.title.ifBlank { month.label },
+                text = monthName(month, LocalConfiguration.current.locales[0]),
                 style = MaterialTheme.typography.labelMedium,
                 color = theme.colors.inverseInk,
                 modifier =
@@ -891,6 +905,19 @@ internal fun byDay(
 
     return groups
 }
+
+/** A photo library's list of people, whose search box filters names (pl_mail's Immich driver). */
+private const val PEOPLE = "people"
+
+/**
+ * [bucket]'s month in the app's language, "Oktober 2019"; the server's English title on one from
+ * before it sent the month itself.
+ */
+internal fun monthName(bucket: TimelineBucket, locale: Locale): String =
+    bucket.month
+        ?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
+        ?.let { DateTimeFormatter.ofPattern("LLLL yyyy", locale).format(it) }
+        ?: bucket.title.ifBlank { bucket.label }
 
 /** "820 KB", "1.4 MB": the size as the attachment list shows it. */
 internal fun humanSize(bytes: Long): String =

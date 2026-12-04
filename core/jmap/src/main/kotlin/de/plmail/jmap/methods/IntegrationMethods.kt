@@ -164,6 +164,8 @@ data class TimelineBucket(
     val label: String = "",
     val count: Int = 0,
     val title: String = "",
+    /** The month, `2026-07`, to name in the app's language; [title] is English (pl_mail#943). */
+    val month: String? = null,
 )
 
 /**

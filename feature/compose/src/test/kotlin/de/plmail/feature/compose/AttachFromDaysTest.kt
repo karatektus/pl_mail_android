@@ -1,6 +1,7 @@
 package de.plmail.feature.compose
 
 import de.plmail.jmap.methods.IntegrationEntry
+import de.plmail.jmap.methods.TimelineBucket
 import java.time.LocalDate
 import java.util.Locale
 import kotlin.test.Test
@@ -44,5 +45,13 @@ class AttachFromDaysTest {
             )
 
         assertEquals(listOf(null, "Tue, 1 Dec", null), days.map { it.first })
+    }
+
+    @Test
+    fun `a month is named in the app's language, the server's title only without one`() {
+        val october = TimelineBucket("c", "2019", 10, "October 2019", month = "2019-10")
+
+        assertEquals("Oktober 2019", monthName(october, Locale.GERMAN))
+        assertEquals("October 2019", monthName(october.copy(month = null), Locale.GERMAN))
     }
 }

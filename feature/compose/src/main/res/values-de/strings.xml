@@ -204,10 +204,12 @@
     <string name="attach_from_attach_count">%1$d anhängen</string>
     <string name="attach_from_failed">Einige Dateien konnten nicht angehängt werden. %1$s</string>
     <string name="attach_from_search_photos">Fotos durchsuchen</string>
+    <string name="attach_from_search_people">Personen suchen</string>
     <string name="attach_from_search">%1$s durchsuchen</string>
     <string name="attach_from_search_clear">Suche löschen</string>
     <string name="attach_from_all_photos">Fotos</string>
     <string name="attach_from_no_results">Nichts gefunden für „%1$s“.</string>
+    <string name="attach_from_searched">„%1$s“</string>
     <string name="attach_from_unnamed">Ohne Namen</string>
     <string name="attach_from_video">Video</string>
     <string name="attach_from_date_bar">Datumsleiste: Tippe auf einen Monat, um die Bibliothek dort zu öffnen</string>
