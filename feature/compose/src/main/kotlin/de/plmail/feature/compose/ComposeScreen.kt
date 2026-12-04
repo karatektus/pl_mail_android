@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -30,12 +31,15 @@ import androidx.compose.material.icons.filled.FormatItalic
 import androidx.compose.material.icons.filled.FormatUnderlined
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
@@ -63,8 +67,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -80,8 +82,6 @@ import de.plmail.core.data.DraftImageUri
 import de.plmail.core.data.ImageScaler
 import de.plmail.core.data.ImageSize
 import de.plmail.core.data.StagedAttachment
-import de.plmail.core.designsystem.AiLabel
-import de.plmail.core.designsystem.AiLook
 import de.plmail.core.designsystem.PaneTone
 import de.plmail.core.designsystem.PlMailDivider
 import de.plmail.core.designsystem.PlMailPane
@@ -307,6 +307,8 @@ fun ComposeScreen(
                     contentInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
                 canSend = !state.isUnopenable,
                 onBack = { viewModel.close(onClose) },
+                onWritingHelp =
+                    viewModel::openWritingHelp.takeIf { state.writingTasks.isNotEmpty() },
                 onInsertImage = {
                     imagePicker.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -364,10 +366,6 @@ fun ComposeScreen(
                             canSchedule = state.canScheduleSend,
                             hasTemplates = state.hasTemplates,
                             onTemplates = viewModel::openTemplates,
-                            onWritingHelp =
-                                viewModel::openWritingHelp.takeIf {
-                                    state.writingTasks.isNotEmpty()
-                                },
                             onSendLater = { isChoosingWhen = true },
                             onDiscard = { viewModel.discard(onClose) },
                         )
@@ -558,8 +556,6 @@ fun ComposeScreen(
                 Formatting(
                     state = body,
                     onTemplates = viewModel::openTemplates.takeIf { state.hasTemplates },
-                    onWritingHelp =
-                        viewModel::openWritingHelp.takeIf { state.writingTasks.isNotEmpty() },
                 )
             }
         }
@@ -803,7 +799,6 @@ private fun OverflowMenu(
     onTemplates: () -> Unit,
     onSendLater: () -> Unit,
     onDiscard: () -> Unit,
-    onWritingHelp: (() -> Unit)? = null,
 ) {
     var isOpen by remember { mutableStateOf(false) }
 
@@ -815,48 +810,67 @@ private fun OverflowMenu(
     }
 
     DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
-        onWritingHelp?.let { open ->
-            DropdownMenuItem(
-                text = { AiLabel(stringResource(R.string.compose_ai_label)) },
-                onClick = {
-                    isOpen = false
-                    open()
-                },
-            )
-        }
+        OverflowMenuItems(
+            canSchedule = canSchedule,
+            hasTemplates = hasTemplates,
+            onTemplates = onTemplates,
+            onSendLater = onSendLater,
+            onDiscard = onDiscard,
+            onClose = { isOpen = false },
+        )
+    }
+}
 
-        if (hasTemplates) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.template_insert)) },
-                leadingIcon = {
-                    Icon(Icons.AutoMirrored.Outlined.Article, contentDescription = null)
-                },
-                onClick = {
-                    isOpen = false
-                    onTemplates()
-                },
-            )
-        }
-
-        if (canSchedule) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.compose_send_later)) },
-                leadingIcon = { Icon(Icons.Filled.Schedule, contentDescription = null) },
-                onClick = {
-                    isOpen = false
-                    onSendLater()
-                },
-            )
-        }
-
+/**
+ * The overflow menu's rows, apart from the menu so a screenshot test can draw them.
+ *
+ * Every row has the same shape: an icon in the leading slot, then the label in the menu's own
+ * style. Discarding, the one row that loses work, sits below a divider. The writing help is not
+ * here but in the bar, where it is seen.
+ */
+@Composable
+internal fun ColumnScope.OverflowMenuItems(
+    canSchedule: Boolean,
+    hasTemplates: Boolean,
+    onTemplates: () -> Unit,
+    onSendLater: () -> Unit,
+    onDiscard: () -> Unit,
+    onClose: () -> Unit,
+) {
+    if (hasTemplates) {
         DropdownMenuItem(
-            text = { Text(stringResource(R.string.compose_discard)) },
+            text = { Text(stringResource(R.string.template_insert)) },
+            leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Article, contentDescription = null) },
             onClick = {
-                isOpen = false
-                onDiscard()
+                onClose()
+                onTemplates()
             },
         )
     }
+
+    if (canSchedule) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.compose_send_later)) },
+            leadingIcon = { Icon(Icons.Outlined.Schedule, contentDescription = null) },
+            onClick = {
+                onClose()
+                onSendLater()
+            },
+        )
+    }
+
+    if (hasTemplates || canSchedule) {
+        HorizontalDivider(modifier = Modifier.padding(vertical = PlMailTheme.spacing.tiny))
+    }
+
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.compose_discard)) },
+        leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
+        onClick = {
+            onClose()
+            onDiscard()
+        },
+    )
 }
 
 /**
@@ -877,7 +891,6 @@ private fun OverflowMenu(
 private fun Formatting(
     state: com.mohamedrejeb.richeditor.model.RichTextState,
     onTemplates: (() -> Unit)? = null,
-    onWritingHelp: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = PlMailTheme.spacing.small),
@@ -906,20 +919,6 @@ private fun Formatting(
         onTemplates?.let {
             IconButton(onClick = it) {
                 Icon(Icons.AutoMirrored.Outlined.Article, stringResource(R.string.template_insert))
-            }
-        }
-
-        // The writing help where the writing is, in the AI look (#184).
-        onWritingHelp?.let {
-            val label = stringResource(R.string.compose_ai_label)
-            IconButton(
-                onClick = it,
-                modifier = Modifier.semantics { contentDescription = label },
-            ) {
-                Text(
-                    text = AiLook.SPARKLE,
-                    style = MaterialTheme.typography.titleLarge.copy(brush = AiLook.gradient),
-                )
             }
         }
     }

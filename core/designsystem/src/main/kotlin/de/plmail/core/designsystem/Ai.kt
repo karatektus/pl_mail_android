@@ -169,3 +169,17 @@ fun AiLabel(text: String, modifier: Modifier = Modifier, style: TextStyle = Text
         style = style.merge(TextStyle(brush = AiLook.gradient, fontWeight = FontWeight.SemiBold)),
     )
 }
+
+/**
+ * ✦ in the AI gradient as an icon: sized and centred like a 24dp Material icon, so it lines up with
+ * the icons beside it in a bar or a menu.
+ */
+@Composable
+fun AiSparkle(modifier: Modifier = Modifier) {
+    Box(modifier = modifier.size(24.dp), contentAlignment = Alignment.Center) {
+        Text(
+            text = AiLook.SPARKLE,
+            style = TextStyle(brush = AiLook.gradient, fontSize = 20.sp, lineHeight = 20.sp),
+        )
+    }
+}
