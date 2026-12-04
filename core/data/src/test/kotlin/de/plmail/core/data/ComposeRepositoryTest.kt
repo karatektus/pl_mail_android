@@ -12,6 +12,7 @@ import de.plmail.core.datastore.CredentialStore
 import de.plmail.core.datastore.KeyVault
 import de.plmail.core.datastore.ServerConnection
 import de.plmail.jmap.client.Credential
+import de.plmail.jmap.client.HttpRequest
 import de.plmail.jmap.client.HttpResponse
 import de.plmail.jmap.client.JmapTransport
 import de.plmail.jmap.client.KeyFingerprint
@@ -549,6 +550,147 @@ class ComposeRepositoryTest {
             SubmissionMode.LOCAL_DELAY,
             repository(RecordingTransport { error("asleep") }).submissionMode(testAccountKey),
         )
+    }
+
+    // ------------------------------------------- From moved to another account
+
+    @Test
+    fun `a draft moved to another account takes its attachments and clears the old draft`() =
+        runTest {
+            // #178. The old draft is "42" in the first account; the message now
+            // lives as "50" in the second, and its attachment is still a blob of
+            // the first.
+            seedDraft(threadLabels = listOf(DRAFTS_MAILBOX_ID))
+            seedAccounts(single = false)
+
+            val draft =
+                ComposeDraft(
+                    accountKey = secondAccountKey,
+                    identityId = "i2",
+                    emailId = "50",
+                    attachments =
+                        listOf(
+                            StagedAttachment(
+                                "invoice.pdf",
+                                "application/pdf",
+                                12,
+                                blobId = "u-2",
+                                blobAccountKey = testAccountKey,
+                            )
+                        ),
+                    leftBehind = listOf(LeftBehindDraft(testAccountKey, "42")),
+                )
+
+            val transport =
+                scripted(
+                    """{"methodResponses":[["Blob/copy",{"fromAccountId":"$TEST_ACCOUNT_ID",
+                     "accountId":"$SECOND_ACCOUNT_ID","copied":{"u-2":"u-9"},"notCopied":null},"c0"]]}""",
+                    """{"methodResponses":[["Email/set",{"accountId":"$SECOND_ACCOUNT_ID",
+                     "updated":{"50":null}},"c0"]]}""",
+                    """{"methodResponses":[["Email/get",{"accountId":"$SECOND_ACCOUNT_ID",
+                     "state":"s2","list":[{"id":"50","attachments":[{"partId":"2",
+                     "blobId":"p-77","type":"application/pdf","name":"invoice.pdf","size":12}]}],
+                     "notFound":[]},"c0"]]}""",
+                    UPDATED_RESULT,
+                )
+
+            val saved = repository(transport).save(draft)
+
+            val bodies =
+                transport.requests
+                    .filter { it.url.endsWith("/jmap/api") }
+                    .map { it.body!!.decodeToString() }
+
+            assertTrue(bodies[0].contains("Blob/copy"), bodies[0])
+            assertTrue(bodies[0].contains("\"fromAccountId\":\"$TEST_ACCOUNT_ID\""), bodies[0])
+            // The patch names the copy in the new account, never the old blob.
+            assertTrue(bodies[1].contains("u-9"), bodies[1])
+            assertTrue(!bodies[1].contains("u-2"), bodies[1])
+            // Then, and only then, the old draft goes to Trash.
+            assertTrue(bodies[3].contains("\"42\""), bodies[3])
+            assertEquals(emptyList(), saved.leftBehind)
+            assertTrue(saved.attachments.all { it.blobAccountKey == null })
+            assertNull(database.emails().byUid(StoreKey.objectKey(testAccountKey, "42")))
+        }
+
+    @Test
+    fun `an older server without Blob copy gets the file down and up again`() = runTest {
+        seedAccounts(single = false)
+
+        val draft =
+            ComposeDraft(
+                accountKey = secondAccountKey,
+                identityId = "i2",
+                emailId = "50",
+                attachments =
+                    listOf(
+                        StagedAttachment(
+                            "invoice.pdf",
+                            "application/pdf",
+                            3,
+                            blobId = "u-2",
+                            blobAccountKey = testAccountKey,
+                        )
+                    ),
+            )
+
+        var api = 0
+        val transport = RecordingTransport { request ->
+            val (type, body) =
+                when {
+                    request.url.contains("well-known") -> "application/json" to TEST_SESSION
+                    request.url.contains("/jmap/download") -> "application/pdf" to "PDF"
+                    request.url.contains("/jmap/upload") ->
+                        "application/json" to
+                            """{"accountId":"$SECOND_ACCOUNT_ID","blobId":"u-9",
+                            "type":"application/pdf","size":3}"""
+                    else ->
+                        "application/json" to
+                            listOf(
+                                """{"methodResponses":[["error",{"type":"unknownMethod"},"c0"]]}""",
+                                """{"methodResponses":[["Email/set",{"updated":{"50":null}},"c0"]]}""",
+                                EMPTY_GET_RESULT,
+                            )[minOf(api++, 2)]
+                }
+
+            HttpResponse(
+                status = 200,
+                headers = mapOf("Content-Type" to type),
+                body = body.encodeToByteArray(),
+            )
+        }
+
+        val downloaded = mutableListOf<String>()
+        val streaming =
+            object : de.plmail.jmap.client.DownloadingTransport {
+                override suspend fun send(request: HttpRequest): HttpResponse =
+                    transport.send(request)
+
+                override suspend fun <T> download(
+                    request: HttpRequest,
+                    receive: suspend (de.plmail.jmap.client.ResponseBody) -> T,
+                ): T {
+                    downloaded += request.url
+
+                    return receive(
+                        de.plmail.jmap.client.ResponseBody(
+                            200,
+                            "application/pdf",
+                            3,
+                            "PDF".byteInputStream(),
+                        )
+                    )
+                }
+            }
+
+        repository(streaming).save(draft)
+
+        val urls = transport.requests.map { it.url } + downloaded
+        assertTrue(urls.any { it.contains("/jmap/download") }, urls.toString())
+        assertTrue(urls.any { it.contains("/jmap/upload") }, urls.toString())
+        val patch =
+            transport.requests.filter { it.url.endsWith("/jmap/api") }[1].body!!.decodeToString()
+        assertTrue(patch.contains("u-9"), patch)
     }
 
     // ------------------------------------------------------ discarding a draft

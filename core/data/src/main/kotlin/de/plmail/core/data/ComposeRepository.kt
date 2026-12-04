@@ -18,6 +18,7 @@ import de.plmail.jmap.mail.EmailAddress
 import de.plmail.jmap.mail.EmailBodyPart
 import de.plmail.jmap.mail.EmailBodyValue
 import de.plmail.jmap.mail.Keyword
+import de.plmail.jmap.methods.BlobCopy
 import de.plmail.jmap.methods.CANNOT_UNSEND
 import de.plmail.jmap.methods.DraftAttachment
 import de.plmail.jmap.methods.DraftEmail
@@ -39,12 +40,14 @@ import de.plmail.jmap.protocol.BlobId
 import de.plmail.jmap.protocol.Capability
 import de.plmail.jmap.protocol.EmailId
 import de.plmail.jmap.protocol.IdentityId
+import de.plmail.jmap.protocol.JmapError
 import de.plmail.jmap.protocol.MailboxId
 import de.plmail.jmap.protocol.RequestBuilder
 import de.plmail.jmap.protocol.SubmissionCapability
 import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -358,7 +361,119 @@ constructor(
     override suspend fun save(draft: ComposeDraft): ComposeDraft =
         saveWhole(draft.withoutUnusedImages())
 
+    /**
+     * [saveHere], for a draft that may have moved accounts (#178): its attachments still in the old
+     * account are copied over first, and the drafts it left behind are cleared away after.
+     */
     private suspend fun saveWhole(draft: ComposeDraft): ComposeDraft {
+        val saved = saveHere(bringAttachmentsAlong(draft))
+
+        if (saved.leftBehind.isEmpty()) return saved
+
+        // After the save and never before it: until the message is in its new
+        // account, the old draft is the only copy of it. One that cannot be
+        // cleared now is tried again on the next save.
+        val remaining =
+            saved.leftBehind.filterNot { left ->
+                runCatching { discardDraft(left.accountKey, left.emailId) }.isSuccess
+            }
+
+        return saved.copy(leftBehind = remaining)
+    }
+
+    /**
+     * Copies attachments whose blobs are in another of the user's accounts into [draft]'s (#178):
+     * `Blob/copy` on the server, so nothing passes through the phone. A server without it gets them
+     * downloaded from the one account and uploaded to the other instead.
+     */
+    private suspend fun bringAttachmentsAlong(draft: ComposeDraft): ComposeDraft {
+        val stranded = draft.strandedAttachments
+        if (stranded.isEmpty()) return draft
+
+        val client =
+            clients.forAccount(draft.accountKey) ?: error("There is no connection to this server.")
+        val to =
+            AccountId(
+                database.accounts().byUid(draft.accountKey)?.accountId
+                    ?: error("This account is no longer connected.")
+            )
+
+        val moved = mutableMapOf<StagedAttachment, String>()
+
+        stranded
+            .groupBy { it.blobAccountKey!! }
+            .forEach { (home, attachments) ->
+                val from =
+                    AccountId(
+                        database.accounts().byUid(home)?.accountId
+                            ?: error(
+                                "\"${attachments.first().name}\" is in an account that is no " +
+                                    "longer connected. Attach it again."
+                            )
+                    )
+
+                val copies = copyBlobs(client, from, to, attachments.mapNotNull { it.blobId })
+
+                attachments.forEach { attachment ->
+                    moved[attachment] =
+                        copies[attachment.blobId] ?: reupload(client, from, to, attachment)
+                }
+            }
+
+        return draft.copy(
+            attachments =
+                draft.attachments.map { attachment ->
+                    moved[attachment]?.let { attachment.copy(blobId = it, blobAccountKey = null) }
+                        ?: attachment
+                }
+        )
+    }
+
+    /** `Blob/copy`'s answer, or nothing from a server that does not have it. */
+    private suspend fun copyBlobs(
+        client: JmapClient,
+        from: AccountId,
+        to: AccountId,
+        blobIds: List<String>,
+    ): Map<String, String> {
+        val request = RequestBuilder(using = listOf(Capability.CORE))
+        val copy = request.add(BlobCopy(from, to, blobIds))
+
+        return try {
+            client.send(request).result(copy).copied.orEmpty()
+        } catch (failure: JmapError.MethodFailed) {
+            if (failure.type == "unknownMethod") emptyMap() else throw failure
+        }
+    }
+
+    /**
+     * The slow way round, for a blob `Blob/copy` did not copy: down from one account, up to the
+     * other.
+     */
+    private suspend fun reupload(
+        client: JmapClient,
+        from: AccountId,
+        to: AccountId,
+        attachment: StagedAttachment,
+    ): String {
+        val blobId = attachment.blobId ?: error("\"${attachment.name}\" is not on the server.")
+        val out = ByteArrayOutputStream()
+
+        try {
+            client.download(from, blobId, attachment.name, attachment.type, out)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (failure: Exception) {
+            error(
+                "\"${attachment.name}\" could not be brought over from the other account. " +
+                    "Attach it again. (${failure.message})"
+            )
+        }
+
+        return client.upload(out.toByteArray(), attachment.type, to).blobId
+    }
+
+    private suspend fun saveHere(draft: ComposeDraft): ComposeDraft {
         val account =
             database.accounts().byUid(draft.accountKey)
                 ?: error("This account is no longer connected.")
