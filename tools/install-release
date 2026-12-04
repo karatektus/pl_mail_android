@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Build a release APK and install it on the connected device, to try it as users will get it.
+#
+#   tools/install-release [google|foss]      (google by default)
+#
+# WHY THIS EXISTS
+# ───────────────
+# The minified release build behaves differently from the debug one (R8, baseline profile, no
+# debuggable flag), so "install it so I can test it" means the release variant. Locally that
+# comes out unsigned unless signing.properties holds the real key, and `adb install` refuses an
+# unsigned APK. So: assemble, zipalign, sign with the debug keystore, install over what is there.
+# The same steps CI's "Release build starts" job takes, with ~/.android/debug.keystore instead of a
+# throwaway key, so the next run installs over this one.
+#
+# A copy signed this way cannot replace one from Play or from the release workflow (a different
+# key); adb then fails with INSTALL_FAILED_UPDATE_INCOMPATIBLE. Uninstalling that copy deletes its
+# data, so this script leaves that to whoever owns the phone.
+#
+# With more than one device attached, set ANDROID_SERIAL. Written for bash 3.2.
+set -euo pipefail
+
+flavour="${1:-google}"
+case "$flavour" in
+    google) Flavour=Google ;;
+    foss) Flavour=Foss ;;
+    *) echo "install-release: flavour is google or foss, not $flavour" >&2; exit 2 ;;
+esac
+
+cd "$(git rev-parse --show-toplevel)"
+
+sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+if [ -z "$sdk" ] && [ -f local.properties ]; then
+    sdk=$(sed -n 's/^sdk\.dir=//p' local.properties)
+fi
+[ -n "$sdk" ] || sdk="$HOME/Library/Android/sdk"
+tools=$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+adb="$sdk/platform-tools/adb"
+[ -x "$tools/apksigner" ] || { echo "install-release: no build-tools under $sdk" >&2; exit 1; }
+
+keystore="$HOME/.android/debug.keystore"
+[ -f "$keystore" ] || {
+    echo "install-release: $keystore is missing; any debug build (./gradlew :app:assemble${Flavour}Debug) creates it" >&2
+    exit 1
+}
+
+./gradlew ":app:assemble${Flavour}Release"
+
+out="app/build/outputs/apk/$flavour/release"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+if [ -f "$out/app-$flavour-release.apk" ] && [ ! -f "$out/app-$flavour-release-unsigned.apk" ]; then
+    # signing.properties is present: Gradle signed it with the real key already.
+    apk="$out/app-$flavour-release.apk"
+else
+    "$tools/zipalign" -f -p 4 "$out/app-$flavour-release-unsigned.apk" "$work/aligned.apk"
+    "$tools/apksigner" sign --ks "$keystore" --ks-pass pass:android --key-pass pass:android \
+        --ks-key-alias androiddebugkey --out "$work/signed.apk" "$work/aligned.apk"
+    apk="$work/signed.apk"
+fi
+
+"$adb" install -r "$apk"
+echo "install-release: $flavour release installed on ${ANDROID_SERIAL:-the connected device}"
