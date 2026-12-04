@@ -15,11 +15,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -31,18 +33,22 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.automirrored.outlined.Forward
 import androidx.compose.material.icons.automirrored.outlined.Reply
+import androidx.compose.material.icons.automirrored.outlined.ReplyAll
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ArrowDropUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -61,6 +67,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -413,25 +420,19 @@ private const val WHOLE_CONVERSATION_KEY = "whole-conversation"
 private const val SUBJECT_KEY = "reader:subject"
 
 /**
- * Reply, reply-all and forward, always on screen.
+ * How a conversation is answered, at the foot of the reader, shaped like Gmail's.
  *
- * **Structural, not decorative.** The reply actions used to live only under the message they
- * answer, which meant reaching them depended on the reader being able to scroll past a body whose
- * height is measured by a WebView. On a message that measured badly — or, before [ReaderWebView],
- * on any message at all, because the body ate the drag — the two verbs a mail client exists for
- * could not be reached and the app was unusable on that message. Pinning them removes the
- * dependency: whatever the body does, these are reachable in one tap.
+ * With one other person in it: Reply and Forward, two pills. Reply-all is not offered at all rather
+ * than greyed: a button that sends to exactly the same person under a different name teaches people
+ * not to trust the difference, which is how a private reply eventually goes to a mailing list.
  *
- * Two pills and an overflow, not three pills. Three of them in German ("Antworten", "Allen
- * antworten", "Weiterleiten") do not fit a 320dp phone without ellipsis, and a button reading
- * "Allen antwo…" is worse than a menu. Reply-all used to be a text link under the body instead,
- * which duplicated the two pills beside it for the sake of the one verb they did not have; the
- * links are gone and the verb moved in here rather than being dropped with them.
+ * With several: Reply-all is the wide pill, because answering everyone is what a conversation
+ * between several people mostly wants, and Reply and Forward are round buttons either side of it.
+ * Everything on the bar itself, with no overflow to open. Forward gives up its label as well as
+ * Reply: "Allen antworten" beside "Weiterleiten" does not fit a 360dp phone without one of them
+ * ending in an ellipsis, and the reply-all label is the one that must survive.
  *
- * @param canReplyAll whether a reply-all would reach anyone the plain reply does not. False hides
- *   the overflow entirely rather than greying it: a button that sends to exactly the same person
- *   under a different name teaches people not to trust the difference, which is how a private reply
- *   eventually goes to a mailing list.
+ * @param canReplyAll whether a reply-all would reach anyone the plain reply does not.
  */
 // Internal rather than private so `ReaderActionBarScreenshotTest` can draw it.
 // The alternative is screenshotting the whole reader, which needs a ViewModel,
@@ -448,8 +449,6 @@ internal fun ReaderActionBar(
     val spacing = PlMailTheme.spacing
     val colors = PlMailTheme.colors
 
-    var isMenuOpen by remember { mutableStateOf(false) }
-
     Column(modifier = Modifier.background(colors.surface).navigationBarsPadding()) {
         // The bar is part of the page, separated by a line rather than lifted by
         // a shadow, like every other edge in this app.
@@ -460,6 +459,7 @@ internal fun ReaderActionBar(
                 Modifier.fillMaxWidth()
                     .padding(horizontal = spacing.gutter, vertical = spacing.small),
             horizontalArrangement = Arrangement.spacedBy(spacing.small),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             val tonal =
                 ButtonDefaults.filledTonalButtonColors(
@@ -467,83 +467,90 @@ internal fun ReaderActionBar(
                     contentColor = colors.accent,
                 )
 
-            // Material's own content padding is 24dp at each end, which on a
-            // phone is most of what a German verb needs: "Weiterleiten" arrived
-            // as "Weiterleit…" while the padding beside it sat empty. The pill
-            // is already separated by its fill and sized by `weight`, so the
-            // padding is decoration rather than structure -- and the label is
-            // the part that has to survive.
-            val roomForTheLabel = PaddingValues(horizontal = spacing.small)
-
-            FilledTonalButton(
-                onClick = onReply,
-                modifier = Modifier.weight(1f).heightIn(min = spacing.touchTarget),
-                colors = tonal,
-                contentPadding = roomForTheLabel,
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.Reply,
-                    contentDescription = null,
-                    modifier = Modifier.padding(end = spacing.tiny),
-                )
-                Text(
-                    text = stringResource(R.string.reader_reply),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            FilledTonalButton(
-                onClick = onForward,
-                modifier = Modifier.weight(1f).heightIn(min = spacing.touchTarget),
-                colors = tonal,
-                contentPadding = roomForTheLabel,
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.Forward,
-                    contentDescription = null,
-                    modifier = Modifier.padding(end = spacing.tiny),
-                )
-                Text(
-                    text = stringResource(R.string.reader_forward),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
             if (canReplyAll) {
-                // Aligned with the pills rather than centred in the row: the
-                // pills are as tall as the touch target and an icon button
-                // centred against them sits a hair high next to their labels.
-                Box(modifier = Modifier.align(Alignment.CenterVertically)) {
-                    IconButton(onClick = { isMenuOpen = true }) {
-                        Icon(
-                            imageVector = Icons.Default.MoreVert,
-                            contentDescription = stringResource(R.string.reader_reply_more),
-                            // The toolbar's own overflow tint. Left to Material
-                            // this is `onSurface` -- pure black in a light theme
-                            // and pure white in a dark one, neither of which is
-                            // a colour this app's palettes contain, and next to
-                            // two soft pills it reads as a different app's icon.
-                            tint = colors.inkSoft,
-                        )
-                    }
+                CompactAction(
+                    icon = Icons.AutoMirrored.Outlined.Reply,
+                    label = stringResource(R.string.reader_reply),
+                    onClick = onReply,
+                )
 
-                    DropdownMenu(
-                        expanded = isMenuOpen,
-                        onDismissRequest = { isMenuOpen = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.reader_reply_all)) },
-                            onClick = {
-                                isMenuOpen = false
-                                onReplyAll()
-                            },
-                        )
-                    }
-                }
+                ActionPill(
+                    icon = Icons.AutoMirrored.Outlined.ReplyAll,
+                    label = stringResource(R.string.reader_reply_all),
+                    onClick = onReplyAll,
+                    colors = tonal,
+                )
+
+                CompactAction(
+                    icon = Icons.AutoMirrored.Outlined.Forward,
+                    label = stringResource(R.string.reader_forward),
+                    onClick = onForward,
+                )
+            } else {
+                ActionPill(
+                    icon = Icons.AutoMirrored.Outlined.Reply,
+                    label = stringResource(R.string.reader_reply),
+                    onClick = onReply,
+                    colors = tonal,
+                )
+
+                ActionPill(
+                    icon = Icons.AutoMirrored.Outlined.Forward,
+                    label = stringResource(R.string.reader_forward),
+                    onClick = onForward,
+                    colors = tonal,
+                )
             }
         }
+    }
+}
+
+/** A wide pill with its label: the answer the bar expects. */
+@Composable
+private fun RowScope.ActionPill(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    colors: ButtonColors,
+) {
+    val spacing = PlMailTheme.spacing
+
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = Modifier.weight(1f).heightIn(min = spacing.touchTarget),
+        colors = colors,
+        // Material's own content padding is 24dp at each end, which on a phone
+        // is most of what a German verb needs: "Weiterleiten" arrived as
+        // "Weiterleit…" while the padding beside it sat empty. The pill is
+        // already separated by its fill and sized by `weight`, so the padding is
+        // decoration rather than structure -- and the label is the part that has
+        // to survive.
+        contentPadding = PaddingValues(horizontal = spacing.small),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.padding(end = spacing.tiny),
+        )
+        Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** A round button beside the wide one: the same fill, its label spoken rather than drawn. */
+@Composable
+private fun CompactAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+    val colors = PlMailTheme.colors
+
+    FilledTonalIconButton(
+        onClick = onClick,
+        modifier = Modifier.size(PlMailTheme.spacing.touchTarget),
+        colors =
+            IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = colors.accentSoft,
+                contentColor = colors.accent,
+            ),
+    ) {
+        Icon(imageVector = icon, contentDescription = label)
     }
 }
 
