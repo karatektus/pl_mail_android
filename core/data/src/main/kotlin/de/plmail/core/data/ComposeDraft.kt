@@ -62,7 +62,45 @@ data class ComposeDraft(
      * this phone still has the file of, and to images added after it was picked.
      */
     val imageSize: ImageSize = ImageSize.ORIGINAL,
+    /**
+     * Drafts this message was saved as in accounts it has since left (#178), From having moved to
+     * another account. Moved to Trash once the message is saved where it is now, so it is in one
+     * Drafts and not two.
+     */
+    val leftBehind: List<LeftBehindDraft> = emptyList(),
 ) {
+    /**
+     * This message, from an identity of [accountKey] (#178). Nothing in it is lost: attachments
+     * already on the server note the account their blobs are in, for the next save to copy them
+     * over, and the draft saved in the old account is left for that save to clear away.
+     */
+    fun movingTo(accountKey: String, identityId: String): ComposeDraft {
+        if (accountKey == this.accountKey) return copy(identityId = identityId)
+
+        return copy(
+            accountKey = accountKey,
+            identityId = identityId,
+            emailId = null,
+            savedSealed = false,
+            attachments =
+                attachments.map { attachment ->
+                    val home =
+                        if (attachment.blobId == null) null
+                        else attachment.blobAccountKey ?: this.accountKey
+
+                    // Back where its blob is: nothing to copy.
+                    attachment.copy(blobAccountKey = home?.takeUnless { it == accountKey })
+                },
+            savedAttachments = emptyList(),
+            leftBehind =
+                leftBehind + listOfNotNull(emailId?.let { LeftBehindDraft(this.accountKey, it) }),
+        )
+    }
+
+    /** Attachments whose blobs are still in another account, to copy before a save. */
+    val strandedAttachments: List<StagedAttachment>
+        get() = attachments.filter { it.blobId != null && it.blobAccountKey != null }
+
     /**
      * Whether saving means creating a new message rather than patching the one that exists.
      *
@@ -146,6 +184,11 @@ data class StagedAttachment(
      * file attached to the message. Such an image is in the text, not in the attachment list.
      */
     val cid: String? = null,
+    /**
+     * The account [blobId] is in when that is not the draft's (#178): From moved to another account
+     * after it was uploaded. Null when the blob is where the draft is.
+     */
+    val blobAccountKey: String? = null,
 ) {
     /** An image in the body (#153) rather than an attachment. */
     val isInline: Boolean
@@ -282,3 +325,6 @@ internal fun String.isBlankHtml(): Boolean =
         // without knowing it was there.
         .replace('\u00A0', ' ')
         .isBlank()
+
+/** A saved draft in an account the message has moved out of (#178). */
+data class LeftBehindDraft(val accountKey: String, val emailId: String)

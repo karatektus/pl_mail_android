@@ -245,8 +245,9 @@ constructor(
      * Changes who the message comes from.
      *
      * A different identity can belong to a different account, and an account is a different server
-     * object graph — so a draft already saved under the old account is abandoned rather than
-     * carried over. Its id would name a message in a mailbox the new account cannot see.
+     * object graph: the draft is saved anew in the new one, and the one in the old account goes to
+     * Trash once it is (#178). Every attachment comes along — the next save copies the ones already
+     * on the server into the new account; see [ComposeDraft.movingTo].
      */
     fun setIdentity(identity: SendIdentity) {
         val changedAccount = identity.accountKey != _state.value.draft.accountKey
@@ -259,21 +260,7 @@ constructor(
 
             state.copy(
                 isShowingCopyFields = state.isShowingCopyFields || identity.bcc.isNotEmpty(),
-                draft =
-                    if (!changedAccount) {
-                        draft.copy(identityId = identity.identityId)
-                    } else {
-                        draft.copy(
-                            accountKey = identity.accountKey,
-                            identityId = identity.identityId,
-                            emailId = null,
-                            savedSealed = false,
-                            // The blobs belong to the old account too; BlobResolver
-                            // filters by account and would refuse them.
-                            attachments = draft.attachments.filter { it.uri != null },
-                            savedAttachments = emptyList(),
-                        )
-                    },
+                draft = draft.movingTo(identity.accountKey, identity.identityId),
                 // A signature a template named stays; see isSignaturePinned.
                 signatureHtml =
                     if (state.isSignaturePinned) state.signatureHtml else identity.htmlSignature,
@@ -1435,6 +1422,11 @@ constructor(
                                                     },
                                                 savedAttachments = saved.savedAttachments,
                                                 savedSealed = saved.savedSealed,
+                                                // Cleared by the save, but any left since stay.
+                                                leftBehind =
+                                                    it.draft.leftBehind.filterNot { left ->
+                                                        left in draft.leftBehind
+                                                    } + saved.leftBehind,
                                             ),
                                         isSaved = true,
                                         error = null,
