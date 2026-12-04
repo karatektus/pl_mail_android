@@ -129,7 +129,10 @@ sealed interface MailView {
     fun toKey(): String =
         when (this) {
             is Category -> CATEGORY_PREFIX + category.wire + inbox.asSuffix()
-            is Labelled -> LABEL_PREFIX + label.key
+            // A label under an account keeps its account (#108): the same label
+            // in the merged list is another list.
+            is Labelled ->
+                LABEL_PREFIX + label.key + label.account?.let { "$ACCOUNT_SEPARATOR$it" }.orEmpty()
             is Tab -> TAB_PREFIX + key + inbox.asSuffix()
         }
 
@@ -137,6 +140,9 @@ sealed interface MailView {
         private const val CATEGORY_PREFIX = "category:"
         private const val LABEL_PREFIX = "label:"
         private const val TAB_PREFIX = "tab:"
+
+        /** Between a label and the account it is listed under: `label:7|a1` (#108). */
+        private const val ACCOUNT_SEPARATOR = '|'
 
         /** Between a tab and the unified inbox it is shown for: `category:social@12`. */
         private const val INBOX_SEPARATOR = '@'
@@ -239,9 +245,18 @@ sealed interface MailView {
                             tabs.isEmpty() || tabs.any { it.builtIn == category }
                         }
                         ?.let(::Category) ?: START
-                key.startsWith(LABEL_PREFIX) ->
-                    labels.firstOrNull { it.key == key.removePrefix(LABEL_PREFIX) }?.let(::Labelled)
-                        ?: START
+                // [labels] holds the accounts' own as well as the merged ones;
+                // a label under an account that has stopped listing them opens
+                // the merged one, which shows the same mail and more.
+                key.startsWith(LABEL_PREFIX) -> {
+                    val label = key.removePrefix(LABEL_PREFIX).substringBefore(ACCOUNT_SEPARATOR)
+                    val account =
+                        key.substringAfter(ACCOUNT_SEPARATOR, "").takeIf { it.isNotEmpty() }
+
+                    (labels.firstOrNull { it.key == label && it.account == account }
+                            ?: labels.firstOrNull { it.key == label && it.account == null })
+                        ?.let(::Labelled) ?: START
+                }
                 key.startsWith(TAB_PREFIX) ->
                     tabs
                         .firstOrNull {

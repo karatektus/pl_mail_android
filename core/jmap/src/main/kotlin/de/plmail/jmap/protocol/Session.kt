@@ -257,6 +257,15 @@ data class Session(
     val pins: PinsCapability?
         get() = capabilities[Capability.PINS]?.let(PinsCapability::from)
 
+    /**
+     * Whether the user lists labels under each account (#108, pl_mail#698). False unless the server
+     * says true: a server without it lists one merged set, as every one did before it.
+     */
+    val labelsByAccount: Boolean
+        get() =
+            (capabilities[Capability.LIST_VIEW]?.get("labelsByAccount") as? JsonPrimitive)
+                ?.booleanOrNull == true
+
     /** Whether the server keeps the list of senders whose images load (#57, pl_mail#934). */
     val hasTrustedImageSenders: Boolean
         get() = Capability.REMOTE_IMAGES in capabilities

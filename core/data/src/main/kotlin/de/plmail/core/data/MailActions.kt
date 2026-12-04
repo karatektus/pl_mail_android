@@ -322,7 +322,9 @@ constructor(
                             }
 
                             if (!action.applied) {
-                                database.feed().clearThread(action.label.feedId, threadUid)
+                                labelFeedIds(action.label.key, target.accountKey).forEach {
+                                    database.feed().clearThread(it, threadUid)
+                                }
                             }
 
                             // And the row's own copy of which labels it carries,
@@ -362,7 +364,10 @@ constructor(
                         val leaving = action.leaving
 
                         if (leaving == null || leaving.isInbox) clearFromInbox(threadUid)
-                        else database.feed().clearThread(leaving.feedId, threadUid)
+                        else
+                            labelFeedIds(leaving.key, target.accountKey).forEach {
+                                database.feed().clearThread(it, threadUid)
+                            }
 
                         if (action.target.let { it == null || it.isInbox }) {
                             restoreToInbox(target, threadUid)
@@ -505,7 +510,9 @@ constructor(
                 change { it.withBinding(binding, action.applied) }
 
                 if (!action.applied) {
-                    database.feed().clearEmail(action.label.feedId, target.accountKey, emailId)
+                    labelFeedIds(action.label.key, target.accountKey).forEach {
+                        database.feed().clearEmail(it, target.accountKey, emailId)
+                    }
                 }
 
                 mail.refreshLabelsOf(target.accountKey, target.threadId)
@@ -525,7 +532,9 @@ constructor(
                 if (leaving == null || leaving.isInbox) {
                     database.clearEmailFromInboxLists(target.accountKey, emailId)
                 } else {
-                    database.feed().clearEmail(leaving.feedId, target.accountKey, emailId)
+                    labelFeedIds(leaving.key, target.accountKey).forEach {
+                        database.feed().clearEmail(it, target.accountKey, emailId)
+                    }
                 }
 
                 if (action.target.let { it == null || it.isInbox }) {

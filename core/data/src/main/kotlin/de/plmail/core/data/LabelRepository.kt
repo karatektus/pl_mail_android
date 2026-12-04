@@ -47,6 +47,25 @@ constructor(
             .distinctUntilChanged()
 
     /**
+     * Each account's own labels, where the user lists them under their account (#108), in the
+     * accounts' order; null where they list one merged set, and the drawer draws it as before.
+     */
+    fun observeLabelsByAccount(): Flow<List<AccountLabels>?> =
+        combine(database.mailboxes().observeAll(), database.accounts().observeAll()) {
+                mailboxes,
+                accounts ->
+                if (accounts.none { it.labelsByAccount }) {
+                    null
+                } else {
+                    mailboxes.asLabelsByAccount(
+                        accounts.sortedBy { it.sortIndex }.map { it.uid to it.name },
+                        inEmails = accounts.inEmails(),
+                    )
+                }
+            }
+            .distinctUntilChanged()
+
+    /**
      * Whether this server classifies mail into inbox categories, so far as this device can tell.
      *
      * There is no capability to ask for: the category is a plMail extension on `Thread` rather than
@@ -206,6 +225,8 @@ constructor(
             val patch = MailboxPatch.build {
                 name?.let { rename(it) }
                 color(color)
+                // Under an account: this account's part alone (#108).
+                if (label.account != null) onThisAccountOnly()
             }
 
             val request = RequestBuilder()

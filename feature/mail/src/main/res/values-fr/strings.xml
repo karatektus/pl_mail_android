@@ -287,4 +287,8 @@
     <string name="always_show_remote_images">Toujours pour cet expéditeur</string>
     <string name="stop_remote_images">Ne plus afficher les images de cet expéditeur</string>
     <string name="image_trust_failed">Impossible de modifier les expéditeurs dont les images s’affichent.</string>
+    <string name="sidebar_account_no_labels">Aucun libellé propre</string>
+    <string name="sidebar_label_shared_a11y">Aussi sur un autre compte</string>
+    <string name="sidebar_account_show_a11y">Afficher les libellés de ce compte</string>
+    <string name="sidebar_account_hide_a11y">Masquer les libellés de ce compte</string>
 </resources>

@@ -172,6 +172,23 @@ class MailViewTest {
         assertFalse(MailView.Labelled(label("3", "Inbox")).isStartDestination)
     }
 
+    /** #108: a label opened under its account stays that account's, and survives losing it. */
+    @Test
+    fun `a label under an account is restored under that account`() {
+        val merged = label("L2", "Trips")
+        val underA = merged.copy(account = "a")
+
+        val key = MailView.Labelled(underA).toKey()
+
+        assertEquals(MailView.Labelled(underA), MailView.restore(key, listOf(merged, underA)))
+        assertEquals(
+            MailView.Labelled(merged),
+            MailView.restore(MailView.Labelled(merged).toKey(), listOf(merged, underA)),
+        )
+        // The user went back to one list: the merged label, not nothing.
+        assertEquals(MailView.Labelled(merged), MailView.restore(key, listOf(merged)))
+    }
+
     private fun label(key: String, name: String, role: String? = null) =
         Label(
             key = key,

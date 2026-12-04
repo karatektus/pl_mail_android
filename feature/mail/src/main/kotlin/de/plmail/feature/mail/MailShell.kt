@@ -84,6 +84,7 @@ fun MailShell(
     val newTabs by viewModel.newTabs.collectAsStateWithLifecycle()
     val wantsTabs by viewModel.wantsTabs.collectAsStateWithLifecycle()
     val inboxes by viewModel.inboxes.collectAsStateWithLifecycle()
+    val accountLabels by viewModel.accountLabels.collectAsStateWithLifecycle()
 
     // The key rather than the MailView, because a Labelled view carries a Label,
     // and a Label carries its bindings and its counts -- both of which change
@@ -111,7 +112,15 @@ fun MailShell(
     val home = MailView.home(inboxIds)
 
     val selected =
-        MailView.restore(selectedKey, labels, tabs, tabbed = wantsTabs, inboxes = inboxIds)
+        MailView.restore(
+            selectedKey,
+            // The accounts' own labels too (#108), so one opened under its
+            // account stays that account's list.
+            labels + accountLabels.orEmpty().flatMap { it.labels },
+            tabs,
+            tabbed = wantsTabs,
+            inboxes = inboxIds,
+        )
 
     val isWide =
         currentWindowAdaptiveInfoV2()
@@ -138,6 +147,7 @@ fun MailShell(
                 showCategories = hasCategories,
                 tabs = tabs,
                 inboxes = inboxes.orEmpty(),
+                accountLabels = accountLabels,
                 populatedTabs = populatedTabs,
                 newTabs = newTabs,
                 selected = selected,

@@ -286,4 +286,8 @@
     <string name="always_show_remote_images">Immer von diesem Absender</string>
     <string name="stop_remote_images">Bilder dieses Absenders nicht mehr anzeigen</string>
     <string name="image_trust_failed">Konnte nicht ändern, wessen Bilder angezeigt werden.</string>
+    <string name="sidebar_account_no_labels">Keine eigenen Labels</string>
+    <string name="sidebar_label_shared_a11y">Auch in einem anderen Konto</string>
+    <string name="sidebar_account_show_a11y">Labels dieses Kontos anzeigen</string>
+    <string name="sidebar_account_hide_a11y">Labels dieses Kontos ausblenden</string>
 </resources>

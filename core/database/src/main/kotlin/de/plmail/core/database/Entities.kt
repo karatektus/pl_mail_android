@@ -110,6 +110,11 @@ data class AccountEntity(
      */
     @ColumnInfo(defaultValue = "1") val conversationView: Boolean = true,
     /**
+     * Whether the drawer lists each account's labels under it (#108): the Session's answer, like
+     * [conversationView] a user-level one written onto every account. False is one merged list.
+     */
+    @ColumnInfo(defaultValue = "0") val labelsByAccount: Boolean = false,
+    /**
      * The colour the user gave this account on the web, as `#rrggbb`, for the light theme (#132).
      *
      * Null where the server does not say, and the app then seeds one from the account key as it did

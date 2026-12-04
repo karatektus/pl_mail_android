@@ -90,6 +90,13 @@ class MailboxPatch private constructor(private val fields: Map<String, JsonEleme
 
         fun rename(name: String) = apply { fields["name"] = JsonPrimitive(name) }
 
+        /**
+         * plMail's rename for this account alone (#108, pl_mail#698): where the label is on other
+         * accounts too, this account's part is split off; where another label has the name, it
+         * joins that one. Only with [rename], [reparent] and [color].
+         */
+        fun onThisAccountOnly() = apply { fields["plmail:renameScope"] = JsonPrimitive("account") }
+
         fun reparent(parentId: MailboxId?) = apply {
             fields["parentId"] = parentId?.let { JsonPrimitive(it.value) } ?: JsonNull
         }

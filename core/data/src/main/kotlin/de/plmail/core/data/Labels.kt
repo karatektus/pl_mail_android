@@ -57,6 +57,13 @@ data class Label(
     val mayDelete: Boolean,
     /** Where this label lives, per account. Applying it means writing to every one of these. */
     val bindings: List<LabelBinding>,
+    /**
+     * The account this label is listed under (#108), or null for the merged list. Its [bindings]
+     * are then that account's alone: its list, its rename and its delete stay on the account.
+     */
+    val account: String? = null,
+    /** Under an account: whether the same label is on another account too, to mark it (#108). */
+    val isShared: Boolean = false,
 ) {
     val isSystem: Boolean
         get() = role != null
@@ -65,9 +72,14 @@ data class Label(
     val isInbox: Boolean
         get() = role == "inbox"
 
-    /** The feed id for browsing this label. Stable, because it keys the persisted feed table. */
+    /**
+     * The feed id for browsing this label. Stable, because it keys the persisted feed table.
+     *
+     * A label under an account has a list of its own: the feed table is read by id alone, so the
+     * merged list's rows from other accounts would otherwise show under this one.
+     */
     val feedId: String
-        get() = labelFeedId(key)
+        get() = account?.let { accountLabelFeedId(key, it) } ?: labelFeedId(key)
 }
 
 /** One label's binding in one account. */
@@ -88,6 +100,53 @@ internal fun MailboxEntity.labelKey(): String = labelId ?: uid
  * list and removed from another that only looks like it.
  */
 internal fun labelFeedId(key: String): String = "label.$key"
+
+/** The list of a label under one account (#108). */
+internal fun accountLabelFeedId(key: String, accountKey: String): String = "label.$key@$accountKey"
+
+/**
+ * Every list a conversation of [accountKey] with the label [key] is in: the merged one and the
+ * account's own. One place, so a removal clears both and new mail reaches both.
+ */
+internal fun labelFeedIds(key: String, accountKey: String): List<String> =
+    listOf(labelFeedId(key), accountLabelFeedId(key, accountKey))
+
+/** One account's own labels, for the drawer that lists them under it (#108). */
+data class AccountLabels(val accountKey: String, val name: String, val labels: List<Label>)
+
+/**
+ * The labels the user made, account by account, where they list them that way (#108): each one
+ * scoped to its account, and marked where the same `labelId` is on another account too. Folders —
+ * the labels with a role — stay in the merged list, as on the web.
+ */
+fun List<MailboxEntity>.asLabelsByAccount(
+    accounts: List<Pair<String, String>>,
+    inEmails: Boolean = false,
+): List<AccountLabels> {
+    val visible = filter { it.isSubscribed && it.role == null }
+    val accountsOf =
+        visible
+            .groupBy { it.labelKey() }
+            .mapValues { (_, rows) -> rows.map { it.accountKey }.toSet() }
+
+    return accounts.map { (accountKey, name) ->
+        val own = filter { it.accountKey == accountKey }
+
+        AccountLabels(
+            accountKey = accountKey,
+            name = name,
+            labels =
+                own.asLabels(inEmails)
+                    .filter { it.role == null }
+                    .map { label ->
+                        label.copy(
+                            account = accountKey,
+                            isShared = accountsOf[label.key].orEmpty().size > 1,
+                        )
+                    },
+        )
+    }
+}
 
 /**
  * Collapses raw mailbox rows into the label list the sidebar draws.
