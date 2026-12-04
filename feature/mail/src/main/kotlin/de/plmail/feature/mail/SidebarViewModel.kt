@@ -3,6 +3,7 @@ package de.plmail.feature.mail
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import de.plmail.core.data.AccountLabels
 import de.plmail.core.data.ActionOutcome
 import de.plmail.core.data.ActionTarget
 import de.plmail.core.data.CategoryDigest
@@ -103,9 +104,24 @@ constructor(
      * `LazyColumn` that partitioned its own items would re-partition on every recomposition of a
      * list whose whole job is to be cheap to scroll.
      */
+    val accountLabels: StateFlow<List<AccountLabels>?> =
+        labels
+            .observeLabelsByAccount()
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+                initialValue = null,
+            )
+
     val sections: StateFlow<SidebarSections> =
-        sidebar
-            .sections(this.labels)
+        combine(sidebar.sections(this.labels), labels.observeLabelsByAccount()) {
+                sections,
+                byAccount ->
+                // Listed under their accounts instead (#108): the merged list keeps
+                // the folders, and labels on no account, of which JMAP has none.
+                if (byAccount == null) sections
+                else sections.copy(other = sections.other.filter { it.role != null })
+            }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),

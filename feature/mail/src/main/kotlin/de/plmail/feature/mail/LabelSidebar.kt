@@ -33,9 +33,12 @@ import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Drafts
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.LocalOffer
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MonitorHeart
@@ -55,6 +58,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,6 +74,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import de.plmail.core.data.AccountLabels
 import de.plmail.core.data.Label
 import de.plmail.core.data.MailCategory
 import de.plmail.core.data.MailTab
@@ -188,6 +196,8 @@ fun LabelSidebar(
     onTasks: (() -> Unit)? = null,
     /** The unified inboxes, one row each; empty for one inbox over every account. */
     inboxes: List<SidebarInbox> = emptyList(),
+    /** Each account's own labels where the user lists them so (#108); null for one list. */
+    accountLabels: List<AccountLabels>? = null,
 ) {
     // The user's sidebar density, where they have chosen one that differs from the
     // overall setting. Wrapping the whole drawer rather than its rows: the group
@@ -221,6 +231,7 @@ fun LabelSidebar(
             onContacts = onContacts,
             onTasks = onTasks,
             modifier = modifier,
+            accountLabels = accountLabels,
         )
     }
 }
@@ -252,8 +263,14 @@ private fun SidebarContent(
     onTasks: (() -> Unit)?,
     modifier: Modifier,
     inboxes: List<SidebarInbox>,
+    accountLabels: List<AccountLabels>?,
 ) {
     val theme = PlMailTheme.values
+
+    // Which accounts are open (#108). Any number at once, as on the web; kept
+    // across a rotation, and every one closed to begin with so the drawer opens
+    // as short as it was.
+    var openAccounts by rememberSaveable { mutableStateOf(listOf<String>()) }
 
     // Before the first sync there is no list to draw, and an empty drawer with a
     // "New label" button under it reads as an account with no mailboxes rather
@@ -349,6 +366,53 @@ private fun SidebarContent(
                 isImportant = false,
                 onImportantChange = onImportantChange,
             )
+        }
+
+        // Each account with its own labels under it (#108). Not while the
+        // drawer is being arranged: the star there moves a label between the
+        // two groups above, which an account's own label is in neither of.
+        if (accountLabels != null && !isEditing) {
+            accountLabels.forEach { account ->
+                val isOpen = account.accountKey in openAccounts
+
+                item(key = "account:${account.accountKey}") {
+                    AccountHeading(
+                        name = account.name,
+                        isOpen = isOpen,
+                        onToggle = {
+                            openAccounts =
+                                if (isOpen) openAccounts - account.accountKey
+                                else openAccounts + account.accountKey
+                        },
+                    )
+                }
+
+                if (isOpen) {
+                    if (account.labels.isEmpty()) {
+                        item(key = "account-empty:${account.accountKey}") {
+                            GroupHint(stringResource(R.string.sidebar_account_no_labels))
+                        }
+                    }
+
+                    items(items = account.labels, key = { "label:${it.feedId}" }) { label ->
+                        SidebarRow(
+                            selected = selected.selects(label),
+                            onClick = { onSelect(MailView.Labelled(label)) },
+                            icon = label.icon(),
+                            tint = PlMailLabelColor.fromWire(label.color),
+                            // Nested as on the account: the leaf, indented by
+                            // its depth, under the parent drawn above it.
+                            text = label.name,
+                            indent = theme.spacing.large * label.path.count { it == '/' },
+                            badge = label.unreadThreads,
+                            sharedMark =
+                                if (label.isShared)
+                                    stringResource(R.string.sidebar_label_shared_a11y)
+                                else null,
+                        )
+                    }
+                }
+            }
         }
 
         item {
@@ -683,6 +747,46 @@ private fun GroupHeading(text: String) {
     )
 }
 
+/**
+ * An account's name over its own labels (#108), and the way to show or hide them: the whole row is
+ * the target, as a label's is.
+ */
+@Composable
+private fun AccountHeading(name: String, isOpen: Boolean, onToggle: () -> Unit) {
+    val theme = PlMailTheme.values
+
+    Row(
+        modifier =
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(percent = 50))
+                .clickable(onClick = onToggle)
+                .heightIn(min = theme.density.sidebarRowHeight)
+                .padding(horizontal = theme.spacing.large),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = name,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = theme.colors.inkMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+
+        Icon(
+            imageVector = if (isOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+            contentDescription =
+                stringResource(
+                    if (isOpen) R.string.sidebar_account_hide_a11y
+                    else R.string.sidebar_account_show_a11y
+                ),
+            tint = theme.colors.inkMuted,
+            modifier = Modifier.size(theme.density.sidebarIconSize),
+        )
+    }
+}
+
 /** A line of explanation under a heading, for a group that is empty on purpose. */
 @Composable
 private fun GroupHint(text: String) {
@@ -730,6 +834,11 @@ private fun SidebarRow(
     trailing: (@Composable () -> Unit)? = null,
     /** How far in the row starts: a tab under its unified inbox. */
     indent: Dp = 0.dp,
+    /**
+     * Non-null marks the row as a label that is on another account too (#108), and says so to a
+     * screen reader. Beside the count rather than in its place.
+     */
+    sharedMark: String? = null,
 ) {
     val theme = PlMailTheme.values
     val colored = tint?.let { theme.colors.labelColor(it) }
@@ -778,6 +887,17 @@ private fun SidebarRow(
             modifier = Modifier.weight(1f),
         )
 
+        sharedMark?.let { mark ->
+            Icon(
+                imageVector = Icons.Outlined.Link,
+                contentDescription = mark,
+                tint = theme.colors.inkMuted,
+                modifier =
+                    Modifier.padding(end = theme.spacing.small)
+                        .size(theme.density.sidebarIconSize * SHARED_MARK_SCALE),
+            )
+        }
+
         when {
             trailing != null -> trailing()
 
@@ -811,7 +931,9 @@ private fun SidebarRow(
  */
 private fun MailView.selects(label: Label): Boolean =
     when (this) {
-        is MailView.Labelled -> this.label.key == label.key
+        // By list rather than by label: the same label under an account and in
+        // the merged list are two lists (#108), and only one of them is open.
+        is MailView.Labelled -> this.label.feedId == label.feedId
         is MailView.Category ->
             inbox == null && category == MailCategory.PRIMARY && label.role == INBOX_ROLE
         // A tab of the reader's own is never reached through a label row.
@@ -881,3 +1003,6 @@ internal fun EmptySidebar(modifier: Modifier = Modifier) {
         )
     }
 }
+
+/** The shared mark is smaller than the row's glyph: it qualifies the label, it does not name it. */
+private const val SHARED_MARK_SCALE = 0.75f

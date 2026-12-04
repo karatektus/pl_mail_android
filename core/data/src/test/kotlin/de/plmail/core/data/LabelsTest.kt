@@ -4,6 +4,8 @@ import de.plmail.core.database.MailboxEntity
 import de.plmail.core.database.StoreKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -210,6 +212,40 @@ class LabelsTest {
 
         assertEquals(2, labels.size)
         assertNull(labels.first().role)
+    }
+
+    /** #108: each account's own labels, scoped to it, with shared ones marked. */
+    @Test
+    fun `labels by account keep each account's own and mark the shared ones`() {
+        val rows =
+            listOf(
+                mailbox("a", "1", labelId = "L1", name = "Inbox", role = "inbox"),
+                mailbox("a", "2", labelId = "L2", name = "Trips"),
+                mailbox("b", "9", labelId = "L2", name = "Trips"),
+                mailbox("b", "8", labelId = "L3", name = "Bills"),
+                mailbox("b", "7", labelId = "L4", name = "Old", isSubscribed = false),
+            )
+
+        val byAccount = rows.asLabelsByAccount(listOf("a" to "Work", "b" to "Home"))
+
+        assertEquals(listOf("Work", "Home"), byAccount.map { it.name })
+
+        val work = byAccount[0].labels
+        val home = byAccount[1].labels
+
+        // Folders stay in the merged list; an unsubscribed label is not drawn.
+        assertEquals(listOf("Trips"), work.map { it.name })
+        assertEquals(listOf("Bills", "Trips"), home.map { it.name })
+
+        val trips = work.single()
+        assertEquals("a", trips.account)
+        assertTrue(trips.isShared)
+        assertEquals(listOf(LabelBinding("a", "2")), trips.bindings)
+        assertFalse(home.first { it.name == "Bills" }.isShared)
+
+        // Its own list, apart from the merged one and the other account's.
+        assertNotEquals(trips.feedId, rows.asLabels().first { it.key == "L2" }.feedId)
+        assertNotEquals(trips.feedId, home.first { it.name == "Trips" }.feedId)
     }
 
     private fun mailbox(

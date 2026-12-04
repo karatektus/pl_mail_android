@@ -62,6 +62,7 @@ class MailRepository @Inject constructor(private val database: PlMailDatabase) {
                     ?.copy(
                         wantsInboxTabs = session.wantsInboxTabs,
                         conversationView = session.conversationView,
+                        labelsByAccount = session.labelsByAccount,
                     )
             }
 

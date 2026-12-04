@@ -268,7 +268,8 @@ constructor(
         wantsTabs: Boolean,
     ): Set<String> {
         val carried = thread.labelKeys.split(",").filter { it.isNotBlank() }
-        val feeds = carried.mapTo(mutableSetOf(), ::labelFeedId)
+        // The merged list and the account's own (#108), for each label it carries.
+        val feeds = carried.flatMapTo(mutableSetOf()) { labelFeedIds(it, thread.accountKey) }
 
         if (inboxKey != null && inboxKey in carried) {
             feeds += Feed.UNIFIED_INBOX.id
