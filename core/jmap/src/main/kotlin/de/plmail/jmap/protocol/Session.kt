@@ -299,6 +299,13 @@ data class Session(
             (capabilities[Capability.INTEGRATIONS]?.get("thumbnailUrl") as? JsonPrimitive)
                 ?.contentOrNullIfBlank()
 
+    /**
+     * The AI features this person may use (#184, pl_mail#946), or null on a server without them. A
+     * feature switched off is absent from it, so an empty one offers nothing.
+     */
+    val ai: AiCapability?
+        get() = capabilities[Capability.AI]?.let(AiCapability::from)
+
     /** Whether the server keeps the list of senders whose images load (#57, pl_mail#934). */
     val hasTrustedImageSenders: Boolean
         get() = Capability.REMOTE_IMAGES in capabilities

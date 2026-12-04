@@ -119,6 +119,19 @@ data class ComposeUiState(
     val confirmOpenPlaceholders: OpenPlaceholders? = null,
     /** The name a message was just saved under as a template, for the confirmation. */
     val savedAsTemplate: String? = null,
+    /**
+     * The tasks "Help me write" offers (#184), from the server; empty where it is off, which hides
+     * it. The writer's saved note comes with them.
+     */
+    val writingTasks: List<String> = emptyList(),
+    val writingNote: String = "",
+    /** "Help me write" while its sheet is open, null while it is not. */
+    val writingHelp: WritingHelp? = null,
+    /**
+     * The body a model's rewrite replaced, for the Undo the snackbar offers; null once taken back
+     * or dismissed.
+     */
+    val replacedBody: String? = null,
 ) {
     val encryption: EncryptionPlan
         get() =

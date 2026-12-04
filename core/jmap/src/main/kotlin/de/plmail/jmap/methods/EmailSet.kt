@@ -367,4 +367,6 @@ data class SetError(
     val type: String = "",
     val description: String? = null,
     val properties: List<String>? = null,
+    /** plMail's own word for why, where the type alone does not say (`tooShort`, `encrypted`). */
+    val reason: String? = null,
 )

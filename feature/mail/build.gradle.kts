@@ -38,6 +38,8 @@ dependencies {
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.kotlin.test.junit5)
     testImplementation(libs.kotlinx.coroutines.test)
+    // The AI tests (#184) build the server's capability and answers as JSON.
+    testImplementation(libs.kotlinx.serialization.json)
 
     // Screenshot tests run on the JVM under Robolectric rather than on a
     // device: a row's appearance is worth guarding on every build, and an

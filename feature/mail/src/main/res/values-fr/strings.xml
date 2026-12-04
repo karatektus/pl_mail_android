@@ -294,4 +294,42 @@
     <string name="attachment_save_to_named">Enregistrer %1$s dans un service connecté</string>
     <string name="attachment_saved_to">Enregistré dans %1$s.</string>
     <string name="attachment_save_to_failed">Impossible de l’enregistrer là.</string>
+
+    <!-- The server's AI (#184): a conversation's summary and a message's translation. -->
+    <string name="ai_summary_button">Résumer cette conversation</string>
+    <string name="ai_summary_heading">Résumé</string>
+    <string name="ai_summary_tag">Résumé IA</string>
+    <string name="ai_summary_disclaimer">Écrit par un modèle à partir des messages ci-dessous. Lisez-les si c’est important.</string>
+    <string name="ai_summary_again">Résumer à nouveau</string>
+    <string name="ai_summary_full">Résumer plutôt toute la conversation — plus lent, et plus exigeant pour l’hôte du modèle.</string>
+    <string name="ai_summary_partial">Cette conversation était trop longue pour être envoyée en entier : le résumé a été rédigé à partir d’une partie.</string>
+    <string name="ai_summary_stale">La conversation a changé depuis la rédaction de ce résumé.</string>
+    <string name="ai_summary_waiting">La première requête après un moment prend environ une minute, le temps que le modèle se charge et lise la conversation.</string>
+    <string name="ai_summary_waiting_full">Lecture de toute la conversation. Cela peut prendre plusieurs minutes sur une longue conversation, et rien n’apparaît avant la fin de la lecture.</string>
+    <string name="ai_summary_working">Résumé en cours…</string>
+    <string name="ai_summary_stop">Arrêter</string>
+    <string name="ai_summary_failed">Le résumé n’a pas pu être rédigé.</string>
+    <string name="ai_summary_too_short">Un seul message. Il n’y a rien à résumer.</string>
+    <string name="ai_translation_original">Original</string>
+    <string name="ai_translation_original_from">Original · %1$s</string>
+    <string name="ai_translation_ai">%1$s · IA</string>
+    <string name="ai_translation_tag">Traduction IA</string>
+    <string name="ai_translation_working">Traduction en %1$s…</string>
+    <string name="ai_translation_waiting">La première requête après une pause attend le chargement du modèle.</string>
+    <string name="ai_translation_already_in">Ce message est déjà dans la langue cible (%1$s). Il n’y a rien à traduire.</string>
+    <string name="ai_translation_partial">Ce message est long : seul son début a été traduit.</string>
+    <string name="ai_translation_quote_left_out">Les messages précédents cités ont été laissés de côté ; vous pouvez les traduire séparément.</string>
+    <string name="ai_translation_stale">Le message a changé depuis cette traduction.</string>
+    <string name="ai_translation_from">Traduit depuis : %1$s, par une IA. Ce n’est pas le texte original.</string>
+    <string name="ai_translation_generated">Traduit par une IA. Ce n’est pas le texte original.</string>
+    <string name="ai_translation_again">Traduire à nouveau</string>
+    <string name="ai_translation_failed">Le message n’a pas pu être traduit.</string>
+    <string name="ai_translation_empty">Ce message ne contient aucun texte à traduire.</string>
+    <string name="ai_translation_encrypted">Ce message était chiffré, et son compte ne confie pas le texte déchiffré à l’assistant.</string>
+    <string name="ai_error_timeout">L’hôte du modèle a mis trop de temps à répondre.</string>
+    <string name="ai_error_unreachable">L’hôte du modèle est injoignable.</string>
+    <string name="ai_error_model_missing">L’hôte du modèle n’a pas le modèle de rédaction. Un administrateur doit d’abord le télécharger.</string>
+    <string name="ai_error_refused">L’hôte du modèle a refusé la requête.</string>
+    <string name="ai_error_no_answer">Le modèle n’a donné aucune réponse.</string>
+    <string name="ai_error_disabled">Ceci est désactivé.</string>
 </resources>

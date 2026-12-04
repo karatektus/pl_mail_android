@@ -393,4 +393,42 @@
     <string name="attachment_save_to_named">Save %1$s to a connection</string>
     <string name="attachment_saved_to">Saved to %1$s.</string>
     <string name="attachment_save_to_failed">Could not save it there.</string>
+
+    <!-- The server's AI (#184): a conversation's summary and a message's translation. -->
+    <string name="ai_summary_button">Summarise this conversation</string>
+    <string name="ai_summary_heading">Summary</string>
+    <string name="ai_summary_tag">AI summary</string>
+    <string name="ai_summary_disclaimer">Written by a model from the messages below. Read them if it matters.</string>
+    <string name="ai_summary_again">Summarise again</string>
+    <string name="ai_summary_full">Summarise the whole conversation instead — slower, and it asks more of the model host.</string>
+    <string name="ai_summary_partial">This conversation was too long to send in full, so the summary was written from part of it.</string>
+    <string name="ai_summary_stale">The conversation has changed since this was written.</string>
+    <string name="ai_summary_waiting">The first request after a while takes about a minute while the model loads and reads the conversation.</string>
+    <string name="ai_summary_waiting_full">Reading the whole conversation. This can take several minutes on a long thread, and nothing appears until it has finished reading.</string>
+    <string name="ai_summary_working">Summarising…</string>
+    <string name="ai_summary_stop">Stop</string>
+    <string name="ai_summary_failed">The summary could not be written.</string>
+    <string name="ai_summary_too_short">One message. There is nothing to summarise.</string>
+    <string name="ai_translation_original">Original</string>
+    <string name="ai_translation_original_from">Original · %1$s</string>
+    <string name="ai_translation_ai">%1$s · AI</string>
+    <string name="ai_translation_tag">AI translation</string>
+    <string name="ai_translation_working">Translating into %1$s…</string>
+    <string name="ai_translation_waiting">The first request after a while waits for the model to load.</string>
+    <string name="ai_translation_already_in">This message is already in %1$s. There is nothing to translate.</string>
+    <string name="ai_translation_partial">This message is long, so only its beginning was translated.</string>
+    <string name="ai_translation_quote_left_out">The quoted earlier messages were left out; they can be translated on their own.</string>
+    <string name="ai_translation_stale">The message has changed since this was translated.</string>
+    <string name="ai_translation_from">Translated from %1$s by AI. This is not the original text.</string>
+    <string name="ai_translation_generated">Translated by AI. This is not the original text.</string>
+    <string name="ai_translation_again">Translate again</string>
+    <string name="ai_translation_failed">The message could not be translated.</string>
+    <string name="ai_translation_empty">There is no text in this message to translate.</string>
+    <string name="ai_translation_encrypted">This message was encrypted, and its account keeps the decrypted text from the assistant.</string>
+    <string name="ai_error_timeout">The model host took too long to answer.</string>
+    <string name="ai_error_unreachable">The model host could not be reached.</string>
+    <string name="ai_error_model_missing">The model host does not have the writing model. An administrator has to pull it first.</string>
+    <string name="ai_error_refused">The model host refused the request.</string>
+    <string name="ai_error_no_answer">The model gave no answer.</string>
+    <string name="ai_error_disabled">This is switched off.</string>
 </resources>

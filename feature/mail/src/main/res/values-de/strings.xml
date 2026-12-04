@@ -293,4 +293,42 @@
     <string name="attachment_save_to_named">%1$s in einer Verbindung speichern</string>
     <string name="attachment_saved_to">In %1$s gespeichert.</string>
     <string name="attachment_save_to_failed">Konnte dort nicht gespeichert werden.</string>
+
+    <!-- The server's AI (#184): a conversation's summary and a message's translation. -->
+    <string name="ai_summary_button">Gespräch zusammenfassen</string>
+    <string name="ai_summary_heading">Zusammenfassung</string>
+    <string name="ai_summary_tag">KI-Zusammenfassung</string>
+    <string name="ai_summary_disclaimer">Von einem Modell aus den Nachrichten unten geschrieben. Lies sie, wenn es darauf ankommt.</string>
+    <string name="ai_summary_again">Neu zusammenfassen</string>
+    <string name="ai_summary_full">Stattdessen das ganze Gespräch zusammenfassen — dauert länger und verlangt dem Modell-Host mehr ab.</string>
+    <string name="ai_summary_partial">Das Gespräch war zu lang, um es ganz zu schicken — die Zusammenfassung ist aus einem Teil davon geschrieben.</string>
+    <string name="ai_summary_stale">Das Gespräch hat sich geändert, seit das hier geschrieben wurde.</string>
+    <string name="ai_summary_waiting">Die erste Anfrage nach einer Weile dauert etwa eine Minute, solange das Modell lädt und das Gespräch liest.</string>
+    <string name="ai_summary_waiting_full">Liest das ganze Gespräch. Bei einem langen Verlauf kann das mehrere Minuten dauern, und bis es fertig gelesen hat, passiert sichtbar nichts.</string>
+    <string name="ai_summary_working">Fasst zusammen …</string>
+    <string name="ai_summary_stop">Anhalten</string>
+    <string name="ai_summary_failed">Die Zusammenfassung konnte nicht geschrieben werden.</string>
+    <string name="ai_summary_too_short">Eine Nachricht. Da gibt es nichts zusammenzufassen.</string>
+    <string name="ai_translation_original">Original</string>
+    <string name="ai_translation_original_from">Original · %1$s</string>
+    <string name="ai_translation_ai">%1$s · KI</string>
+    <string name="ai_translation_tag">KI-Übersetzung</string>
+    <string name="ai_translation_working">Wird übersetzt (%1$s) …</string>
+    <string name="ai_translation_waiting">Die erste Anfrage nach einer Pause wartet, bis das Modell geladen ist.</string>
+    <string name="ai_translation_already_in">Diese Nachricht ist schon in der Zielsprache (%1$s). Es gibt nichts zu übersetzen.</string>
+    <string name="ai_translation_partial">Die Nachricht ist lang, deshalb wurde nur ihr Anfang übersetzt.</string>
+    <string name="ai_translation_quote_left_out">Die zitierten früheren Nachrichten wurden weggelassen; die kannst du einzeln übersetzen.</string>
+    <string name="ai_translation_stale">Die Nachricht hat sich seit der Übersetzung geändert.</string>
+    <string name="ai_translation_from">Von einer KI übersetzt, Ausgangssprache: %1$s. Das ist nicht der Originaltext.</string>
+    <string name="ai_translation_generated">Von einer KI übersetzt. Das ist nicht der Originaltext.</string>
+    <string name="ai_translation_again">Noch einmal übersetzen</string>
+    <string name="ai_translation_failed">Die Nachricht konnte nicht übersetzt werden.</string>
+    <string name="ai_translation_empty">In dieser Nachricht gibt es keinen Text zum Übersetzen.</string>
+    <string name="ai_translation_encrypted">Diese Nachricht war verschlüsselt, und ihr Konto gibt den entschlüsselten Text nicht an den Assistenten.</string>
+    <string name="ai_error_timeout">Der Modell-Host hat zu lange gebraucht.</string>
+    <string name="ai_error_unreachable">Der Modell-Host war nicht erreichbar.</string>
+    <string name="ai_error_model_missing">Der Modell-Host hat das Schreib-Modell nicht. Jemand mit Admin-Rechten muss es erst ziehen.</string>
+    <string name="ai_error_refused">Der Modell-Host hat die Anfrage abgelehnt.</string>
+    <string name="ai_error_no_answer">Das Modell hat nichts geantwortet.</string>
+    <string name="ai_error_disabled">Das ist ausgeschaltet.</string>
 </resources>

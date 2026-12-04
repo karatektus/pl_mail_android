@@ -194,4 +194,33 @@
     <string name="attach_from_unnamed">Sans nom</string>
     <string name="attach_from_video">Vidéo</string>
     <string name="attach_from_date_bar">Barre des dates : touchez un mois pour y ouvrir la photothèque</string>
+
+    <!-- "Help me write" (#184): the server's writing help, as the web composer offers it. -->
+    <string name="compose_ai_label">Aide-moi à écrire</string>
+    <string name="compose_ai_tag">Brouillon IA</string>
+    <string name="compose_ai_task_reply">Rédiger une réponse</string>
+    <string name="compose_ai_task_shorten">Raccourcir</string>
+    <string name="compose_ai_task_formal">Rendre plus formel</string>
+    <string name="compose_ai_task_proofread">Corriger l’orthographe et la grammaire</string>
+    <string name="compose_ai_prompt_toggle">Instructions</string>
+    <string name="compose_ai_prompt_label">Comment vous voulez qu’on écrive pour vous</string>
+    <string name="compose_ai_prompt_placeholder">p. ex. Trois phrases maximum, et ne jamais commencer par « J’espère que vous allez bien ».</string>
+    <string name="compose_ai_prompt_hint">Cette fenêtre de rédaction uniquement. Une consigne durable s’enregistre sur le web dans Réglages → IA.</string>
+    <string name="compose_ai_preview">Texte suggéré, pas encore dans votre message</string>
+    <string name="compose_ai_waiting">La première requête après un moment prend environ quinze secondes, le temps de charger le modèle.</string>
+    <string name="compose_ai_working">Rédaction…</string>
+    <string name="compose_ai_stop">Arrêter</string>
+    <string name="compose_ai_insert">Insérer</string>
+    <string name="compose_ai_replace">Remplacer mon texte</string>
+    <string name="compose_ai_again">Réessayer</string>
+    <string name="compose_ai_discard">Abandonner</string>
+    <string name="compose_ai_disclaimer">Écrit par un modèle. Relisez-le avant de l’envoyer.</string>
+    <string name="compose_ai_failed">La requête n’a pas pu être envoyée.</string>
+    <string name="compose_ai_timeout">L’hôte du modèle a mis trop de temps à répondre.</string>
+    <string name="compose_ai_refused">L’hôte du modèle a refusé la requête.</string>
+    <string name="compose_ai_no_answer">L’hôte du modèle n’a donné aucune réponse.</string>
+    <string name="compose_ai_not_pulled">L’hôte du modèle n’a pas ce modèle. Un administrateur doit d’abord le télécharger.</string>
+    <string name="compose_ai_nothing">Écrivez d’abord quelque chose, ou répondez à un message, pour qu’il y ait de quoi travailler.</string>
+    <string name="compose_ai_replaced">Votre texte a été remplacé.</string>
+    <string name="compose_ai_undo">Annuler</string>
 </resources>

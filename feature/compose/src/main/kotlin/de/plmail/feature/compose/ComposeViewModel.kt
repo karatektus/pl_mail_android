@@ -4,6 +4,9 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import de.plmail.core.data.AiRefused
+import de.plmail.core.data.AiRepository
+import de.plmail.core.data.AiService
 import de.plmail.core.data.CancelOutcome
 import de.plmail.core.data.ComposeDraft
 import de.plmail.core.data.ComposeRepository
@@ -35,6 +38,7 @@ import de.plmail.jmap.mail.Email
 import de.plmail.jmap.mail.EmailAddress
 import de.plmail.jmap.mail.Quotes
 import de.plmail.jmap.mail.Signatures
+import de.plmail.jmap.methods.AiJob
 import de.plmail.jmap.methods.Integration
 import de.plmail.jmap.methods.IntegrationEntry
 import de.plmail.jmap.methods.Template
@@ -90,6 +94,7 @@ constructor(
     private val scheduled: ScheduledSends,
     private val templates: TemplateRepository,
     private val integrations: IntegrationsRepository,
+    private val ai: AiService,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ComposeUiState())
@@ -146,6 +151,7 @@ constructor(
         if (opened) return
         opened = true
         this.strings = strings
+        answering = (request as? ComposeRequest.Reply)?.emailId
 
         opening = viewModelScope.launch {
             // From the cache alone. The directory refresh keeps it current, and
@@ -171,6 +177,7 @@ constructor(
             readSendWindow()
             readTemplates()
             readAttachSources()
+            readWritingHelp()
             watchForAutosave()
             watchRecipientKeys()
             watchAttachmentSize()
@@ -528,6 +535,154 @@ constructor(
 
         _state.update { it.copy(attachSources = sources) }
     }
+
+    // ------------------------------------------------------ help me write (#184)
+
+    /** The email a reply answers, for the model to read on the server; null for anything else. */
+    private var answering: String? = null
+
+    private var writing: Job? = null
+
+    private suspend fun readWritingHelp() {
+        val offered = ai.capability()?.writing ?: return
+
+        _state.update { it.copy(writingTasks = offered.tasks, writingNote = offered.systemPrompt) }
+    }
+
+    fun openWritingHelp() = _state.update {
+        if (it.writingTasks.isEmpty()) it
+        else it.copy(writingHelp = WritingHelp(note = it.writingNote))
+    }
+
+    /** Closes the sheet; a model still writing is stopped, since nothing would read its answer. */
+    fun closeWritingHelp() {
+        stopWriting()
+        _state.update { it.copy(writingHelp = null) }
+    }
+
+    fun editWritingNote(note: String) = _state.update {
+        it.copy(writingHelp = it.writingHelp?.copy(note = note, isNoteEdited = true))
+    }
+
+    /** Asks the model for [task] over what is written now. */
+    fun write(task: String) {
+        val help = _state.value.writingHelp ?: return
+        val draft = _state.value.draft
+
+        writing?.cancel()
+        _state.update {
+            it.copy(
+                writingHelp =
+                    help.copy(
+                        task = task,
+                        status = AiJob.WAITING,
+                        text = "",
+                        error = null,
+                        jobId = null,
+                    )
+            )
+        }
+
+        // The server's own rule (WritingTask::hasEnoughToWorkFrom), said here rather than as a
+        // model call that comes back with no answer: a rewrite needs a draft, a reply a draft or
+        // a message to answer.
+        val hasDraft = AiRepository.plainText(draft.bodyHtml).isNotBlank()
+        if (!hasDraft && (task != WritingHelp.TASK_REPLY || answering == null)) {
+            failWriting("empty")
+            return
+        }
+
+        writing = viewModelScope.launch {
+            try {
+                ai.write(
+                        accountKey = draft.accountKey,
+                        task = task,
+                        draftHtml = draft.bodyHtml,
+                        subject = draft.subject,
+                        inReplyToEmailId = answering,
+                        note = help.note.takeIf { help.isNoteEdited },
+                    )
+                    .collect { job ->
+                        _state.update {
+                            it.copy(
+                                writingHelp =
+                                    it.writingHelp?.copy(
+                                        status = job.status,
+                                        text = job.resultFields["text"] ?: job.text,
+                                        error = job.error,
+                                        jobId = job.id,
+                                    )
+                            )
+                        }
+                    }
+            } catch (cancellation: kotlin.coroutines.cancellation.CancellationException) {
+                throw cancellation
+            } catch (refused: AiRefused) {
+                failWriting(refused.reason ?: refused.type)
+            } catch (_: Throwable) {
+                failWriting("unreachable")
+            }
+        }
+    }
+
+    private fun failWriting(kind: String) = _state.update {
+        it.copy(writingHelp = it.writingHelp?.copy(status = AiJob.FAILED, error = kind))
+    }
+
+    /** Stops the model: what has arrived stays on the sheet, to keep or throw away. */
+    fun stopWriting() {
+        val help = _state.value.writingHelp ?: return
+        writing?.cancel()
+        writing = null
+
+        if (!help.isRunning) return
+
+        _state.update { it.copy(writingHelp = help.copy(status = AiJob.DONE)) }
+        help.jobId?.let { id ->
+            viewModelScope.launch { ai.stop(_state.value.draft.accountKey, id) }
+        }
+    }
+
+    /**
+     * Puts the answer into the message: a drafted reply beside what is written, a rewrite in place
+     * of it, which the snackbar can take back.
+     */
+    fun acceptWriting() {
+        val help = _state.value.writingHelp?.takeIf { it.text.isNotBlank() } ?: return
+        val html = AiRepository.html(help.text)
+
+        _state.update { state ->
+            if (help.replacesDraft) {
+                state.copy(
+                    draft = state.draft.copy(bodyHtml = html),
+                    bodyLoads = state.bodyLoads + 1,
+                    writingHelp = null,
+                    replacedBody = state.draft.bodyHtml,
+                    isSaved = false,
+                )
+            } else {
+                state.copy(
+                    pendingInsert = PendingEdit((state.pendingInsert?.serial ?: 0) + 1, html),
+                    writingHelp = null,
+                    isSaved = false,
+                )
+            }
+        }
+    }
+
+    /** Puts back the body a rewrite replaced. */
+    fun undoWriting() = _state.update { state ->
+        val before = state.replacedBody ?: return@update state
+
+        state.copy(
+            draft = state.draft.copy(bodyHtml = before),
+            bodyLoads = state.bodyLoads + 1,
+            replacedBody = null,
+            isSaved = false,
+        )
+    }
+
+    fun writingUndoShown() = _state.update { it.copy(replacedBody = null) }
 
     // ------------------------------------------------------- attach from (#176)
 
