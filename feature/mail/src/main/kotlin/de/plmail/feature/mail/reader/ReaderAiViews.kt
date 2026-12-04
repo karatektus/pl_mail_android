@@ -18,7 +18,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -180,7 +183,8 @@ internal fun TranslationSwitch(
             text = original,
             isSelected = !showingTranslation,
             onClick = onOriginal,
-            selectedBackground = Modifier.background(colors.raised, inner),
+            selectedBackground = SolidColor(colors.raised),
+            shape = inner,
             selectedColor = colors.ink,
         )
 
@@ -188,7 +192,8 @@ internal fun TranslationSwitch(
             text = "${AiLook.SPARKLE} " + stringResource(R.string.ai_translation_ai, targetLabel),
             isSelected = showingTranslation,
             onClick = onTranslation,
-            selectedBackground = Modifier.background(AiLook.gradient, inner),
+            selectedBackground = AiLook.gradient,
+            shape = inner,
             selectedColor = Color.White,
         )
     }
@@ -199,7 +204,8 @@ private fun Segment(
     text: String,
     isSelected: Boolean,
     onClick: () -> Unit,
-    selectedBackground: Modifier,
+    selectedBackground: Brush,
+    shape: Shape,
     selectedColor: Color,
 ) {
     val colors = PlMailTheme.colors
@@ -210,7 +216,9 @@ private fun Segment(
         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
         color = if (isSelected) selectedColor else colors.inkMuted,
         modifier =
-            Modifier.then(if (isSelected) selectedBackground else Modifier)
+            Modifier.then(
+                    if (isSelected) Modifier.background(selectedBackground, shape) else Modifier
+                )
                 .clickable(role = Role.Tab, onClick = onClick)
                 .semantics { selected = isSelected }
                 .heightIn(min = 28.dp)
