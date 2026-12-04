@@ -2,9 +2,12 @@ package de.plmail.core.data
 
 import androidx.paging.ExperimentalPagingApi
 import androidx.paging.InvalidatingPagingSourceFactory
+import androidx.paging.LoadType
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
+import androidx.paging.PagingState
+import androidx.paging.RemoteMediator
 import de.plmail.core.database.PlMailDatabase
 import de.plmail.core.database.StoreKey
 import de.plmail.core.database.ThreadEntity
@@ -198,10 +201,11 @@ constructor(
         category: MailCategory,
         pageSize: Int = PAGE_SIZE,
         inbox: String? = null,
-    ): Flow<PagingData<ThreadEntity>> =
-        feed(
+    ): Flow<PagingData<ThreadEntity>> = feed(categorySpec(category, inbox), pageSize)
+
+    private fun categorySpec(category: MailCategory, inbox: String?) =
+        FeedSpec(
             MailView.Category(category, inbox).feedId,
-            pageSize,
             skipAccountsWithoutFilter = true,
             inbox = inbox,
         ) { accountKey, _ ->
@@ -218,14 +222,16 @@ constructor(
      * under a tab called "Shipping".
      */
     fun tab(view: MailView.Tab, pageSize: Int = PAGE_SIZE): Flow<PagingData<ThreadEntity>> =
-        feed(view.feedId, pageSize, skipAccountsWithoutFilter = true, inbox = view.inbox) {
-            accountKey,
-            _ ->
+        feed(tabSpec(view), pageSize)
+
+    private fun tabSpec(view: MailView.Tab) =
+        FeedSpec(view.feedId, skipAccountsWithoutFilter = true, inbox = view.inbox) { accountKey, _
+            ->
             if (
                 !database.wantsInboxTabs(accountKey) ||
                     database.enabledTabKeys(accountKey)?.contains(view.key) != true
             ) {
-                return@feed null
+                return@FeedSpec null
             }
 
             val inTab = EmailFilter.ThreadInboxTab(view.key)
@@ -245,10 +251,13 @@ constructor(
      * "this label in one account plus the other account's entire mailbox", and the second one looks
      * exactly like a broken filter to whoever is reading it.
      */
-    fun labelled(label: Label, pageSize: Int = PAGE_SIZE): Flow<PagingData<ThreadEntity>> {
+    fun labelled(label: Label, pageSize: Int = PAGE_SIZE): Flow<PagingData<ThreadEntity>> =
+        feed(labelSpec(label), pageSize)
+
+    private fun labelSpec(label: Label): FeedSpec {
         val byAccount = label.bindings.associate { it.accountKey to it.mailboxId }
 
-        return feed(label.feedId, pageSize, skipAccountsWithoutFilter = true) { accountKey, _ ->
+        return FeedSpec(label.feedId, skipAccountsWithoutFilter = true) { accountKey, _ ->
             byAccount[accountKey]?.let { EmailFilter.InMailbox(MailboxId(it)) }
         }
     }
@@ -277,18 +286,106 @@ constructor(
             is MailView.Tab -> tab(view, pageSize)
         }
 
+    private fun specFor(view: MailView): FeedSpec =
+        when (view) {
+            is MailView.Category -> categorySpec(view.category, view.inbox)
+            is MailView.Labelled -> labelSpec(view.label)
+            is MailView.Tab -> tabSpec(view)
+        }
+
+    /** The lists [prefetch] has filled, or found empty on the server, in this process. */
+    private val prefetched = mutableSetOf<String>()
+    private val prefetching = Mutex()
+
+    /**
+     * The first page of each of [views] that has never been paged, fetched behind the list on
+     * screen, so opening one draws from disk rather than waiting on the server.
+     *
+     * A list with no rows was the one wait left in switching lists: [FeedMediator] skips the server
+     * when the table can answer and has to go to it when the table cannot, and every list the user
+     * had not yet opened was such a list. This is that same first load, run by the same mediator
+     * over the same sources, so what it writes is exactly what opening the list would have written
+     * — a page the list then extends with its own appends.
+     *
+     * Only lists with no rows: one that has some is kept up to date by the sync, and refreshing it
+     * here would be the network traffic this is meant to take off the screen's path, spent where
+     * nobody is looking. Each list is tried once per process when it succeeds; one whose server did
+     * not answer is tried again next time. Nothing before the accounts are cached: a first run
+     * pages its first list in front of the screen, and that list is the one shown.
+     */
+    @OptIn(ExperimentalPagingApi::class)
+    suspend fun prefetch(views: List<MailView>, pageSize: Int = PAGE_SIZE) = prefetching.withLock {
+        val connection = credentials.connection.first() ?: return@withLock
+        val client = clients.current() ?: return@withLock
+        val server = connection.address.origin
+        val accounts =
+            database
+                .accounts()
+                .all()
+                .filter { it.serverId == server }
+                .map {
+                    it.uid to AccountId(it.accountId)
+                }
+
+        if (accounts.isEmpty()) return@withLock
+
+        for (view in views) {
+            val spec = specFor(view)
+            if (spec.feedId in prefetched) continue
+            if (database.feed().count(spec.feedId) > 0) {
+                prefetched += spec.feedId
+                continue
+            }
+
+            val (skipOutside, filterWithin) = scoped(spec, server)
+            val sources = sourcesFor(spec.feedId, client, accounts, skipOutside, filterWithin)
+            if (sources.isEmpty()) continue
+
+            val result =
+                FeedMediator(
+                        feedId = spec.feedId,
+                        database = database,
+                        sources = sources,
+                        onRowsHeld = { held -> mediatorRowCounts.tryEmit(spec.feedId to held) },
+                    )
+                    .load(
+                        LoadType.REFRESH,
+                        PagingState(
+                            pages = emptyList(),
+                            anchorPosition = null,
+                            config = pagingConfig(pageSize),
+                            leadingPlaceholderCount = 0,
+                        ),
+                    )
+
+            if (result is RemoteMediator.MediatorResult.Success) prefetched += spec.feedId
+        }
+    }
+
+    /**
+     * A list's accounts narrowed to its unified inbox (pl_mail#265), and whether an account the
+     * list has no filter for is left out. See [feed].
+     */
+    private suspend fun scoped(
+        spec: FeedSpec,
+        server: String,
+    ): Pair<Boolean, suspend (String, AccountId) -> EmailFilter?> {
+        val members = spec.inbox?.let { unifiedInboxes.accountsOf(server, it).orEmpty() }
+        val filterWithin: suspend (String, AccountId) -> EmailFilter? = { accountKey, accountId ->
+            if (members != null && accountKey !in members) null
+            else spec.filterFor(accountKey, accountId)
+        }
+
+        return (spec.skipAccountsWithoutFilter || members != null) to filterWithin
+    }
+
     /**
      * [inbox] narrows the list to one unified inbox's accounts (pl_mail#265). An account outside it
      * is dropped from the merge, never queried unfiltered — the same rule as a label's — and an
      * inbox this device no longer knows lists nothing rather than everything.
      */
-    private fun feed(
-        feedId: String,
-        pageSize: Int,
-        skipAccountsWithoutFilter: Boolean = false,
-        inbox: String? = null,
-        filterFor: suspend (accountKey: String, accountId: AccountId) -> EmailFilter?,
-    ): Flow<PagingData<ThreadEntity>> = flow {
+    private fun feed(spec: FeedSpec, pageSize: Int): Flow<PagingData<ThreadEntity>> = flow {
+        val feedId = spec.feedId
         val connection = credentials.connection.first()
 
         if (connection == null) {
@@ -309,12 +406,7 @@ constructor(
 
         val server = connection.address.origin
 
-        val members = inbox?.let { unifiedInboxes.accountsOf(server, it).orEmpty() }
-        val skipOutside = skipAccountsWithoutFilter || members != null
-        val filterWithin: suspend (String, AccountId) -> EmailFilter? = { accountKey, accountId ->
-            if (members != null && accountKey !in members) null
-            else filterFor(accountKey, accountId)
-        }
+        val (skipOutside, filterWithin) = scoped(spec, server)
 
         // The accounts this server has already been seen to have. Everything
         // needed to build a pager is in this row -- the JMAP account id and the
@@ -425,35 +517,7 @@ constructor(
         skipAccountsWithoutFilter: Boolean,
         filterFor: suspend (accountKey: String, accountId: AccountId) -> EmailFilter?,
     ): Flow<PagingData<ThreadEntity>> {
-        val sources = accounts.mapNotNull { (accountKey, accountId) ->
-            // "In this label" is a binding id, and the binding differs per
-            // account -- resolved per account rather than shared.
-            val filter = filterFor(accountKey, accountId)
-
-            // A list scoped to one label must exclude an account that does
-            // not have it. Falling through to an unfiltered pager here would
-            // merge that account's *whole* mailbox into the label's rows,
-            // which reads as a filter that stopped working rather than as an
-            // account that never had the label.
-            if (filter == null && skipAccountsWithoutFilter) return@mapNotNull null
-
-            AccountPager(
-                accountKey = accountKey,
-                accountId = accountId,
-                client = client,
-                filter = filter,
-                onPage = { emails, threads, states, members ->
-                    mail.storeEmails(accountKey, emails, threads, fetchedAt = now(), members)
-
-                    // The cursors delta sync resumes from. Recorded here
-                    // because a page is the only place they are reported, and
-                    // without them every push triggers a sync that finds no
-                    // cursor and gives up.
-                    mail.recordEmailState(accountKey, states.email)
-                    mail.recordThreadState(accountKey, states.thread)
-                },
-            )
-        }
+        val sources = sourcesFor(feedId, client, accounts, skipAccountsWithoutFilter, filterFor)
 
         // Invalidated by the mediator after each write, not only by Room: see
         // FeedMediator.onWritten for the first page this used to lose (#41).
@@ -471,14 +535,7 @@ constructor(
 
         val pager =
             Pager(
-                    config =
-                        PagingConfig(
-                            pageSize = pageSize,
-                            // Room's PagingSource reads from disk, so a generous
-                            // prefetch costs a query rather than a round trip.
-                            prefetchDistance = pageSize,
-                            enablePlaceholders = false,
-                        ),
+                    config = pagingConfig(pageSize),
                     remoteMediator = mediator,
                     pagingSourceFactory = pages,
                 )
@@ -495,6 +552,52 @@ constructor(
             pager.collect { send(it) }
         }
     }
+
+    /** One pager per account the list reads, each with its own filter. See [pagerFor]. */
+    private suspend fun sourcesFor(
+        feedId: String,
+        client: JmapClient,
+        accounts: List<Pair<String, AccountId>>,
+        skipAccountsWithoutFilter: Boolean,
+        filterFor: suspend (accountKey: String, accountId: AccountId) -> EmailFilter?,
+    ): List<AccountPager> = accounts.mapNotNull { (accountKey, accountId) ->
+        // "In this label" is a binding id, and the binding differs per
+        // account -- resolved per account rather than shared.
+        val filter = filterFor(accountKey, accountId)
+
+        // A list scoped to one label must exclude an account that does
+        // not have it. Falling through to an unfiltered pager here would
+        // merge that account's *whole* mailbox into the label's rows,
+        // which reads as a filter that stopped working rather than as an
+        // account that never had the label.
+        if (filter == null && skipAccountsWithoutFilter) return@mapNotNull null
+
+        AccountPager(
+            accountKey = accountKey,
+            accountId = accountId,
+            client = client,
+            filter = filter,
+            onPage = { emails, threads, states, members ->
+                mail.storeEmails(accountKey, emails, threads, fetchedAt = now(), members)
+
+                // The cursors delta sync resumes from. Recorded here
+                // because a page is the only place they are reported, and
+                // without them every push triggers a sync that finds no
+                // cursor and gives up.
+                mail.recordEmailState(accountKey, states.email)
+                mail.recordThreadState(accountKey, states.thread)
+            },
+        )
+    }
+
+    private fun pagingConfig(pageSize: Int) =
+        PagingConfig(
+            pageSize = pageSize,
+            // Room's PagingSource reads from disk, so a generous
+            // prefetch costs a query rather than a round trip.
+            prefetchDistance = pageSize,
+            enablePlaceholders = false,
+        )
 
     /**
      * Brings account names, label bindings and identities up to date, behind a list already drawn.
@@ -745,3 +848,16 @@ internal suspend fun PlMailDatabase.categoryFilter(
 
     return EmailFilter.And(listOf(inbox, inCategory))
 }
+
+/**
+ * What a list is, before it is built: its feed, its unified inbox, and each account's filter.
+ *
+ * One description for the two things built from it — the pager on screen and
+ * [FeedRepository. prefetch] — so a prefetched list is the list the screen would have paged.
+ */
+private class FeedSpec(
+    val feedId: String,
+    val skipAccountsWithoutFilter: Boolean = false,
+    val inbox: String? = null,
+    val filterFor: suspend (accountKey: String, accountId: AccountId) -> EmailFilter?,
+)
