@@ -98,6 +98,12 @@ object Capability {
     const val LIST_VIEW = "urn:plmail:params:jmap:listview"
 
     /**
+     * plMail's remote images (pl_mail#934, #57): `alwaysShowImages` at the top of the Session, and
+     * `TrustedImageSender/get` and `/set`, the web's list of senders whose images load. Per user.
+     */
+    const val REMOTE_IMAGES = "urn:plmail:params:jmap:remoteimages"
+
+    /**
      * The reader's unified inboxes (pl_mail#265): `UnifiedInbox/get` and `/changes`. Advertised at
      * the top of the Session, with the `icons` an inbox can wear, and on every account. Its absence
      * is a server older than the extension, and the app then draws one inbox over every account.
@@ -154,6 +160,9 @@ object Capability {
 
     /** For `NotificationSettings/get` and `/set`. Per user, like appearance. */
     val USING_NOTIFICATIONS = listOf(CORE, NOTIFICATIONS)
+
+    /** For `TrustedImageSender/get` and `/set`. Per user too. */
+    val USING_REMOTE_IMAGES = listOf(CORE, REMOTE_IMAGES)
 
     /**
      * For the contacts screen: the RFC's cards and books, and plMail's own duplicates, merge and

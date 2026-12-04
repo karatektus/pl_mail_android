@@ -64,6 +64,8 @@ constructor(
      * moments as [appearance] and for the same reason: they have no push and no `/changes`.
      */
     private val notificationSettings: NotificationSettingsRepository,
+    /** The senders whose images load (#57), the web's list: read at the same moments. */
+    private val remoteImages: RemoteImagesRepository,
     /**
      * Encrypted mail of accounts that keep a readable copy on the server (#9). Foreground is the
      * moment the web app does this too (on becoming visible): the catch-up above has just brought
@@ -116,6 +118,9 @@ constructor(
             // The same, for the switches a browser may have changed. Swallows
             // its own failures too.
             notificationSettings.refresh()
+
+            // And the senders whose images load (#57), likewise.
+            remoteImages.refresh()
 
             // Swallows its own failures, like the appearance above: the list
             // is already on screen, and this is work nobody is waiting for.

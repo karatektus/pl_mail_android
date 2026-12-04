@@ -383,4 +383,7 @@
         <item quantity="one">Show the whole conversation (%1$d more)</item>
         <item quantity="other">Show the whole conversation (%1$d more)</item>
     </plurals>
+    <string name="always_show_remote_images">Always from this sender</string>
+    <string name="stop_remote_images">Stop showing pictures from this sender</string>
+    <string name="image_trust_failed">Could not change whose pictures are shown.</string>
 </resources>

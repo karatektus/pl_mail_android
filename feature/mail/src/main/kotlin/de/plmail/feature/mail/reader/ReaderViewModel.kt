@@ -17,12 +17,14 @@ import de.plmail.core.data.DecryptedFiles
 import de.plmail.core.data.DecryptedHtml
 import de.plmail.core.data.DecryptionProblem
 import de.plmail.core.data.DecryptionResult
+import de.plmail.core.data.ImageTrust
 import de.plmail.core.data.LabelRepository
 import de.plmail.core.data.MailAction
 import de.plmail.core.data.MailActions
 import de.plmail.core.data.MailRepository
 import de.plmail.core.data.MessageDecryptor
 import de.plmail.core.data.MessageLoader
+import de.plmail.core.data.RemoteImagesRepository
 import de.plmail.core.data.messagesShown
 import de.plmail.core.data.toEmailAddresses
 import de.plmail.core.database.AttachmentEntity
@@ -103,6 +105,13 @@ data class ReaderMessage(
     val attachments: List<AttachmentEntity> = emptyList(),
     /** Per message: a plain reply and the marketing mail it quotes need different treatment. */
     val remoteImages: RemoteImages = RemoteImages.BLOCKED,
+    /**
+     * Where the sender stands on the user's list of senders whose images load (#57): a trusted
+     * sender's message opens with its pictures, and offers to stop.
+     */
+    val imageTrust: ImageTrust = ImageTrust.ASK,
+    /** Whether the server keeps that list, so "Always from this sender" can be offered (#57). */
+    val canTrustImages: Boolean = false,
     /** Set when the user has asked to see a transformed message as it was sent. */
     val showOriginal: Boolean = false,
     /**
@@ -258,6 +267,7 @@ enum class FailedAt {
     SAVE,
     SOURCE,
     DISCARD,
+    IMAGE_TRUST,
 }
 
 private data class OpenedThread(val accountKey: String, val threadId: String)
@@ -283,6 +293,7 @@ constructor(
     private val decryptor: MessageDecryptor,
     private val decryptedFiles: DecryptedFiles,
     private val compose: ComposeRepository,
+    private val remoteImageChoices: RemoteImagesRepository,
     labels: LabelRepository,
     @param:ApplicationContext private val context: Context,
 ) : ViewModel() {
@@ -419,6 +430,8 @@ constructor(
         val thread = mail.thread(accountKey, threadId)
         val newest = emails.maxByOrNull { it.receivedAt ?: Long.MIN_VALUE }
         val existing = _state.value.messages.associateBy { it.email.uid }
+        // The user's list of senders whose images load, as last read (#57).
+        val imageChoices = remoteImageChoices.current()
 
         val messages =
             emails
@@ -434,7 +447,17 @@ constructor(
                         isExpanded = startsExpanded(email, newest?.uid, previous?.isExpanded),
                         keptInView = previous?.keptInView ?: !email.isSeen,
                         attachments = mail.attachments(email.uid),
-                        remoteImages = previous?.remoteImages ?: RemoteImages.BLOCKED,
+                        // A trusted sender's pictures load from the start (#57);
+                        // a choice made in this reader stands until it closes.
+                        imageTrust = imageChoices.trustFor(email.fromAddress),
+                        canTrustImages = imageChoices.isAvailable && email.fromAddress != null,
+                        remoteImages =
+                            previous?.remoteImages
+                                ?: if (imageChoices.trustFor(email.fromAddress) != ImageTrust.ASK) {
+                                    RemoteImages.ALLOWED
+                                } else {
+                                    RemoteImages.BLOCKED
+                                },
                         showOriginal = previous?.showOriginal ?: false,
                         encryption =
                             if (needsOpening(email, body?.htmlBody, body?.textBody)) {
@@ -760,7 +783,58 @@ constructor(
             ?.let(::decryptIfNeeded)
     }
 
-    /** Per message and per session; nothing about this is remembered for the sender yet. */
+    /**
+     * "Always show pictures from" this message's sender (#57): on the user's list, the web's, so
+     * the browser shows them too. Every message from them in this conversation shows its pictures.
+     */
+    fun trustImagesFrom(uid: String) {
+        val sender = senderOf(uid) ?: return
+
+        setImages(sender, RemoteImages.ALLOWED, ImageTrust.TRUSTED)
+
+        viewModelScope.launch {
+            runCatching { remoteImageChoices.trust(sender) }
+                .onFailure {
+                    setImages(sender, RemoteImages.ALLOWED, ImageTrust.ASK)
+                    announce(FailedAt.IMAGE_TRUST, it)
+                }
+        }
+    }
+
+    /** "Stop showing pictures from" this message's sender, whatever on the list trusted them. */
+    fun distrustImagesFrom(uid: String) {
+        val sender = senderOf(uid) ?: return
+
+        setImages(sender, RemoteImages.BLOCKED, ImageTrust.ASK)
+
+        viewModelScope.launch {
+            runCatching { remoteImageChoices.distrust(sender) }
+                .onFailure {
+                    setImages(sender, RemoteImages.ALLOWED, ImageTrust.TRUSTED)
+                    announce(FailedAt.IMAGE_TRUST, it)
+                }
+        }
+    }
+
+    private fun senderOf(uid: String): String? =
+        _state.value.messages.firstOrNull { it.email.uid == uid }?.email?.fromAddress
+
+    private fun setImages(sender: String, images: RemoteImages, trust: ImageTrust) {
+        _state.update { current ->
+            current.copy(
+                messages =
+                    current.messages.map {
+                        if (it.email.fromAddress.equals(sender, ignoreCase = true)) {
+                            it.copy(remoteImages = images, imageTrust = trust)
+                        } else {
+                            it
+                        }
+                    }
+            )
+        }
+    }
+
+    /** Per message and for as long as the reader is open: "Show pictures" once. */
     fun allowRemoteImages(uid: String) {
         _state.update { current ->
             current.copy(
