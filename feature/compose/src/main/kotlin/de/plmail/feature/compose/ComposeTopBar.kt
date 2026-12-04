@@ -23,8 +23,8 @@ import de.plmail.core.designsystem.PlMailTheme
  *
  * **No title on screen**, and that is the redesign. "New message" sat between the back arrow and
  * five actions, and on a phone it got what they left: "Neue Nachricht" broke over three lines at
- * 411dp. The From and To lines under it already say what this screen is, as they do in Gmail, so the
- * words went rather than an action. TalkBack still hears it, as the pane's title.
+ * 411dp. The From and To lines under it already say what this screen is, as they do in Gmail, so
+ * the words went rather than an action. TalkBack still hears it, as the pane's title.
  *
  * Send is the one action in the accent, so it is found without reading the row.
  *
@@ -78,8 +78,7 @@ internal fun ComposeTopBar(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.Send,
                     contentDescription = stringResource(R.string.compose_send),
-                    tint =
-                        if (canSend) PlMailTheme.colors.accent else PlMailTheme.colors.inkMuted,
+                    tint = if (canSend) PlMailTheme.colors.accent else PlMailTheme.colors.inkMuted,
                 )
             }
 
