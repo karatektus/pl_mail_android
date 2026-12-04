@@ -290,4 +290,8 @@
     <string name="sidebar_label_shared_a11y">Aussi sur un autre compte</string>
     <string name="sidebar_account_show_a11y">Afficher les libellés de ce compte</string>
     <string name="sidebar_account_hide_a11y">Masquer les libellés de ce compte</string>
+    <string name="attachment_save_to">Enregistrer dans %1$s</string>
+    <string name="attachment_save_to_named">Enregistrer %1$s dans un service connecté</string>
+    <string name="attachment_saved_to">Enregistré dans %1$s.</string>
+    <string name="attachment_save_to_failed">Impossible de l’enregistrer là.</string>
 </resources>

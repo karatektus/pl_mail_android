@@ -389,4 +389,8 @@
     <string name="sidebar_label_shared_a11y">Also on another account</string>
     <string name="sidebar_account_show_a11y">Show this account’s labels</string>
     <string name="sidebar_account_hide_a11y">Hide this account’s labels</string>
+    <string name="attachment_save_to">Save to %1$s</string>
+    <string name="attachment_save_to_named">Save %1$s to a connection</string>
+    <string name="attachment_saved_to">Saved to %1$s.</string>
+    <string name="attachment_save_to_failed">Could not save it there.</string>
 </resources>

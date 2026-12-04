@@ -286,6 +286,10 @@ data class Session(
             (capabilities[Capability.LIST_VIEW]?.get("labelsByAccount") as? JsonPrimitive)
                 ?.booleanOrNull == true
 
+    /** Whether the server can save an attachment to the user's connections (#24, pl_mail#936). */
+    val hasIntegrations: Boolean
+        get() = Capability.INTEGRATIONS in capabilities
+
     /** Whether the server keeps the list of senders whose images load (#57, pl_mail#934). */
     val hasTrustedImageSenders: Boolean
         get() = Capability.REMOTE_IMAGES in capabilities

@@ -92,6 +92,7 @@ import de.plmail.feature.mail.R
 import de.plmail.feature.mail.SnoozeMenu
 import de.plmail.feature.mail.SnoozePicker
 import de.plmail.jmap.mail.EmailAddress
+import de.plmail.jmap.methods.Integration
 
 /**
  * The letter shown on a sender's avatar. Skips punctuation, so "+ada@…" is still an A.
@@ -238,6 +239,7 @@ fun ReaderScreen(
                     FailedAt.SOURCE -> R.string.source_failed
                     FailedAt.DISCARD -> R.string.draft_discard_failed
                     FailedAt.IMAGE_TRUST -> R.string.image_trust_failed
+                    FailedAt.INTEGRATION_SAVE -> R.string.attachment_save_to_failed
                 }
             )
 
@@ -253,6 +255,15 @@ fun ReaderScreen(
                 failure.detail?.takeIf { it.isNotBlank() }?.let { "$message $it" } ?: message
             )
             viewModel.failureShown(failure.id)
+        }
+    }
+
+    state.savedTo?.let { saved ->
+        val message = stringResource(R.string.attachment_saved_to, saved.name)
+
+        LaunchedEffect(saved.id) {
+            snackbars.showSnackbar(message)
+            viewModel.savedShown(saved.id)
         }
     }
 
@@ -388,6 +399,8 @@ fun ReaderScreen(
                                         saving = attachment
                                         savePicker.launch(attachment.name ?: DEFAULT_SAVE_NAME)
                                     },
+                                    saveTargets = state.saveTargets,
+                                    onSaveTo = viewModel::saveTo,
                                     onShowSource = { viewModel.showSource(message) },
                                     onSenderContact =
                                         onSenderContact?.let { open ->
@@ -707,6 +720,8 @@ private fun Message(
     onDisplayed: () -> Unit,
     onOpenAttachment: (AttachmentEntity) -> Unit,
     onSaveAttachment: (AttachmentEntity) -> Unit,
+    saveTargets: List<Integration>,
+    onSaveTo: (AttachmentEntity, Integration) -> Unit,
     onShowSource: () -> Unit,
     onSenderContact: (() -> Unit)?,
     onEditDraft: () -> Unit,
@@ -882,6 +897,8 @@ private fun Message(
                 busy = busyAttachments,
                 onOpen = onOpenAttachment,
                 onSave = onSaveAttachment,
+                saveTargets = saveTargets,
+                onSaveTo = onSaveTo,
             )
 
             return@Column
@@ -988,6 +1005,8 @@ private fun Message(
             busy = busyAttachments,
             onOpen = onOpenAttachment,
             onSave = onSaveAttachment,
+            saveTargets = saveTargets,
+            onSaveTo = onSaveTo,
         )
     }
 }

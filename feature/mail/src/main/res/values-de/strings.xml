@@ -289,4 +289,8 @@
     <string name="sidebar_label_shared_a11y">Auch in einem anderen Konto</string>
     <string name="sidebar_account_show_a11y">Labels dieses Kontos anzeigen</string>
     <string name="sidebar_account_hide_a11y">Labels dieses Kontos ausblenden</string>
+    <string name="attachment_save_to">In %1$s speichern</string>
+    <string name="attachment_save_to_named">%1$s in einer Verbindung speichern</string>
+    <string name="attachment_saved_to">In %1$s gespeichert.</string>
+    <string name="attachment_save_to_failed">Konnte dort nicht gespeichert werden.</string>
 </resources>

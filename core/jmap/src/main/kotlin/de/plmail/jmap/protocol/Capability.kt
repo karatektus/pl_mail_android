@@ -104,6 +104,13 @@ object Capability {
     const val REMOTE_IMAGES = "urn:plmail:params:jmap:remoteimages"
 
     /**
+     * Saving an attachment to one of the user's connections (#24, pl_mail#936): `Integration/get`
+     * and `Integration/upload`, at the top of the Session. The server uploads; absent, the reader
+     * offers no "Save to".
+     */
+    const val INTEGRATIONS = "urn:plmail:params:jmap:integrations"
+
+    /**
      * The reader's unified inboxes (pl_mail#265): `UnifiedInbox/get` and `/changes`. Advertised at
      * the top of the Session, with the `icons` an inbox can wear, and on every account. Its absence
      * is a server older than the extension, and the app then draws one inbox over every account.
@@ -163,6 +170,9 @@ object Capability {
 
     /** For `TrustedImageSender/get` and `/set`. Per user too. */
     val USING_REMOTE_IMAGES = listOf(CORE, REMOTE_IMAGES)
+
+    /** For `Integration/get` and `/upload`. */
+    val USING_INTEGRATIONS = listOf(CORE, INTEGRATIONS)
 
     /**
      * For the contacts screen: the RFC's cards and books, and plMail's own duplicates, merge and
