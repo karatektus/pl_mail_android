@@ -15,8 +15,10 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import de.plmail.core.designsystem.AiSparkle
 import de.plmail.core.designsystem.PlMailTheme
 
 /**
@@ -27,7 +29,8 @@ import de.plmail.core.designsystem.PlMailTheme
  * 411dp. The From and To lines under it already say what this screen is, as they do in Gmail, so
  * the words went rather than an action. TalkBack still hears it, as the pane's title.
  *
- * Send is the one action in the accent, so it is found without reading the row.
+ * Send is the one action in the accent, so it is found without reading the row. The writing help,
+ * where the server offers it, comes first, as ✦ in the AI gradient.
  *
  * [encryption] is the lock and the panel anchored to it, null where encryption does not apply;
  * [overflow] is the menu button and whatever it anchors, both owned by the screen.
@@ -45,6 +48,8 @@ internal fun ComposeTopBar(
     windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
     /** What the attach button anchors: the "from this phone or a connection" menu (#176). */
     attachMenu: @Composable () -> Unit = {},
+    /** "Help me write" (#184), null where the server offers no writing help. */
+    onWritingHelp: (() -> Unit)? = null,
 ) {
     val title = stringResource(R.string.compose_title)
 
@@ -61,6 +66,17 @@ internal fun ComposeTopBar(
             }
         },
         actions = {
+            // First among the actions, in the AI gradient: the one control that asks a model.
+            onWritingHelp?.let {
+                val label = stringResource(R.string.compose_ai_label)
+                IconButton(
+                    onClick = it,
+                    modifier = Modifier.semantics { contentDescription = label },
+                ) {
+                    AiSparkle()
+                }
+            }
+
             IconButton(onClick = onInsertImage) {
                 Icon(
                     imageVector = Icons.Outlined.Image,

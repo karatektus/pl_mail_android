@@ -59,7 +59,8 @@ class ComposerScreenshotTest {
     @get:Rule val compose = createComposeRule()
 
     /**
-     * The bar in German on a 360dp phone, with the lock: the narrowest case there is.
+     * The bar in German on a 360dp phone, with the lock and the writing help's ✦ (#184): the
+     * narrowest case there is.
      *
      * It is here because it broke. The title "Neue Nachricht" shared the row with five actions and
      * wrapped onto three lines; now there is no title on screen, and every action keeps its place.
@@ -84,6 +85,7 @@ class ComposerScreenshotTest {
                     }
                 },
                 windowInsets = WindowInsets(0),
+                onWritingHelp = {},
             )
         }
     }
