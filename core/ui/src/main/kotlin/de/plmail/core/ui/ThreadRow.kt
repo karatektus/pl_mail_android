@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -212,6 +213,28 @@ fun ThreadRow(
         )
     }
 }
+
+/**
+ * A row Paging has not loaded yet: the list's background at exactly a row's height (#194).
+ *
+ * The list pages with placeholders, so a fling can reach rows that are still being read from disk.
+ * Drawing nothing there gave each of them no height, and a fling crossed hundreds of them in one
+ * frame. An empty [ThreadRow] drawn invisible is the row's own height under every density and text
+ * size, with nothing to keep in step by hand.
+ */
+@Composable
+fun ThreadRowPlaceholder(modifier: Modifier = Modifier) {
+    Box(modifier.clearAndSetSemantics {}) {
+        ThreadRow(
+            thread = PLACEHOLDER_THREAD,
+            onClick = {},
+            modifier = Modifier.alpha(0f),
+        )
+    }
+}
+
+private val PLACEHOLDER_THREAD =
+    ThreadEntity(uid = "", accountKey = "", threadId = "", participantsSummary = " ", snippet = " ")
 
 /**
  * The row proper, inside the list's own density.
