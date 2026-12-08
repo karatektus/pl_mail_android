@@ -590,14 +590,7 @@ constructor(
         )
     }
 
-    private fun pagingConfig(pageSize: Int) =
-        PagingConfig(
-            pageSize = pageSize,
-            // Room's PagingSource reads from disk, so a generous
-            // prefetch costs a query rather than a round trip.
-            prefetchDistance = pageSize,
-            enablePlaceholders = false,
-        )
+    private fun pagingConfig(pageSize: Int) = feedPagingConfig(pageSize)
 
     /**
      * Brings account names, label bindings and identities up to date, behind a list already drawn.
@@ -766,12 +759,7 @@ constructor(
      */
     private fun cachedOnly(feedId: String, pageSize: Int): Flow<PagingData<ThreadEntity>> =
         Pager(
-                config =
-                    PagingConfig(
-                        pageSize = pageSize,
-                        prefetchDistance = pageSize,
-                        enablePlaceholders = false,
-                    ),
+                config = feedPagingConfig(pageSize),
                 pagingSourceFactory = { database.feed().pagingSource(feedId) },
             )
             .flow
@@ -793,6 +781,22 @@ constructor(
         const val DIRECTORY_REFRESH_INTERVAL = 60_000L
     }
 }
+
+/**
+ * How every list pages the feed table.
+ *
+ * Room's PagingSource reads from disk, so a generous prefetch costs a query rather than a round
+ * trip.
+ *
+ * Placeholders on, because a list is reloaded far more often than it looks (#194). Any write to the
+ * tables the feed query reads invalidates it: a page the mediator stored, a sync, the conversations
+ * on screen downloaded once the list comes to rest. Without placeholders a reload hands the screen
+ * only the window it re-read, starting at index 0, so a list resting at row 300 found that row near
+ * the top of 75 and lost its place, which looked like a jump back to newer mail. With them Room
+ * counts the whole list and every row keeps its index across a reload.
+ */
+internal fun feedPagingConfig(pageSize: Int) =
+    PagingConfig(pageSize = pageSize, prefetchDistance = pageSize, enablePlaceholders = true)
 
 private suspend fun <T> kotlinx.coroutines.flow.FlowCollector<T>.emitAll(source: Flow<T>) {
     source.collect { emit(it) }

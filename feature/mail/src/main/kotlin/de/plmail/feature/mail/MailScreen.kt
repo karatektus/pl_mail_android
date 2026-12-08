@@ -87,6 +87,7 @@ import de.plmail.core.designsystem.PlMailBanner
 import de.plmail.core.designsystem.PlMailDivider
 import de.plmail.core.designsystem.PlMailEmptyState
 import de.plmail.core.designsystem.PlMailTheme
+import de.plmail.core.ui.ThreadRowPlaceholder
 import de.plmail.core.ui.rowLabelSlots
 import java.time.Instant
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -812,6 +813,14 @@ internal fun ThreadList(
                     // under the final row, with nothing beneath it, is what made an
                     // inbox of four messages look truncated rather than short. The
                     // line implies another row is coming and then none does.
+                    if (index < threads.itemCount - 1) {
+                        PlMailDivider(startIndent = ROW_TEXT_INSET)
+                    }
+                } else {
+                    // Not read from disk yet (#194). A row's height, divider
+                    // included, so a fling over it travels as far as over the
+                    // row that replaces it.
+                    ThreadRowPlaceholder()
                     if (index < threads.itemCount - 1) {
                         PlMailDivider(startIndent = ROW_TEXT_INSET)
                     }
