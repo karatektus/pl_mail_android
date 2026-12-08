@@ -1,0 +1,1 @@
+Long lists keep their place: scrolling far down a list such as the Archive and stopping no longer jumps back to much newer mail.
