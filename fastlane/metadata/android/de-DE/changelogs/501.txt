@@ -1,0 +1,1 @@
+Lange Listen behalten ihre Position: Wer in einer Liste wie dem Archiv weit nach unten scrollt und anhält, springt nicht mehr zu viel neueren E-Mails zurück.
