@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="onboarding_title">Mit deinem Server verbinden</string>
-    <string name="onboarding_intro">plMail läuft auf einem Server, den du selbst betreibst. Gib seine Adresse ein oder scanne den Code aus Einstellungen → App-Passwörter.</string>
+    <string name="onboarding_intro">plMail läuft auf einem Server, den du selbst betreibst. Gib seine Adresse ein und melde dich mit dem Browser an, oder scanne den Code aus Einstellungen → App-Passwörter.</string>
 
     <string name="onboarding_address_label">Serveradresse</string>
     <string name="onboarding_address_hint">nas.local</string>
     <string name="onboarding_password_label">App-Passwort</string>
     <string name="onboarding_password_hint">plmail_…</string>
     <string name="onboarding_connect">Verbinden</string>
+    <string name="onboarding_browser">Mit dem Browser anmelden</string>
     <string name="onboarding_scan">Code scannen</string>
+    <string name="onboarding_error_no_browser">Kein Browser auf diesem Telefon konnte die Anmeldeseite öffnen. Scanne stattdessen den Code oder füge ein App-Passwort ein.</string>
 
     <string name="scanner_hint">Richte die Kamera auf den Code aus Einstellungen \u2192 App-Passw\u00f6rter.</string>
     <string name="scanner_enter_manually">Stattdessen Adresse eingeben</string>

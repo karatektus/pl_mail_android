@@ -3,6 +3,7 @@ package de.plmail.feature.onboarding
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.lifecycle.SavedStateHandle
 import de.plmail.core.data.ServerConnector
 import de.plmail.core.data.TransportFactory
 import de.plmail.core.datastore.CredentialStore
@@ -12,6 +13,7 @@ import de.plmail.core.datastore.SecretCipher
 import de.plmail.crypto.Purposes
 import de.plmail.crypto.UserKey
 import de.plmail.crypto.Wrapping
+import de.plmail.jmap.client.BrowserSignIn
 import de.plmail.jmap.client.HttpResponse
 import de.plmail.jmap.client.JmapTransport
 import de.plmail.jmap.client.KeyFingerprint
@@ -25,6 +27,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
@@ -249,6 +252,88 @@ class OnboardingViewModelTest {
         assertNull(store.connection.first())
     }
 
+    // ---------------------------------------------------- browser sign-in (#187)
+
+    @Test
+    fun `signing in through the browser needs only an address and opens the server's page`() =
+        runTest {
+            val viewModel = viewModel {
+                error("Nothing is sent before the browser hands a code back.")
+            }
+
+            viewModel.signInWithBrowser()
+            assertNull(viewModel.state.value.browserUrl)
+
+            viewModel.addressChanged("https://nas.local")
+            assertTrue(viewModel.state.value.canUseBrowser)
+            viewModel.signInWithBrowser()
+
+            val url = assertNotNull(viewModel.state.value.browserUrl)
+            assertTrue(
+                url.startsWith("https://nas.local/device/connect?name=Pixel&challenge="),
+                url,
+            )
+
+            viewModel.browserOpened()
+            assertNull(viewModel.state.value.browserUrl)
+        }
+
+    @Test
+    fun `the code the browser hands back is redeemed with the secret, even after the process died`() =
+        runTest {
+            val saved = SavedStateHandle()
+            val bodies = mutableListOf<String>()
+            val transport = { _: KeyFingerprint? ->
+                JmapTransport { request ->
+                    val body =
+                        if (request.url.endsWith("/device/pair")) {
+                            bodies += request.body!!.decodeToString()
+                            """{"secret":"$secret","username":"someone@example.com"}"""
+                        } else {
+                            sessionJson
+                        }
+
+                    HttpResponse(200, emptyMap(), body.encodeToByteArray())
+                }
+            }
+
+            val before = viewModel(saved, transport)
+            before.addressChanged("https://nas.local")
+            before.signInWithBrowser()
+            val challenge =
+                assertNotNull(before.state.value.browserUrl).substringAfter("challenge=")
+
+            // The browser was in front long enough for the system to stop the
+            // app; the link comes back to a new view model over the same state.
+            val after = viewModel(saved, transport)
+            after.invitationReceived("plmail://pair?host=https%3A%2F%2Fnas.local&code=abc")
+            advanceUntilIdle()
+
+            assertIs<OnboardingStep.Confirm>(after.state.value.step)
+
+            val verifier =
+                Regex("\"verifier\":\"([^\"]+)\"").find(bodies.single())?.groupValues?.get(1)
+            assertEquals(challenge, BrowserSignIn.challenge(assertNotNull(verifier)))
+        }
+
+    @Test
+    fun `a phone without a browser says so and keeps no secret for a code that cannot come`() =
+        runTest {
+            val saved = SavedStateHandle()
+            val viewModel = viewModel(saved) { error("unused") }
+
+            viewModel.addressChanged("https://nas.local")
+            viewModel.signInWithBrowser()
+            viewModel.browserUnavailable()
+
+            assertTrue(viewModel.state.value.noBrowser)
+            assertNull(viewModel.state.value.browserUrl)
+            assertTrue(saved.keys().isEmpty())
+
+            viewModel.addressChanged("https://other.local")
+            assertFalse(viewModel.state.value.noBrowser)
+        }
+
     // ---------------------------------------------------- keys through pairing (#9)
 
     @Test
@@ -426,11 +511,15 @@ class OnboardingViewModelTest {
         throw JmapError.UntrustedCertificate("nas.local", fingerprint.hex)
     }
 
-    private fun viewModel(transport: (KeyFingerprint?) -> JmapTransport): OnboardingViewModel =
+    private fun viewModel(
+        saved: SavedStateHandle = SavedStateHandle(),
+        transport: (KeyFingerprint?) -> JmapTransport,
+    ): OnboardingViewModel =
         OnboardingViewModel(
             connector = ServerConnector(factory(transport), deviceName = "Pixel"),
             credentials = store,
             keys = vault,
+            saved = saved,
         )
 
     /**

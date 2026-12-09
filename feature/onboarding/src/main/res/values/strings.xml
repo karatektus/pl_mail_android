@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="onboarding_title">Connect to your server</string>
-    <string name="onboarding_intro">plMail runs on a server you host. Enter its address, or scan the code from Settings → App passwords.</string>
+    <string name="onboarding_intro">plMail runs on a server you host. Enter its address and sign in with your browser, or scan the code from Settings → App passwords.</string>
 
     <string name="onboarding_address_label">Server address</string>
     <string name="onboarding_address_hint">nas.local</string>
     <string name="onboarding_password_label">App password</string>
     <string name="onboarding_password_hint">plmail_…</string>
     <string name="onboarding_connect">Connect</string>
+    <string name="onboarding_browser">Sign in with your browser</string>
     <string name="onboarding_scan">Scan the code</string>
+    <string name="onboarding_error_no_browser">No browser on this phone could open the sign-in page. Scan the code or paste an app password instead.</string>
 
     <string name="scanner_hint">Point the camera at the code from Settings \u2192 App passwords.</string>
     <string name="scanner_enter_manually">Enter the address instead</string>

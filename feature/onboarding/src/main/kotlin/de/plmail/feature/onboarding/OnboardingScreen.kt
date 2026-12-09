@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -39,10 +40,10 @@ import de.plmail.jmap.protocol.JmapError
 /**
  * The first screen anyone sees.
  *
- * Two routes in, and the QR one is the better path: 71 characters of base16 typed onto a phone
- * keyboard is the worst moment in onboarding. The paste field stays because a code on another
- * screen is not always scannable, and because it is the only route that works when the camera is
- * refused.
+ * Three routes in. Signing in through the browser (#187) needs only the address and works on the
+ * phone alone, with single sign-on too; the QR code needs a second screen; and 71 characters of
+ * base16 typed onto a phone keyboard is the worst moment in onboarding. The paste field stays
+ * because it is the one route that needs neither a browser on the server's side nor a camera.
  *
  * @param onFinished called once a connection has been saved and verified.
  */
@@ -65,6 +66,16 @@ fun OnboardingScreen(
             viewModel.invitationReceived(it)
             onLinkHandled()
         }
+    }
+
+    // Opened from here because only the screen has an Activity to start it
+    // from; consumed at once so a rotation does not open a second tab.
+    val context = LocalContext.current
+    LaunchedEffect(state.browserUrl) {
+        val url = state.browserUrl ?: return@LaunchedEffect
+
+        if (BrowserTab.open(context, url)) viewModel.browserOpened()
+        else viewModel.browserUnavailable()
     }
 
     // Reported through an effect rather than from the button's onClick: the
@@ -92,6 +103,7 @@ fun OnboardingScreen(
     OnboardingScreen(
         state = state,
         onScan = { scanning = true },
+        onBrowser = viewModel::signInWithBrowser,
         onAddressChanged = viewModel::addressChanged,
         onAppPasswordChanged = viewModel::appPasswordChanged,
         onConnect = viewModel::connect,
@@ -107,6 +119,7 @@ fun OnboardingScreen(
 internal fun OnboardingScreen(
     state: OnboardingUiState,
     onScan: () -> Unit,
+    onBrowser: () -> Unit,
     onAddressChanged: (String) -> Unit,
     onAppPasswordChanged: (String) -> Unit,
     onConnect: () -> Unit,
@@ -158,6 +171,25 @@ internal fun OnboardingScreen(
                 }
             }
 
+            if (state.noBrowser) {
+                Text(
+                    text = stringResource(R.string.onboarding_error_no_browser),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = PlMailTheme.colors.danger,
+                )
+            }
+
+            // Right under the address, and above the app password: it needs
+            // nothing else, and works with whatever the person signs in with
+            // on the web.
+            Button(
+                onClick = onBrowser,
+                enabled = state.canUseBrowser,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.onboarding_browser))
+            }
+
             OutlinedTextField(
                 value = state.appPassword,
                 onValueChange = onAppPasswordChanged,
@@ -181,8 +213,7 @@ internal fun OnboardingScreen(
                 )
             }
 
-            // The scan is offered above the fields rather than below them,
-            // because it is the route that avoids typing either of them.
+            // The scan needs no field at all.
             Button(onClick = onScan, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.onboarding_scan))
             }

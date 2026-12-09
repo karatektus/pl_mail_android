@@ -63,8 +63,12 @@ exists for it yet, and declaring a target whose behaviour changes have never bee
 
 Onboarding pairs by scanning a QR code from the server's **Settings → App passwords**, or by
 tapping the `plmail://pair?host=…&code=…` link when the code is already on the device. The QR
-carries a short-lived single-use pairing code, never the app password itself. Pasting an app
-password by hand still works as a fallback.
+carries a short-lived single-use pairing code, never the app password itself. **Sign in with your
+browser** (#187) needs only the address: it opens the server's `/device/connect` page in a Custom
+Tab, the person signs in there as on the web (two-factor and single sign-on included) and confirms,
+and the page hands back the same `plmail://pair` link, whose code only redeems with the PKCE
+verifier the app kept (server v0.5.1, pl_mail#950). Pasting an app password by hand still works as
+a fallback.
 
 For anything automated, use the server's isolated test stack so tests never touch real mail:
 

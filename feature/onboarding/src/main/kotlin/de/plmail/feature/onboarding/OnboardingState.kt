@@ -69,6 +69,13 @@ data class OnboardingUiState(
      * Set when an invitation is driving the flow, so the UI can say pairing rather than sign-in.
      */
     val isPairing: Boolean = false,
+    /**
+     * The browser sign-in page for the screen to open (#187), once; cleared as soon as it has.
+     * State rather than an event so a sign-in started just before a rotation is not lost.
+     */
+    val browserUrl: String? = null,
+    /** Set when no browser on the phone could open [browserUrl]. */
+    val noBrowser: Boolean = false,
 ) {
     val isBusy: Boolean
         get() = step is OnboardingStep.Connecting
@@ -89,6 +96,10 @@ data class OnboardingUiState(
             !isBusy &&
                 parsedAddress != null &&
                 de.plmail.jmap.client.Credential.AppPassword.looksValid(appPassword)
+
+    /** Whether "sign in with your browser" can go anywhere: it needs only an address. */
+    val canUseBrowser: Boolean
+        get() = !isBusy && parsedAddress != null
 
     /** True when the address will carry the credential in clear, so the UI can say so. */
     val warnsAboutCleartext: Boolean

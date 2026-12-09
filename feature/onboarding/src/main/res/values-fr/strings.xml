@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="onboarding_title">Connexion à votre serveur</string>
-    <string name="onboarding_intro">plMail fonctionne avec un serveur que vous hébergez. Saisissez son adresse, ou scannez le code affiché dans Réglages → Mots de passe d’application.</string>
+    <string name="onboarding_intro">plMail fonctionne avec un serveur que vous hébergez. Saisissez son adresse et connectez-vous avec votre navigateur, ou scannez le code affiché dans Réglages → Mots de passe d’application.</string>
     <string name="onboarding_address_label">Adresse du serveur</string>
     <string name="onboarding_address_hint">nas.local</string>
     <string name="onboarding_password_label">Mot de passe d’application</string>
     <string name="onboarding_password_hint">plmail_…</string>
     <string name="onboarding_connect">Se connecter</string>
+    <string name="onboarding_browser">Se connecter avec le navigateur</string>
     <string name="onboarding_scan">Scanner le code</string>
+    <string name="onboarding_error_no_browser">Aucun navigateur de ce téléphone n’a pu ouvrir la page de connexion. Scannez plutôt le code ou collez un mot de passe d’application.</string>
     <string name="scanner_hint">Visez le code affiché dans Réglages → Mots de passe d’application.</string>
     <string name="scanner_enter_manually">Saisir l’adresse à la place</string>
     <string name="scanner_no_camera_permission">Sans l’appareil photo, vous pouvez toujours vous connecter en saisissant l’adresse de votre serveur et un mot de passe d’application.</string>

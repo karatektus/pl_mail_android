@@ -4,6 +4,7 @@ import de.plmail.crypto.PairingBundle
 import de.plmail.crypto.Purposes
 import de.plmail.crypto.UserKey
 import de.plmail.crypto.WrappingException
+import de.plmail.jmap.client.BrowserSignIn
 import de.plmail.jmap.client.Credential
 import de.plmail.jmap.client.DevicePairingClient
 import de.plmail.jmap.client.JmapClient
@@ -134,6 +135,13 @@ class ServerConnector(
                 VerifiedServer(address, credential, pinned, client.session())
             )
         }
+
+    /**
+     * Starts signing in at [address] through the browser (#187), naming this device on the server's
+     * page as pairing names it in the app-password list.
+     */
+    fun browserSignIn(address: ServerAddress): BrowserSignIn =
+        BrowserSignIn.start(address, deviceName)
 
     /**
      * Redeems a scanned or tapped invitation, then verifies what it produced.
