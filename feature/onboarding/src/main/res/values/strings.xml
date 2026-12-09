@@ -1,15 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="onboarding_title">Connect to your server</string>
-    <string name="onboarding_intro">plMail runs on a server you host. Enter its address and sign in with your browser, or scan the code from Settings → App passwords.</string>
+    <string name="onboarding_intro">Enter your server\'s address and sign in the way you do on the web.</string>
 
     <string name="onboarding_address_label">Server address</string>
     <string name="onboarding_address_hint">nas.local</string>
     <string name="onboarding_password_label">App password</string>
     <string name="onboarding_password_hint">plmail_…</string>
     <string name="onboarding_connect">Connect</string>
+    <string name="onboarding_browser_hint">Password, two-factor or single sign-on</string>
+    <string name="onboarding_other_ways">Other ways to connect</string>
+    <string name="onboarding_scan_body">From Settings → App passwords on the web</string>
+    <string name="onboarding_password_way">Use an app password</string>
+    <string name="onboarding_password_way_body">Paste one you made on the web</string>
+    <string name="onboarding_password_sheet_body">Make one under Settings → App passwords on the web, then paste it here.</string>
     <string name="onboarding_browser">Sign in with your browser</string>
-    <string name="onboarding_scan">Scan the code</string>
+    <string name="onboarding_scan">Scan a pairing code</string>
     <string name="onboarding_error_no_browser">No browser on this phone could open the sign-in page. Scan the code or paste an app password instead.</string>
 
     <string name="scanner_hint">Point the camera at the code from Settings \u2192 App passwords.</string>

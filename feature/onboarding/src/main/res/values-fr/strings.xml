@@ -1,14 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="onboarding_title">Connexion à votre serveur</string>
-    <string name="onboarding_intro">plMail fonctionne avec un serveur que vous hébergez. Saisissez son adresse et connectez-vous avec votre navigateur, ou scannez le code affiché dans Réglages → Mots de passe d’application.</string>
+    <string name="onboarding_intro">Saisissez l’adresse de votre serveur et connectez-vous comme sur le web.</string>
     <string name="onboarding_address_label">Adresse du serveur</string>
     <string name="onboarding_address_hint">nas.local</string>
     <string name="onboarding_password_label">Mot de passe d’application</string>
     <string name="onboarding_password_hint">plmail_…</string>
     <string name="onboarding_connect">Se connecter</string>
+    <string name="onboarding_browser_hint">Mot de passe, double authentification ou authentification unique</string>
+    <string name="onboarding_other_ways">Autres façons de se connecter</string>
+    <string name="onboarding_scan_body">Depuis Réglages → Mots de passe d’application sur le web</string>
+    <string name="onboarding_password_way">Utiliser un mot de passe d’application</string>
+    <string name="onboarding_password_way_body">Collez-en un créé sur le web</string>
+    <string name="onboarding_password_sheet_body">Créez-en un dans Réglages → Mots de passe d’application sur le web, puis collez-le ici.</string>
     <string name="onboarding_browser">Se connecter avec le navigateur</string>
-    <string name="onboarding_scan">Scanner le code</string>
+    <string name="onboarding_scan">Scanner un code d’association</string>
     <string name="onboarding_error_no_browser">Aucun navigateur de ce téléphone n’a pu ouvrir la page de connexion. Scannez plutôt le code ou collez un mot de passe d’application.</string>
     <string name="scanner_hint">Visez le code affiché dans Réglages → Mots de passe d’application.</string>
     <string name="scanner_enter_manually">Saisir l’adresse à la place</string>
