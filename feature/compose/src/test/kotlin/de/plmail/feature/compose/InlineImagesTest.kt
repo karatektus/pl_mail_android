@@ -43,6 +43,27 @@ class InlineImagesTest {
         assertTrue(carried.single().isInline)
     }
 
+    /** #199: Apple Mail's files are `inline` with no Content-ID, and a forward must carry them. */
+    @Test
+    fun `a forward carries every file the body does not show`() {
+        val parts =
+            listOf(
+                part("shown", inline = true),
+                part("file", inline = false),
+                EmailBodyPart(
+                    partId = "apple",
+                    blobId = BlobId("b-apple"),
+                    type = "application/pdf",
+                    name = "scan.pdf",
+                    disposition = "inline",
+                ),
+            )
+
+        val carried = parts.toStagedAttachments("<p><img src=\"cid:shown\"></p>")
+
+        assertEquals(listOf("b-file", "b-apple"), carried.map { it.blobId })
+    }
+
     private fun part(id: String, inline: Boolean) =
         EmailBodyPart(
             partId = id,

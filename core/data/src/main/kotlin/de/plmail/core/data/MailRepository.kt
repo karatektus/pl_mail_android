@@ -14,6 +14,7 @@ import de.plmail.jmap.mail.Email
 import de.plmail.jmap.mail.Identity
 import de.plmail.jmap.mail.MailThread
 import de.plmail.jmap.mail.Mailbox
+import de.plmail.jmap.mail.isShownInBody
 import de.plmail.jmap.protocol.Session
 import de.plmail.jmap.protocol.ThreadId
 import javax.inject.Inject
@@ -393,13 +394,19 @@ class MailRepository @Inject constructor(private val database: PlMailDatabase) {
     /**
      * The parts one message carries, as the reader lists them.
      *
-     * Inline parts are dropped: a `cid:` image is *in* the message the user is reading, and listing
-     * it underneath as a file to download would put a row named `image001.png` under every mail
-     * anybody sent from Outlook. The signature logo is not an attachment, whatever the MIME
-     * structure says.
+     * Parts the body shows are dropped: a `cid:` image is *in* the message the user is reading, and
+     * listing it underneath as a file to download would put a row named `image001.png` under every
+     * mail anybody sent from Outlook. The signature logo is not an attachment, whatever the MIME
+     * structure says. Whether the body shows a part is decided against the body itself, not by the
+     * part's disposition alone — see [isShownInBody] for why (#199).
      */
-    suspend fun attachments(emailUid: String): List<AttachmentEntity> =
-        database.emails().attachments(emailUid).filterNot { it.isInline }
+    suspend fun attachments(emailUid: String): List<AttachmentEntity> {
+        val html = database.emails().body(emailUid)?.htmlBody
+
+        return database.emails().attachments(emailUid).filterNot {
+            isShownInBody(it.cid, it.type, it.name, it.isInline, html)
+        }
+    }
 
     /**
      * Stores the Email state a page was read at.

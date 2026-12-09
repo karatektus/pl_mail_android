@@ -1383,7 +1383,9 @@ constructor(
                             // come from what was decrypted.
                             attachments =
                                 (decrypted?.attachments?.map(compose::outgoingAttachment)
-                                    ?: original.attachments.toStagedAttachments()) +
+                                    ?: original.attachments.toStagedAttachments(
+                                        original.htmlContent
+                                    )) +
                                     // And the images its text shows (#153).
                                     original.attachments.inlineImagesIn(composed.quotedHtml),
                         )
@@ -1805,10 +1807,15 @@ internal fun ComposeDraft.outgoing(signatureHtml: String, quotedHtml: String): C
         )
         .withQuote(quotedHtml)
 
-private fun List<de.plmail.jmap.mail.EmailBodyPart>.toStagedAttachments(): List<StagedAttachment> =
-    filterNot {
-        it.isInline
-    }
+/**
+ * The files of a message whose HTML is [html], as a forward carries them: every part the body does
+ * not show, Apple Mail's `inline` files without a Content-ID among them (#199).
+ */
+internal fun List<de.plmail.jmap.mail.EmailBodyPart>.toStagedAttachments(
+    html: String?
+): List<StagedAttachment> = filterNot {
+    it.isShownIn(html)
+}
     .mapNotNull { part ->
         val blobId = part.blobId?.value ?: return@mapNotNull null
 
