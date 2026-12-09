@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -178,9 +177,18 @@ fun ReaderScreen(
     val listState = rememberLazyListState()
     // The conversation with its middle folded (#138). The list walks these,
     // not the messages, so a message's item is its place among them.
+    // Folded in conversation order and only then turned round, so newest first
+    // folds the same middle and expands the same messages (#192).
+    val order by viewModel.newestFirst.collectAsStateWithLifecycle()
+    val newestFirst = order == true
     val entries =
-        remember(state.messages, state.openFolds) { state.messages.folded(state.openFolds) }
-    val firstUnread = state.firstUnread
+        remember(state.messages, state.openFolds, newestFirst) {
+            state.messages.folded(state.openFolds).drawn(newestFirst)
+        }
+    // Newest first opens at the top, where the newest messages are: starting
+    // at the oldest unread one would scroll past the newer ones above it. Not
+    // before the order is known, or the list would jump for the old one.
+    val firstUnread = state.firstUnread.takeIf { order == false }
     LaunchedEffect(firstUnread) {
         val at = entries.indexOfFirst { entry ->
             entry is FoldSegment.Shown &&
@@ -387,7 +395,7 @@ fun ReaderScreen(
                         is FoldSegment.Folded ->
                             item(key = entry.foldKey) {
                                 FoldCard(
-                                    messages = entry.items,
+                                    messages = entry.drawn(newestFirst),
                                     onOpen = { viewModel.openFold(entry.foldKey) },
                                 )
                             }

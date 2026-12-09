@@ -142,6 +142,7 @@ fun AppearanceScreen(onBack: () -> Unit, viewModel: AppearanceViewModel = hiltVi
             Surfaces(appearance, viewModel)
             Typography(appearance, onChoose = viewModel::choose, onScale = viewModel::setFontScale)
             MailList(appearance, viewModel)
+            Reading()
             Accessibility(
                 appearance = appearance,
                 onReduceTransparency = viewModel::setReduceTransparency,
@@ -712,6 +713,44 @@ private fun MailList(appearance: PlMailAppearance, viewModel: AppearanceViewMode
             isOn = list.accountCorner,
             onChange = viewModel::setAccountCorner,
         )
+    }
+}
+
+/**
+ * Which way round an open conversation is drawn (#192), as the web's Settings → Reading & writing →
+ * Reading → Conversation order offers it (pl_mail#976). This phone's own: see
+ * [ConversationOrderViewModel].
+ */
+@Composable
+private fun Reading(viewModel: ConversationOrderViewModel = hiltViewModel()) {
+    val newestFirst by viewModel.newestFirst.collectAsStateWithLifecycle()
+
+    Section(stringResource(R.string.appearance_reading)) {
+        Column(verticalArrangement = Arrangement.spacedBy(PlMailTheme.spacing.tiny)) {
+            Text(
+                text = stringResource(R.string.appearance_conversation_order),
+                style = MaterialTheme.typography.bodyMedium,
+                color = PlMailTheme.colors.inkSoft,
+            )
+
+            Choices(
+                options = listOf(false, true),
+                chosen = newestFirst,
+                label = {
+                    stringResource(
+                        if (it) R.string.appearance_newest_first
+                        else R.string.appearance_oldest_first
+                    )
+                },
+                onChoose = viewModel::setNewestFirst,
+            )
+
+            Text(
+                text = stringResource(R.string.appearance_conversation_order_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = PlMailTheme.colors.inkMuted,
+            )
+        }
     }
 }
 

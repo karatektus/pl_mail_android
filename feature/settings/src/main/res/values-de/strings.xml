@@ -136,6 +136,11 @@
     <string name="appearance_font_scale_body">Wirkt zusätzlich zur Textgröße Ihres Geräts, beide multiplizieren sich also. Für wirklich große Schrift ist die Geräteeinstellung die richtige.</string>
 
     <string name="appearance_list">Mailliste</string>
+    <string name="appearance_reading">Lesen</string>
+    <string name="appearance_conversation_order">Reihenfolge im Gespräch</string>
+    <string name="appearance_oldest_first">Älteste zuerst</string>
+    <string name="appearance_newest_first">Neueste zuerst</string>
+    <string name="appearance_conversation_order_body">Welche Nachricht eines geöffneten Gesprächs oben steht, nur auf diesem Gerät. Antworten und Weiterleiten beziehen sich weiterhin auf die neueste Nachricht.</string>
     <string name="appearance_list_avatars">Avatare zeigen</string>
     <string name="appearance_list_avatars_body">Der farbige Kreis mit dem Anfangsbuchstaben des Absenders. Ausgeschaltet gewinnt der Betreff die Breite zurück.</string>
     <string name="appearance_preview_lines">Vorschau</string>
