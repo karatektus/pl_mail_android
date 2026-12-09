@@ -30,8 +30,15 @@ data class PairingInvitation(
      * the keys and the key to them at once.
      */
     val transferKey: String? = null,
+    /**
+     * The secret behind the challenge a browser sign-in opened the server's page with
+     * ([BrowserSignIn]), or null for a code from a QR scan. Never part of the URI: the app kept it,
+     * and attaches it to the invitation the browser handed back. The server refuses a code from
+     * that page without it, and ignores it for any other code.
+     */
+    val verifier: String? = null,
 ) {
-    /** The code and the transfer key are secrets; neither has any business in a log line. */
+    /** The code, the transfer key and the verifier are secrets; none belongs in a log line. */
     override fun toString(): String =
         "PairingInvitation($address, …${if (transferKey != null) ", with keys" else ""})"
 }
@@ -171,7 +178,11 @@ class DevicePairingClient(
         val body =
             json.encodeToString(
                 PairRequest.serializer(),
-                PairRequest(code = invitation.code, deviceName = deviceName),
+                PairRequest(
+                    code = invitation.code,
+                    deviceName = deviceName,
+                    verifier = invitation.verifier,
+                ),
             )
 
         val url = invitation.address.origin + invitation.address.pathPrefix + PATH
@@ -258,8 +269,13 @@ class DevicePairingClient(
     }
 }
 
+/** [verifier] is left out when null, as Json leaves out defaults: a QR code has none to send. */
 @Serializable
-private data class PairRequest(val code: String, @SerialName("deviceName") val deviceName: String)
+private data class PairRequest(
+    val code: String,
+    @SerialName("deviceName") val deviceName: String,
+    val verifier: String? = null,
+)
 
 @Serializable
 private data class PairResponse(

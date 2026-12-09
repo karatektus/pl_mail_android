@@ -1,5 +1,6 @@
 package de.plmail.feature.onboarding
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -37,6 +38,7 @@ constructor(
     private val connector: ServerConnector,
     private val credentials: CredentialStore,
     private val keys: KeyVault,
+    private val saved: SavedStateHandle,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(OnboardingUiState())
@@ -51,6 +53,7 @@ constructor(
         _state.update {
             it.copy(
                 address = text,
+                noBrowser = false,
                 // Cleared rather than recomputed: the previous failure was
                 // about the previous address, and leaving it under a field the
                 // user is actively fixing reads as though the new text is
@@ -85,6 +88,36 @@ constructor(
     }
 
     /**
+     * Signs in through the browser (#187): asks the screen to open the server's sign-in page, which
+     * hands a pairing code back through the deep link once the person has signed in and confirmed.
+     *
+     * The verifier is kept in [saved] rather than a field: the browser is in front while the person
+     * signs in — long enough, with a password manager and a second factor, for the system to stop
+     * this process — and without it the code that comes back cannot be redeemed.
+     */
+    fun signInWithBrowser() {
+        val current = _state.value
+        val address = current.parsedAddress ?: return
+        if (current.isBusy) return
+
+        val signIn = connector.browserSignIn(address)
+
+        saved[PENDING_VERIFIER] = signIn.verifier
+        _state.update { it.copy(browserUrl = signIn.url, noBrowser = false, failure = null) }
+    }
+
+    /** The screen has handed [OnboardingUiState.browserUrl] to a browser. */
+    fun browserOpened() {
+        _state.update { it.copy(browserUrl = null) }
+    }
+
+    /** No browser could open the page; nothing will come back for the verifier to redeem. */
+    fun browserUnavailable() {
+        saved.remove<String>(PENDING_VERIFIER)
+        _state.update { it.copy(browserUrl = null, noBrowser = true) }
+    }
+
+    /**
      * Takes a `plmail://pair?…` URI, from the camera or from a tapped link.
      *
      * Silently ignores anything that is not one. The deep link is the app's entry point for the
@@ -107,7 +140,13 @@ constructor(
      * again is a second place for the two to disagree.
      */
     fun invitationScanned(scanned: PairingInvitation) {
-        invitation = scanned
+        // The code a browser sign-in hands back is refused without the
+        // verifier this app made for it. Attached to whatever invitation comes
+        // next, since nothing in the link says where it came from: a QR code's
+        // code ignores it, and it is good for one code either way.
+        val verifier = saved.remove<String>(PENDING_VERIFIER)
+
+        invitation = if (verifier != null) scanned.copy(verifier = verifier) else scanned
         _state.update {
             it.copy(
                 address = scanned.address.display,
@@ -207,6 +246,10 @@ constructor(
     /** Backs out of the confirmation without saving, e.g. it was the wrong one of two boxes. */
     fun cancelConfirmation() {
         _state.update { it.copy(step = OnboardingStep.Entry) }
+    }
+
+    private companion object {
+        const val PENDING_VERIFIER = "browserSignInVerifier"
     }
 
     private fun OnboardingUiState.reduce(outcome: ConnectionAttempt): OnboardingUiState =
