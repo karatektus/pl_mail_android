@@ -1,45 +1,67 @@
 package de.plmail.feature.search
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.NorthWest
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
@@ -48,6 +70,9 @@ import de.plmail.core.data.SkipReason
 import de.plmail.core.database.StoreKey
 import de.plmail.core.designsystem.PlMailDivider
 import de.plmail.core.designsystem.PlMailTheme
+import de.plmail.jmap.mail.EmailAddress
+import de.plmail.jmap.mail.MailboxRole
+import de.plmail.jmap.search.SearchQuery
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -56,9 +81,14 @@ import java.time.format.FormatStyle
 /**
  * Search.
  *
- * The query language is Gmail's, parsed on this device and compiled to a JMAP filter — so the chips
- * are not a second way to search but a *readout* of the string, updating as it is typed. Someone
- * who learns the syntax and someone who never does are using the same feature.
+ * The query language is Gmail's, parsed on this device and compiled to a JMAP filter. The chip row
+ * under the field (#205) is two things at once: a way to write the common operators without knowing
+ * them, and a readout of the string — a chip is on because the *query* asks for it, whether it was
+ * tapped or typed. Someone who learns the syntax and someone who never does are using the same
+ * feature, and the string is still the only thing that is searched.
+ *
+ * Three states below the chips: nothing typed shows the recent searches; a query being typed shows
+ * ways to finish it (the query itself, people, earlier searches); a query asked shows results.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,6 +106,15 @@ fun SearchScreen(
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
 
+    // The field keeps its own cursor; the view model only knows the text. A
+    // query written by a chip or a suggestion arrives as new text, and the
+    // cursor goes to its end so typing carries on after it -- `from:` is
+    // written precisely so a name can be typed into it.
+    var field by remember { mutableStateOf(TextFieldValue(state.query)) }
+    if (field.text != state.query) {
+        field = TextFieldValue(state.query, TextRange(state.query.length))
+    }
+
     // The keyboard opens with the screen: arriving at search and having to tap
     // the box is a wasted step, and this screen has exactly one purpose.
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -88,53 +127,36 @@ fun SearchScreen(
         if (isSettled && results.itemCount == 0) viewModel.onEmptyResults()
     }
 
+    val leave = {
+        viewModel.onLeave()
+        onBack()
+    }
+
     Scaffold(
         modifier = modifier,
+        containerColor = PlMailTheme.colors.surface,
         topBar = {
             TopAppBar(
                 title = {
-                    TextField(
-                        value = state.query,
-                        onValueChange = viewModel::onQueryChanged,
-                        modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                        placeholder = { Text(stringResource(R.string.search_placeholder)) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions =
-                            KeyboardActions(
-                                onSearch = {
-                                    viewModel.onSubmit()
-                                    keyboard?.hide()
-                                }
-                            ),
-                        trailingIcon = {
-                            if (state.query.isNotEmpty()) {
-                                IconButton(onClick = { viewModel.onQueryChanged("") }) {
-                                    Icon(
-                                        Icons.Default.Close,
-                                        contentDescription = stringResource(R.string.search_clear),
-                                    )
-                                }
-                            }
+                    SearchField(
+                        value = field,
+                        onValueChange = { next ->
+                            field = next
+                            if (next.text != state.query) viewModel.onQueryTyped(next.text)
                         },
-                        colors =
-                            TextFieldDefaults.colors(
-                                // The field *is* the app bar; its own container
-                                // and indicator would draw a box inside a box.
-                                focusedContainerColor = Color.Transparent,
-                                unfocusedContainerColor = Color.Transparent,
-                                focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent,
-                            ),
+                        onSearch = {
+                            viewModel.onSubmit()
+                            keyboard?.hide()
+                        },
+                        onClear = {
+                            viewModel.onQueryTyped("")
+                            focus.requestFocus()
+                        },
+                        modifier = Modifier.focusRequester(focus),
                     )
                 },
                 navigationIcon = {
-                    IconButton(
-                        onClick = {
-                            viewModel.onLeave()
-                            onBack()
-                        }
-                    ) {
+                    IconButton(onClick = leave) {
                         Icon(
                             Icons.AutoMirrored.Default.ArrowBack,
                             contentDescription = stringResource(R.string.search_back),
@@ -145,43 +167,64 @@ fun SearchScreen(
         },
     ) { padding ->
         Column(modifier = Modifier.padding(padding).fillMaxSize()) {
-            QueryChips(state)
+            FilterChipRow(
+                query = state.parsed,
+                onTap = { filter ->
+                    viewModel.onFilterTapped(filter)
+                    if (filter == QuickFilter.FROM) focus.requestFocus()
+                },
+                onRemove = viewModel::onFilterRemoved,
+                onRemoveOperator = viewModel::onOperatorRemoved,
+                onDate = viewModel::onDateChosen,
+                onFolder = viewModel::onFolderChosen,
+            )
 
-            skipped.forEach { account ->
-                if (account.reason == SkipReason.NoSuchMailbox) {
-                    Text(
-                        text =
-                            stringResource(
-                                R.string.search_account_lacks_mailbox,
-                                account.accountKey.substringAfterLast('/'),
-                            ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = PlMailTheme.colors.inkMuted,
-                        modifier =
-                            Modifier.padding(
-                                horizontal = PlMailTheme.spacing.gutter,
-                                vertical = PlMailTheme.spacing.tiny,
-                            ),
-                    )
-                }
-            }
+            PlMailDivider()
+
+            Notes(
+                state = state,
+                skipped =
+                    skipped.filter { it.reason == SkipReason.NoSuchMailbox }.map { it.accountKey },
+            )
 
             when {
+                state.query.isBlank() ->
+                    RecentSearches(
+                        recent = state.recent,
+                        onChoose = viewModel::onRecentChosen,
+                        onForget = viewModel::onForgetRecent,
+                        onClearAll = viewModel::onClearRecents,
+                    )
+
+                state.isEditing ->
+                    Suggestions(
+                        query = state.query,
+                        people = state.people,
+                        recent = state.matchingRecent,
+                        onSearch = {
+                            viewModel.onSubmit()
+                            keyboard?.hide()
+                        },
+                        onPerson = viewModel::onPersonChosen,
+                        onRecent = viewModel::onRecentChosen,
+                        onEditRecent = viewModel::onQueryTyped,
+                    )
+
                 results.loadState.refresh is LoadState.Loading ->
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator()
                     }
 
                 results.itemCount == 0 ->
-                    EmptyState(
-                        state = state,
-                        onRecentChosen = viewModel::onRecentChosen,
-                        onForgetRecent = viewModel::onForgetRecent,
-                    )
+                    if (state.emptyReason == EmptyReason.NoMatches) {
+                        Text(
+                            text = stringResource(R.string.search_empty_no_matches),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = PlMailTheme.colors.inkMuted,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(PlMailTheme.spacing.xLarge),
+                        )
+                    }
 
                 else ->
                     LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -200,8 +243,6 @@ fun SearchScreen(
                             // hairline with nothing under it implies another
                             // result is coming, so a search that found three
                             // things looked like one that had stopped loading.
-                            // The mail list settled this already; search was
-                            // written before it did.
                             if (index < results.itemCount - 1) {
                                 PlMailDivider(startIndent = 72.dp)
                             }
@@ -213,57 +254,301 @@ fun SearchScreen(
 }
 
 /**
- * What the typed string was understood to mean.
+ * The query box, drawn as a rounded field inside the app bar.
  *
- * Shown rather than offered: tapping one removes that operator from the query, which is the only
- * edit a chip can make unambiguously. Adding operators is what the keyboard is for, and a chip that
- * inserted `is:unread` into a half-typed `from:"a b` would have to guess where.
+ * A [BasicTextField] rather than Material's, because the bar is already the container: Material's
+ * field brings its own box and indicator and a minimum height that does not fit the bar.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun QueryChips(state: SearchUiState) {
-    val query = state.parsed
-    val labels = buildList {
-        query.from?.takeIf { it.isNotBlank() }?.let { add(stringResource(R.string.chip_from, it)) }
-        query.to?.takeIf { it.isNotBlank() }?.let { add(stringResource(R.string.chip_to, it)) }
-        query.subject
-            ?.takeIf { it.isNotBlank() }
-            ?.let { add(stringResource(R.string.chip_subject, it)) }
+private fun SearchField(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    onSearch: () -> Unit,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = PlMailTheme.colors
 
-        if (query.hasAttachment) add(stringResource(R.string.chip_attachment))
-        if (query.isUnread) add(stringResource(R.string.chip_unread))
-        if (query.isRead) add(stringResource(R.string.chip_read))
-        if (query.isStarred) add(stringResource(R.string.chip_starred))
-
-        query.mailbox?.let { add(stringResource(R.string.chip_in, it.wire)) }
-        query.after?.let { add(stringResource(R.string.chip_after, it.asDate())) }
-        query.before?.let { add(stringResource(R.string.chip_before, it.asDate())) }
-    }
-
-    if (labels.isEmpty()) return
-
-    FlowRow(
+    Row(
         modifier =
-            Modifier.fillMaxWidth()
+            Modifier.padding(end = PlMailTheme.spacing.small)
+                .fillMaxWidth()
+                .heightIn(min = 44.dp)
+                .background(colors.fieldSurface, RoundedCornerShape(percent = 50))
+                .padding(start = PlMailTheme.spacing.medium),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(PlMailTheme.spacing.small),
+    ) {
+        Icon(
+            Icons.Default.Search,
+            contentDescription = null,
+            tint = colors.inkMuted,
+            modifier = Modifier.size(20.dp),
+        )
+
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (value.text.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.search_placeholder),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.fieldPlaceholder,
+                    maxLines = 1,
+                )
+            }
+
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                // 16sp at least, as everywhere a field is typed into on a phone.
+                textStyle =
+                    MaterialTheme.typography.bodyLarge.copy(color = colors.ink, fontSize = 16.sp),
+                cursorBrush = SolidColor(colors.accent),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                modifier = modifier.fillMaxWidth(),
+            )
+        }
+
+        if (value.text.isNotEmpty()) {
+            IconButton(onClick = onClear) {
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = stringResource(R.string.search_clear),
+                    tint = colors.inkMuted,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        } else {
+            Spacer(modifier = Modifier.width(PlMailTheme.spacing.small))
+        }
+    }
+}
+
+/**
+ * The quick filters, then a read-back chip for every operator the query has that no quick filter
+ * covers (`to:`, `subject:`, `is:read`).
+ *
+ * An active chip shows what it asks for — "From: anna", "In: Sent" — and its cross takes that out
+ * of the query. An inactive one says what it will add.
+ */
+@Composable
+internal fun FilterChipRow(
+    query: SearchQuery,
+    onTap: (QuickFilter) -> Unit,
+    onRemove: (QuickFilter) -> Unit,
+    onRemoveOperator: (String) -> Unit,
+    onDate: (DateRange) -> Unit,
+    onFolder: (MailboxRole) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .padding(
                     horizontal = PlMailTheme.spacing.gutter,
-                    vertical = PlMailTheme.spacing.tiny,
+                    vertical = PlMailTheme.spacing.small,
                 ),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(PlMailTheme.spacing.small),
     ) {
-        labels.forEach { label ->
-            FilterChip(selected = true, onClick = {}, label = { Text(label) })
+        // On first, so what the query asks for is in view on a phone: in a
+        // fixed order an active "From: anna" or "In: Sent" sat off the right
+        // edge behind three chips that were not on.
+        val (on, off) = QuickFilter.entries.partition { it.isActive(query) }
+
+        on.forEach { filter ->
+            key(filter) { QuickChip(filter, query, true, onTap, onRemove, onDate, onFolder) }
+        }
+
+        query.to
+            ?.takeIf { it.isNotBlank() }
+            ?.let {
+                SearchChip(stringResource(R.string.chip_to, it), active = true) {
+                    onRemoveOperator("to")
+                }
+            }
+        query.subject
+            ?.takeIf { it.isNotBlank() }
+            ?.let {
+                SearchChip(stringResource(R.string.chip_subject, it), active = true) {
+                    onRemoveOperator("subject")
+                }
+            }
+        if (query.isRead) {
+            SearchChip(stringResource(R.string.chip_read), active = true) {
+                onRemoveOperator("is")
+            }
+        }
+
+        off.forEach { filter ->
+            key(filter) { QuickChip(filter, query, false, onTap, onRemove, onDate, onFolder) }
+        }
+    }
+}
+
+/** One quick filter, with the menu the date and folder chips open. */
+@Composable
+private fun QuickChip(
+    filter: QuickFilter,
+    query: SearchQuery,
+    active: Boolean,
+    onTap: (QuickFilter) -> Unit,
+    onRemove: (QuickFilter) -> Unit,
+    onDate: (DateRange) -> Unit,
+    onFolder: (MailboxRole) -> Unit,
+) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+
+    Box {
+        SearchChip(
+            label = chipLabel(filter, query),
+            active = active,
+            onClick = {
+                when {
+                    active -> onRemove(filter)
+                    filter.asks -> choosing = true
+                    else -> onTap(filter)
+                }
+            },
+        )
+
+        DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
+            when (filter) {
+                QuickFilter.DATE ->
+                    DateRange.entries.forEach { range ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(range.label)) },
+                            onClick = {
+                                choosing = false
+                                onDate(range)
+                            },
+                        )
+                    }
+
+                QuickFilter.FOLDER ->
+                    FOLDER_CHOICES.forEach { role ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(folderLabel(role))) },
+                            onClick = {
+                                choosing = false
+                                onFolder(role)
+                            },
+                        )
+                    }
+
+                else -> Unit
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchChip(label: String, active: Boolean, onClick: () -> Unit) {
+    val colors = PlMailTheme.colors
+
+    FilterChip(
+        selected = active,
+        onClick = onClick,
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        trailingIcon =
+            if (active) {
+                {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = stringResource(R.string.filter_remove, label),
+                        modifier = Modifier.size(FilterChipDefaults.IconSize),
+                    )
+                }
+            } else null,
+        shape = RoundedCornerShape(percent = 50),
+        colors =
+            FilterChipDefaults.filterChipColors(
+                containerColor = colors.surface,
+                labelColor = colors.inkSoft,
+                selectedContainerColor = colors.accentSoft,
+                selectedLabelColor = colors.accent,
+                selectedTrailingIconColor = colors.accent,
+            ),
+        border =
+            FilterChipDefaults.filterChipBorder(
+                enabled = true,
+                selected = active,
+                borderColor = colors.lineStrong,
+                selectedBorderColor = colors.accent,
+                selectedBorderWidth = 1.dp,
+            ),
+    )
+}
+
+@Composable
+private fun chipLabel(filter: QuickFilter, query: SearchQuery): String =
+    when (filter) {
+        QuickFilter.UNREAD -> stringResource(R.string.chip_unread)
+        QuickFilter.ATTACHMENT -> stringResource(R.string.chip_attachment)
+        QuickFilter.STARRED -> stringResource(R.string.chip_starred)
+        QuickFilter.FROM ->
+            query.from?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.chip_from, it) }
+                ?: stringResource(R.string.filter_from)
+        QuickFilter.DATE ->
+            query.after?.let { stringResource(R.string.chip_after, it.asDate()) }
+                ?: query.before?.let { stringResource(R.string.chip_before, it.asDate()) }
+                ?: stringResource(R.string.filter_date)
+        QuickFilter.FOLDER ->
+            query.mailbox?.let { stringResource(R.string.chip_in, stringResource(folderLabel(it))) }
+                ?: stringResource(R.string.filter_folder)
+    }
+
+private val DateRange.label: Int
+    get() =
+        when (this) {
+            DateRange.TODAY -> R.string.search_date_today
+            DateRange.WEEK -> R.string.search_date_week
+            DateRange.MONTH -> R.string.search_date_month
+            DateRange.YEAR -> R.string.search_date_year
+        }
+
+/** A folder by its role, in the reader's words; Inbox is never the server's own name for it. */
+private fun folderLabel(role: MailboxRole): Int =
+    when (role) {
+        MailboxRole.INBOX -> R.string.search_folder_inbox
+        MailboxRole.SENT -> R.string.search_folder_sent
+        MailboxRole.DRAFTS -> R.string.search_folder_drafts
+        MailboxRole.ARCHIVE -> R.string.search_folder_archive
+        MailboxRole.JUNK -> R.string.search_folder_junk
+        MailboxRole.TRASH -> R.string.search_folder_trash
+        else -> R.string.search_folder_inbox
+    }
+
+/**
+ * What has to be said above the rows: a contradiction in the query, and accounts that were not
+ * searched at all because they lack the folder `in:` named.
+ */
+@Composable
+private fun Notes(state: SearchUiState, skipped: List<String>) {
+    val notes = buildList {
+        // Both set is contradictory and matches nothing on every client, which
+        // is reproduced rather than resolved -- so it has to be *said*, or the
+        // reader sees an empty list and no reason for it.
+        if (state.parsed.isRead && state.parsed.isUnread) {
+            add(stringResource(R.string.search_contradiction) to true)
+        }
+        skipped.forEach { account ->
+            add(
+                stringResource(
+                    R.string.search_account_lacks_mailbox,
+                    account.substringAfterLast('/'),
+                ) to false
+            )
         }
     }
 
-    // Both set is contradictory and matches nothing on every client, which is
-    // reproduced rather than resolved -- so it has to be *said*, or the reader
-    // sees an empty list and no reason for it.
-    if (query.isRead && query.isUnread) {
+    notes.forEach { (text, isProblem) ->
         Text(
-            text = stringResource(R.string.search_contradiction),
+            text = text,
             style = MaterialTheme.typography.bodySmall,
-            color = PlMailTheme.colors.danger,
+            color = if (isProblem) PlMailTheme.colors.danger else PlMailTheme.colors.inkMuted,
             modifier =
                 Modifier.padding(
                     horizontal = PlMailTheme.spacing.gutter,
@@ -274,68 +559,213 @@ private fun QueryChips(state: SearchUiState) {
 }
 
 /**
- * Nothing to show, and why.
+ * The recent searches, as a list from the top (#205).
  *
- * There used to be a third case here, for a dated query reaching past what the server had synced:
- * "no results" was then a true sentence that meant the wrong thing. The server keeps every message
- * an account has now, so a search that found nothing really did find nothing and the plain wording
- * is the honest one.
+ * They used to sit in the middle of the empty page as bordered chips, centred like an apology. A
+ * list reads top-down like everything else on the phone, a long query gets the whole width, and
+ * each row is one tap target with its own small cross.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EmptyState(
-    state: SearchUiState,
-    onRecentChosen: (String) -> Unit,
-    onForgetRecent: (String) -> Unit,
+internal fun RecentSearches(
+    recent: List<String>,
+    onChoose: (String) -> Unit,
+    onForget: (String) -> Unit,
+    onClearAll: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(PlMailTheme.spacing.xLarge),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        when (state.emptyReason) {
-            EmptyReason.NoMatches ->
-                Text(
-                    text = stringResource(R.string.search_empty_no_matches),
-                    style = MaterialTheme.typography.bodyLarge,
-                    textAlign = TextAlign.Center,
-                )
+    if (recent.isEmpty()) return
 
-            // Not asked yet, or still deciding. Either way the recents below are
-            // the useful thing on screen; an apology for an unasked question is
-            // not.
-            EmptyReason.NotAsked,
-            null -> Unit
-        }
-
-        if (state.recent.isNotEmpty()) {
-            Text(
-                text = stringResource(R.string.search_recent),
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(top = 24.dp, bottom = 8.dp),
-            )
-
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                state.recent.forEach { query ->
-                    FilterChip(
-                        selected = false,
-                        onClick = { onRecentChosen(query) },
-                        label = { Text(query) },
-                        leadingIcon = {
-                            Icon(Icons.Default.History, contentDescription = null)
-                        },
-                        trailingIcon = {
-                            IconButton(onClick = { onForgetRecent(query) }) {
-                                Icon(
-                                    Icons.Default.Close,
-                                    contentDescription =
-                                        stringResource(R.string.search_forget, query),
-                                )
-                            }
-                        },
+    LazyColumn(modifier = modifier.fillMaxSize()) {
+        item {
+            Row(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .padding(
+                            start = PlMailTheme.spacing.gutter,
+                            end = PlMailTheme.spacing.small,
+                            top = PlMailTheme.spacing.medium,
+                        ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SectionHeading(stringResource(R.string.search_recent), Modifier.weight(1f))
+                TextButton(onClick = onClearAll) {
+                    Text(
+                        stringResource(R.string.search_clear_recent),
+                        color = PlMailTheme.colors.accent,
                     )
                 }
             }
         }
+
+        items(count = recent.size, key = { recent[it] }) { index ->
+            val query = recent[index]
+
+            SuggestionRow(
+                icon = { RowIcon(Icons.Default.History) },
+                text = query,
+                onClick = { onChoose(query) },
+                trailing = {
+                    IconButton(onClick = { onForget(query) }) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = stringResource(R.string.search_forget, query),
+                            tint = PlMailTheme.colors.inkFaint,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                },
+            )
+        }
+    }
+}
+
+/**
+ * Ways to finish a query while it is being typed: run it as it stands, search for a person whose
+ * address matches the word being typed, or take up an earlier search that contains it.
+ */
+@Composable
+internal fun Suggestions(
+    query: String,
+    people: List<EmailAddress>,
+    recent: List<String>,
+    onSearch: () -> Unit,
+    onPerson: (String) -> Unit,
+    onRecent: (String) -> Unit,
+    onEditRecent: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(modifier = modifier.fillMaxSize()) {
+        item {
+            SuggestionRow(
+                icon = { RowIcon(Icons.Default.Search, tint = PlMailTheme.colors.accent) },
+                text = stringResource(R.string.search_for, query.trim()),
+                onClick = onSearch,
+            )
+        }
+
+        if (people.isNotEmpty()) {
+            item {
+                SectionHeading(
+                    stringResource(R.string.search_people),
+                    Modifier.padding(
+                        start = PlMailTheme.spacing.gutter,
+                        top = PlMailTheme.spacing.medium,
+                        bottom = PlMailTheme.spacing.tiny,
+                    ),
+                )
+            }
+
+            items(count = people.size) { index ->
+                val person = people[index]
+                val email = person.email.orEmpty()
+
+                SuggestionRow(
+                    icon = { RowIcon(Icons.Default.Person) },
+                    text = person.display,
+                    secondary = email.takeIf { it != person.display },
+                    onClick = { onPerson(email) },
+                )
+            }
+        }
+
+        if (recent.isNotEmpty()) {
+            item {
+                SectionHeading(
+                    stringResource(R.string.search_recent),
+                    Modifier.padding(
+                        start = PlMailTheme.spacing.gutter,
+                        top = PlMailTheme.spacing.medium,
+                        bottom = PlMailTheme.spacing.tiny,
+                    ),
+                )
+            }
+
+            items(count = recent.size) { index ->
+                val earlier = recent[index]
+
+                SuggestionRow(
+                    icon = { RowIcon(Icons.Default.History) },
+                    text = earlier,
+                    onClick = { onRecent(earlier) },
+                    trailing = {
+                        IconButton(onClick = { onEditRecent("$earlier ") }) {
+                            Icon(
+                                Icons.Default.NorthWest,
+                                contentDescription =
+                                    stringResource(R.string.search_edit_recent, earlier),
+                                tint = PlMailTheme.colors.inkFaint,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeading(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = PlMailTheme.colors.inkMuted,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun RowIcon(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tint: androidx.compose.ui.graphics.Color = PlMailTheme.colors.inkFaint,
+) {
+    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+}
+
+@Composable
+private fun SuggestionRow(
+    icon: @Composable () -> Unit,
+    text: String,
+    onClick: () -> Unit,
+    secondary: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier =
+            Modifier.fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .clickable(onClick = onClick)
+                .padding(
+                    start = PlMailTheme.spacing.gutter,
+                    end =
+                        if (trailing == null) PlMailTheme.spacing.gutter
+                        else PlMailTheme.spacing.tiny,
+                ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(PlMailTheme.spacing.large),
+    ) {
+        icon()
+
+        Column(modifier = Modifier.weight(1f).padding(vertical = PlMailTheme.spacing.small)) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyLarge,
+                color = PlMailTheme.colors.inkSoft,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (secondary != null) {
+                Text(
+                    text = secondary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PlMailTheme.colors.inkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        trailing?.invoke()
     }
 }
 

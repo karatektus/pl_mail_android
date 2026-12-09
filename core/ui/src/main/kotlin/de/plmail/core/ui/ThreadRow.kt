@@ -45,6 +45,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -195,6 +196,15 @@ fun ThreadRow(
      * swipe has fetched a conversation nobody opened, which is the price.
      */
     onPress: () -> Unit = {},
+    /**
+     * The subject and preview to draw in place of the thread's own, or null for those.
+     *
+     * Search (#205) passes the server's snippets here with the match marked, so a result is the
+     * same row as in the list with the hit shown where it is, rather than the row plus a line of
+     * its own underneath. Nothing else should need them.
+     */
+    subject: AnnotatedString? = null,
+    preview: AnnotatedString? = null,
 ) {
     PlMailSurface(PlMailSurfaceKind.LIST) {
         ThreadRowContent(
@@ -210,6 +220,8 @@ fun ThreadRow(
             showsAccount = showsAccount,
             account = account,
             onPress = onPress,
+            subjectOverride = subject,
+            previewOverride = preview,
         )
     }
 }
@@ -259,6 +271,8 @@ private fun ThreadRowContent(
     showsAccount: Boolean,
     account: AccountEntity?,
     onPress: () -> Unit,
+    subjectOverride: AnnotatedString?,
+    previewOverride: AnnotatedString?,
 ) {
     val theme = LocalPlMailTheme.current
     val colors = theme.colors
@@ -414,8 +428,11 @@ private fun ThreadRowContent(
                 // like a rendering failure, and mail genuinely arrives without
                 // a subject.
                 text =
-                    thread.subject?.takeIf { it.isNotBlank() }
-                        ?: stringResource(R.string.no_subject),
+                    subjectOverride
+                        ?: AnnotatedString(
+                            thread.subject?.takeIf { it.isNotBlank() }
+                                ?: stringResource(R.string.no_subject)
+                        ),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (thread.isUnread) FontWeight.Bold else FontWeight.Normal,
                 color = if (thread.isUnread) unreadInk else colors.inkSoft,
@@ -461,7 +478,7 @@ private fun ThreadRowContent(
                     Spacer(modifier = Modifier.weight(1f))
                 } else {
                     Text(
-                        text = thread.snippet,
+                        text = previewOverride ?: AnnotatedString(thread.snippet),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.inkMuted,
                         maxLines = list.previewLines,

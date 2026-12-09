@@ -28,4 +28,29 @@
     <string name="chip_in">In: %1$s</string>
     <string name="chip_after">After %1$s</string>
     <string name="chip_before">Before %1$s</string>
+
+    <!-- #205: the quick filters. Off, they say what they will add; "…" means a choice or a name follows. -->
+    <string name="filter_from">From…</string>
+    <string name="filter_date">Date…</string>
+    <string name="filter_folder">Folder…</string>
+    <!-- Content description of an active chip's cross. -->
+    <string name="filter_remove">Remove %1$s</string>
+
+    <string name="search_date_today">Today</string>
+    <string name="search_date_week">Last 7 days</string>
+    <string name="search_date_month">Last 30 days</string>
+    <string name="search_date_year">This year</string>
+
+    <string name="search_folder_inbox">Inbox</string>
+    <string name="search_folder_sent">Sent</string>
+    <string name="search_folder_drafts">Drafts</string>
+    <string name="search_folder_archive">Archive</string>
+    <string name="search_folder_junk">Spam</string>
+    <string name="search_folder_trash">Trash</string>
+
+    <string name="search_clear_recent">Clear all</string>
+    <string name="search_for">Search for “%1$s”</string>
+    <string name="search_people">People</string>
+    <!-- Content description of the arrow that copies an earlier search into the field to keep writing it. -->
+    <string name="search_edit_recent">Edit “%1$s”</string>
 </resources>
