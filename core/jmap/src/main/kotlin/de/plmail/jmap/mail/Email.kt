@@ -184,7 +184,45 @@ data class EmailBodyPart(
      */
     val isInline: Boolean
         get() = disposition == "inline" || (disposition == null && cid != null)
+
+    /**
+     * Whether this part is shown inside [html], the message's own HTML, rather than listed beneath
+     * it as a file (#199). See [isShownInBody], which is the rule.
+     */
+    fun isShownIn(html: String?): Boolean = isShownInBody(cid, type, name, isInline, html)
 }
+
+/**
+ * Whether a part is shown inside the message rather than listed beneath it as a file: the server's
+ * rule since pl_mail#754, applied here as well (#199).
+ *
+ * A part is in the body when the body's HTML refers to it by `cid:`, and only then. Apple Mail
+ * sends every file it attaches as `Content-Disposition: inline` with no Content-ID; nothing can
+ * show such a part, so going by [markedInline] hid the PDF and the photos from the reader and from
+ * a forward. The server repairs the parts it stored before the fix, but that repair moves no JMAP
+ * state, so a phone that cached the message keeps the old `inline` — which is why the rule is
+ * applied to what is cached rather than trusted to the server's disposition.
+ *
+ * The one exception is a calendar invite the server marked inline: it stores Gmail's invites that
+ * way on purpose, they are shown as an invitation, and a row for `invite.ics` beneath it would be
+ * the same thing twice.
+ */
+fun isShownInBody(
+    cid: String?,
+    type: String,
+    name: String?,
+    markedInline: Boolean,
+    html: String?,
+): Boolean {
+    if (markedInline && isCalendar(type, name)) return true
+
+    return !cid.isNullOrBlank() && html != null && "cid:$cid" in html
+}
+
+/** The server's `CalendarAttachment::is`: by type, or by the name a file was given. */
+private fun isCalendar(type: String, name: String?): Boolean =
+    type.substringBefore(';').trim().lowercase() in setOf("text/calendar", "application/ics") ||
+        name.orEmpty().trim().lowercase().endsWith(".ics")
 
 @Serializable
 data class EmailBodyValue(

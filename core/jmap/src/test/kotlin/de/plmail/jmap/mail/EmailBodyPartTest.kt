@@ -37,4 +37,42 @@ class EmailBodyPartTest {
         assertFalse(EmailBodyPart(disposition = null, cid = null).isInline)
         assertEquals(false, EmailBodyPart(disposition = "attachment").isInline)
     }
+
+    // #199: what the reader lists and a forward carries, decided against the body, as the server
+    // decides since pl_mail#754.
+
+    @Test
+    fun `apple mail's inline file without a content id is listed`() {
+        val pdf = EmailBodyPart(type = "application/pdf", name = "scan.pdf", disposition = "inline")
+
+        assertFalse(pdf.isShownIn("<p>See attached.</p>"))
+        assertFalse(pdf.isShownIn(null))
+    }
+
+    @Test
+    fun `an image the body refers to by cid is shown in it, not listed`() {
+        val logo = EmailBodyPart(type = "image/png", disposition = "inline", cid = "logo@x")
+
+        assertTrue(logo.isShownIn("<img src=\"cid:logo@x\">"))
+    }
+
+    @Test
+    fun `a part with a content id the body never refers to is listed`() {
+        val image = EmailBodyPart(type = "image/jpeg", disposition = "inline", cid = "unused@x")
+
+        assertFalse(image.isShownIn("<img src=\"cid:other@x\">"))
+        assertFalse(image.isShownIn(null))
+    }
+
+    @Test
+    fun `a calendar invite marked inline stays out of the list`() {
+        val invite = EmailBodyPart(type = "text/calendar; method=REQUEST", disposition = "inline")
+        val byName = EmailBodyPart(name = "Invite.ICS", disposition = "inline")
+
+        assertTrue(invite.isShownIn(null))
+        assertTrue(byName.isShownIn("<p>hi</p>"))
+        assertFalse(
+            EmailBodyPart(type = "text/calendar", disposition = "attachment").isShownIn(null)
+        )
+    }
 }
