@@ -114,6 +114,11 @@
     <string name="appearance_font_scale">Taille du texte</string>
     <string name="appearance_font_scale_body">S’applique en plus de la taille de texte de votre appareil, les deux se multiplient. Pour un grand texte, c’est le réglage de l’appareil qu’il faut utiliser.</string>
     <string name="appearance_list">Liste des messages</string>
+    <string name="appearance_reading">Lecture</string>
+    <string name="appearance_conversation_order">Ordre de la conversation</string>
+    <string name="appearance_oldest_first">Plus anciens d’abord</string>
+    <string name="appearance_newest_first">Plus récents d’abord</string>
+    <string name="appearance_conversation_order_body">Quel message d’une conversation ouverte vient en premier, sur cet appareil uniquement. Répondre et Transférer visent toujours le message le plus récent.</string>
     <string name="appearance_list_avatars">Afficher les avatars</string>
     <string name="appearance_list_avatars_body">Le cercle coloré avec l’initiale de l’expéditeur. Le désactiver rend la place à l’objet.</string>
     <string name="appearance_preview_lines">Aperçu</string>

@@ -49,8 +49,11 @@ internal fun FoldCard(messages: List<ReaderMessage>, onOpen: () -> Unit) {
     val count = pluralStringResource(R.plurals.fold_count, messages.size, messages.size)
     val showLabel = stringResource(R.string.fold_show_label)
 
+    // Earliest to latest whichever way round the conversation is drawn (#192):
+    // a range reads from low to high.
+    val received = messages.mapNotNull { it.email.receivedAt }
     val dates =
-        listOfNotNull(messages.first().email.receivedAt, messages.last().email.receivedAt)
+        listOfNotNull(received.minOrNull(), received.maxOrNull())
             .map {
                 DateUtils.formatDateTime(
                     context,

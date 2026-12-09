@@ -106,6 +106,50 @@ class ConversationFoldTest {
         )
     }
 
+    // #192: newest first turns only the drawing round.
+
+    /** The conversation drawn as uids, a fold as its uids in brackets. */
+    private fun List<FoldSegment<ReaderMessage>>.uids(newestFirst: Boolean) =
+        drawn(newestFirst).joinToString(" ") {
+            when (it) {
+                is FoldSegment.Shown -> it.item.email.uid
+                is FoldSegment.Folded ->
+                    it.drawn(newestFirst).joinToString(",", "[", "]") { m -> m.email.uid }
+            }
+        }
+
+    @Test
+    fun `newest first folds the same middle and lists it newest first`() {
+        val messages = (0 until 7).map { message(it, kept = it == 3) }
+        val folded = messages.folded(emptySet())
+
+        assertEquals("u0 [u1,u2] u3 u4 u5 u6", folded.uids(newestFirst = false))
+        assertEquals("u6 u5 u4 u3 [u2,u1] u0", folded.uids(newestFirst = true))
+    }
+
+    /** The fold's key is its oldest message either way, or opening it would open nothing. */
+    @Test
+    fun `newest first opens the same fold`() {
+        val messages = (0 until 6).map { message(it) }
+        val fold =
+            messages
+                .folded(emptySet())
+                .drawn(newestFirst = true)
+                .filterIsInstance<FoldSegment.Folded<ReaderMessage>>()
+                .single()
+
+        assertEquals("reader:fold:u1", fold.foldKey)
+        assertEquals(6, messages.folded(setOf(fold.foldKey)).drawn(newestFirst = true).size)
+    }
+
+    @Test
+    fun `oldest first draws the conversation as it is`() {
+        val messages = (0 until 3).map { message(it) }
+
+        assertEquals("u0 u1 u2", messages.folded(emptySet()).uids(newestFirst = false))
+        assertEquals("u2 u1 u0", messages.folded(emptySet()).uids(newestFirst = true))
+    }
+
     private fun List<FoldSegment<ReaderMessage>>.shape() =
         joinToString(" ") {
             when (it) {

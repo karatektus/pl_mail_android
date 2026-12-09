@@ -13,6 +13,7 @@ import de.plmail.core.data.ActionTarget
 import de.plmail.core.data.AiService
 import de.plmail.core.data.BlobStore
 import de.plmail.core.data.ComposeRepository
+import de.plmail.core.data.ConversationOrderRepository
 import de.plmail.core.data.DecryptedContent
 import de.plmail.core.data.DecryptedFiles
 import de.plmail.core.data.DecryptedHtml
@@ -310,6 +311,7 @@ constructor(
     private val compose: ComposeRepository,
     private val remoteImageChoices: RemoteImagesRepository,
     private val integrations: IntegrationsRepository,
+    conversationOrder: ConversationOrderRepository,
     ai: AiService,
     labels: LabelRepository,
     @param:ApplicationContext private val context: Context,
@@ -317,6 +319,18 @@ constructor(
 
     private val _state = MutableStateFlow(ReaderUiState())
     val state: StateFlow<ReaderUiState> = _state.asStateFlow()
+
+    /**
+     * Whether the conversation is drawn newest first (#192), or null until the preference has been
+     * read. Beside [state] rather than in it, because opening a conversation starts [state] afresh
+     * and this is not the conversation's.
+     */
+    val newestFirst: StateFlow<Boolean?> =
+        conversationOrder.newestFirst.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = null,
+        )
 
     /** Summaries and translations (#184), kept apart from [state], which rebuilds. */
     private val readerAi = ReaderAi(ai, viewModelScope)

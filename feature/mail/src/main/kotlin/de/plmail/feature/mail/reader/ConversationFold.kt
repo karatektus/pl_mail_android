@@ -64,6 +64,22 @@ internal fun List<ReaderMessage>.folded(openFolds: Set<String>): List<FoldSegmen
             }
         }
 
+/**
+ * [this] conversation, already folded, in the order the reader draws it (#192).
+ *
+ * Only the drawing turns round, as on the web (pl_mail#976). The newest message, the expanded ones,
+ * the reply target and the fold are all decided on the list in conversation order, and this
+ * reverses what came out. Reversing the messages first would expand the oldest one and fold a
+ * different middle. A fold keeps its items oldest first, because its key is its first message.
+ * [FoldSegment.Folded.drawn] is what the fold lists.
+ */
+internal fun <T> List<FoldSegment<T>>.drawn(newestFirst: Boolean): List<FoldSegment<T>> =
+    if (newestFirst) asReversed() else this
+
+/** A fold's messages as it lists them: newest first where the conversation is (#192). */
+internal fun <T> FoldSegment.Folded<T>.drawn(newestFirst: Boolean): List<T> =
+    if (newestFirst) items.asReversed() else items
+
 internal val FoldSegment.Folded<ReaderMessage>.foldKey: String
     get() = FOLD_KEY_PREFIX + items.first().email.uid
 
