@@ -36,6 +36,9 @@ fun SearchResultRow(
         onClick = onClick,
         modifier = modifier,
         subject = snippet?.subject?.takeIf(Highlight::hasMark)?.let { Highlight.render(it, mark) },
-        preview = snippet?.preview?.takeIf(Highlight::hasMark)?.let { Highlight.render(it, mark) },
+        preview =
+            snippet?.preview?.takeIf(Highlight::hasMark)?.let {
+                Highlight.aroundFirstMark(Highlight.render(it, mark))
+            },
     )
 }

@@ -169,14 +169,29 @@ fun SearchScreen(
         Column(modifier = Modifier.padding(padding).fillMaxSize()) {
             FilterChipRow(
                 query = state.parsed,
+                // A chip that makes a whole query puts the keyboard away, so
+                // the results it asked for are not half under it. `from:` is
+                // the exception: it is written for a name to be typed into.
                 onTap = { filter ->
                     viewModel.onFilterTapped(filter)
-                    if (filter == QuickFilter.FROM) focus.requestFocus()
+                    if (filter == QuickFilter.FROM) focus.requestFocus() else keyboard?.hide()
                 },
-                onRemove = viewModel::onFilterRemoved,
-                onRemoveOperator = viewModel::onOperatorRemoved,
-                onDate = viewModel::onDateChosen,
-                onFolder = viewModel::onFolderChosen,
+                onRemove = { filter ->
+                    viewModel.onFilterRemoved(filter)
+                    keyboard?.hide()
+                },
+                onRemoveOperator = { operator ->
+                    viewModel.onOperatorRemoved(operator)
+                    keyboard?.hide()
+                },
+                onDate = { range ->
+                    viewModel.onDateChosen(range)
+                    keyboard?.hide()
+                },
+                onFolder = { role ->
+                    viewModel.onFolderChosen(role)
+                    keyboard?.hide()
+                },
             )
 
             PlMailDivider()
@@ -191,7 +206,10 @@ fun SearchScreen(
                 state.query.isBlank() ->
                     RecentSearches(
                         recent = state.recent,
-                        onChoose = viewModel::onRecentChosen,
+                        onChoose = {
+                            viewModel.onRecentChosen(it)
+                            keyboard?.hide()
+                        },
                         onForget = viewModel::onForgetRecent,
                         onClearAll = viewModel::onClearRecents,
                     )
@@ -205,8 +223,14 @@ fun SearchScreen(
                             viewModel.onSubmit()
                             keyboard?.hide()
                         },
-                        onPerson = viewModel::onPersonChosen,
-                        onRecent = viewModel::onRecentChosen,
+                        onPerson = {
+                            viewModel.onPersonChosen(it)
+                            keyboard?.hide()
+                        },
+                        onRecent = {
+                            viewModel.onRecentChosen(it)
+                            keyboard?.hide()
+                        },
                         onEditRecent = viewModel::onQueryTyped,
                     )
 
@@ -342,11 +366,19 @@ internal fun FilterChipRow(
     onFolder: (MailboxRole) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val scroll = rememberScrollState()
+    val (on, off) = QuickFilter.entries.partition { it.isActive(query) }
+
+    // Back to the start whenever what is on changes: a chip turned on moves to
+    // the front, and the row would otherwise stay scrolled to where the menu
+    // was opened, with the new chip out of view.
+    LaunchedEffect(on, query.to, query.subject, query.isRead) { scroll.animateScrollTo(0) }
+
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
+                .horizontalScroll(scroll)
                 .padding(
                     horizontal = PlMailTheme.spacing.gutter,
                     vertical = PlMailTheme.spacing.small,
@@ -356,8 +388,6 @@ internal fun FilterChipRow(
         // On first, so what the query asks for is in view on a phone: in a
         // fixed order an active "From: anna" or "In: Sent" sat off the right
         // edge behind three chips that were not on.
-        val (on, off) = QuickFilter.entries.partition { it.isActive(query) }
-
         on.forEach { filter ->
             key(filter) { QuickChip(filter, query, true, onTap, onRemove, onDate, onFolder) }
         }
