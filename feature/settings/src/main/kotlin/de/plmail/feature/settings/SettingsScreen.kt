@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -510,9 +511,10 @@ private fun webPath(area: SettingsArea): String = "/settings/${area.webPage.orEm
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsPage(
+internal fun SettingsPage(
     title: String,
     onBack: () -> Unit,
+    actions: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Scaffold(
@@ -526,8 +528,10 @@ private fun SettingsPage(
                         scrolledContainerColor = PlMailTheme.colors.surface,
                         titleContentColor = PlMailTheme.colors.ink,
                         navigationIconContentColor = PlMailTheme.colors.inkSoft,
+                        actionIconContentColor = PlMailTheme.colors.inkSoft,
                     ),
                 title = { Text(title) },
+                actions = actions,
                 navigationIcon = {
                     IconButton(
                         onClick = onBack,
@@ -559,7 +563,7 @@ private fun SettingsPage(
 
 /** Rows on one calm surface, with an optional small heading over it. */
 @Composable
-private fun Group(heading: String? = null, rows: @Composable ColumnScope.() -> Unit) {
+internal fun Group(heading: String? = null, rows: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(PlMailTheme.spacing.small)) {
         heading?.let {
             Text(
@@ -581,7 +585,7 @@ private fun Group(heading: String? = null, rows: @Composable ColumnScope.() -> U
 private val GROUP_RADIUS = 16.dp
 
 @Composable
-private fun SettingsRow(
+internal fun SettingsRow(
     icon: ImageVector,
     title: String,
     onClick: () -> Unit,
@@ -640,7 +644,7 @@ private fun SettingsRow(
 
 /** "Web ↗": this row leaves the app, said before the tap rather than discovered after it. */
 @Composable
-private fun WebBadge() {
+internal fun WebBadge() {
     val leaves = stringResource(R.string.accounts_opens_in_browser)
     Row(
         modifier =

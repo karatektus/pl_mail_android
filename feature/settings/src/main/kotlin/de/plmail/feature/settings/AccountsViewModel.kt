@@ -39,14 +39,28 @@ class AccountsViewModel @Inject constructor(private val accounts: AccountsReposi
      */
     private val windows = MutableStateFlow<Map<String, SyncWindow>>(emptyMap())
 
+    /** Each account's oldest message on the server, the time bar's left end (#218). */
+    private val oldest = MutableStateFlow<Map<String, Long>>(emptyMap())
+
     init {
         viewModelScope.launch { windows.value = accounts.serverWindows() }
+        viewModelScope.launch { oldest.value = accounts.serverOldest() }
     }
 
     val state: StateFlow<AccountsState> =
-        combine(accounts.summaries, windows, accounts.webAppBase) { summaries, server, base ->
+        combine(accounts.summaries, windows, oldest, accounts.webAppBase) {
+                summaries,
+                server,
+                since,
+                base ->
                 AccountsState(
-                    accounts = summaries.map { it.copy(serverWindow = server[it.accountKey]) },
+                    accounts =
+                        summaries.map {
+                            it.copy(
+                                serverWindow = server[it.accountKey],
+                                serverOldestAt = since[it.accountKey],
+                            )
+                        },
                     webAppBase = base,
                 )
             }

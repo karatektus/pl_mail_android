@@ -179,23 +179,10 @@
         <item quantity="one">%1$d Nachricht auf diesem Gerät</item>
         <item quantity="other">%1$d Nachrichten auf diesem Gerät</item>
     </plurals>
-    <string name="accounts_window">%1$s, zurück bis %2$s</string>
-    <string name="accounts_window_empty">Von diesem Konto liegt noch nichts auf diesem Gerät.</string>
 
-    <string name="accounts_server_backfill_pending">Es kommt noch ältere Post; Ihr Server ist in diesem Postfach noch nicht am Ende angelangt.</string>
-    <string name="accounts_attention_reconnect">Dieses Konto muss neu verbunden werden. Melden Sie sich in plMail im Web erneut an — bis dahin kommt keine neue Post an.</string>
-    <string name="accounts_attention_push">Push funktioniert für dieses Konto nicht. Post kommt weiterhin an, aber erst bei der regelmäßigen Prüfung statt sofort.</string>
-    <string name="accounts_attention_generic">Dieses Konto braucht Aufmerksamkeit. Öffnen Sie plMail im Web, um zu sehen, was nicht stimmt.</string>
-    <string name="accounts_fix_on_web">Im Web beheben</string>
     <string name="accounts_on_web">Einstellungen im Web</string>
-    <string name="accounts_on_web_a11y">Einstellungen für %1$s im Web, öffnet sich im Browser</string>
     <string name="accounts_opens_in_browser">Öffnet sich im Browser</string>
 
-    <string name="accounts_server_backfill_all">Er hat alles davon geholt.</string>
-    <plurals name="accounts_server_backfill_reached">
-        <item quantity="one">Er hat die neueste Nachricht geholt.</item>
-        <item quantity="other">Er hat die neuesten %1$d Nachrichten geholt.</item>
-    </plurals>
 
     <string name="accounts_notify">Bei neuer Post benachrichtigen</string>
     <string name="accounts_notify_a11y">Bei neuer Post von %1$s benachrichtigen</string>
@@ -343,4 +330,25 @@
         <item quantity="one">%d Konto braucht Aufmerksamkeit</item>
         <item quantity="other">%d Konten brauchen Aufmerksamkeit</item>
     </plurals>
+    <string name="accounts_order_done">Fertig</string>
+    <string name="accounts_all_on">Alle auf %1$s</string>
+    <string name="accounts_muted">Stumm</string>
+    <string name="accounts_default">Standard</string>
+    <string name="accounts_default_long">Standardkonto</string>
+    <string name="accounts_on_device">Auf diesem Gerät</string>
+    <string name="accounts_on_the_web">Im Web</string>
+    <string name="accounts_on_web_summary">Dienste, Ordner, Gmailify</string>
+    <string name="accounts_reach_back_to">Bis %1$s</string>
+    <string name="accounts_reach_nothing">Noch nichts auf diesem Gerät</string>
+    <string name="accounts_reach_all">Alles da, seit %1$s</string>
+    <string name="accounts_reach_more_coming">Bis %1$s · Server holt noch ältere</string>
+    <string name="accounts_server_from">Server ab %1$s</string>
+    <string name="accounts_today">heute</string>
+    <string name="accounts_reach_pending">Der Server holt noch ältere Post aus diesem Postfach (schraffiert). Beim Zurückscrollen lädt die App weitere auf das Telefon.</string>
+    <string name="accounts_reach_scroll">Beim Zurückscrollen in der Liste lädt die App ältere Post auf das Telefon.</string>
+    <string name="accounts_warning">%1$s: %2$s</string>
+    <string name="accounts_fix">Beheben</string>
+    <string name="accounts_attention_reconnect_short">muss neu verbunden werden</string>
+    <string name="accounts_attention_push_short">Push funktioniert nicht</string>
+    <string name="accounts_attention_generic_short">braucht Aufmerksamkeit</string>
 </resources>

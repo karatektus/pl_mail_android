@@ -153,22 +153,8 @@
         <item quantity="many">%1$d messages sur cet appareil</item>
         <item quantity="other">%1$d messages sur cet appareil</item>
     </plurals>
-    <string name="accounts_window">%1$s, depuis le %2$s</string>
-    <string name="accounts_window_empty">Rien de ce compte n’est encore sur cet appareil.</string>
-    <string name="accounts_server_backfill_pending">Des messages plus anciens doivent encore arriver : votre serveur n’a pas encore atteint le bout de cette boîte.</string>
-    <string name="accounts_attention_reconnect">Ce compte doit être reconnecté. Reconnectez-vous dans plMail sur le web : aucun nouveau message n’arrivera d’ici là.</string>
-    <string name="accounts_attention_push">Le push ne fonctionne pas pour ce compte. Le courrier arrive quand même, mais lors de la vérification périodique plutôt qu’immédiatement.</string>
-    <string name="accounts_attention_generic">Ce compte demande votre attention. Ouvrez plMail sur le web pour voir ce qui ne va pas.</string>
-    <string name="accounts_fix_on_web">Corriger sur le web</string>
     <string name="accounts_on_web">Paramètres sur le web</string>
-    <string name="accounts_on_web_a11y">Paramètres de %1$s sur le web, s’ouvre dans le navigateur</string>
     <string name="accounts_opens_in_browser">S’ouvre dans le navigateur</string>
-    <string name="accounts_server_backfill_all">Il a tout récupéré.</string>
-    <plurals name="accounts_server_backfill_reached">
-        <item quantity="one">Il a récupéré %1$d message, le plus récent.</item>
-        <item quantity="many">Il a récupéré les %1$d messages les plus récents.</item>
-        <item quantity="other">Il a récupéré les %1$d messages les plus récents.</item>
-    </plurals>
     <string name="accounts_notify">Me prévenir des nouveaux messages</string>
     <string name="accounts_notify_a11y">Me prévenir des nouveaux messages de %1$s</string>
     <string name="accounts_muted_explains">Ce compte se synchronise toujours et affiche toujours ses messages non lus. Il ne vous dérange simplement plus.</string>
@@ -308,4 +294,25 @@
         <item quantity="one">%d compte a besoin d’attention</item>
         <item quantity="other">%d comptes ont besoin d’attention</item>
     </plurals>
+    <string name="accounts_order_done">Terminé</string>
+    <string name="accounts_all_on">Toutes sur %1$s</string>
+    <string name="accounts_muted">Muet</string>
+    <string name="accounts_default">Par défaut</string>
+    <string name="accounts_default_long">Compte par défaut</string>
+    <string name="accounts_on_device">Sur cet appareil</string>
+    <string name="accounts_on_the_web">Sur le web</string>
+    <string name="accounts_on_web_summary">Services, dossiers, Gmailify</string>
+    <string name="accounts_reach_back_to">Jusqu’à %1$s</string>
+    <string name="accounts_reach_nothing">Rien encore sur cet appareil</string>
+    <string name="accounts_reach_all">Tout, depuis %1$s</string>
+    <string name="accounts_reach_more_coming">Jusqu’à %1$s · le serveur récupère encore</string>
+    <string name="accounts_server_from">Serveur depuis %1$s</string>
+    <string name="accounts_today">aujourd’hui</string>
+    <string name="accounts_reach_pending">Le serveur récupère encore des messages plus anciens de cette boîte (hachuré). Remonter la liste en charge davantage sur le téléphone.</string>
+    <string name="accounts_reach_scroll">Remonter la liste charge des messages plus anciens sur le téléphone.</string>
+    <string name="accounts_warning">%1$s : %2$s</string>
+    <string name="accounts_fix">Corriger</string>
+    <string name="accounts_attention_reconnect_short">à reconnecter</string>
+    <string name="accounts_attention_push_short">push en panne</string>
+    <string name="accounts_attention_generic_short">demande une attention</string>
 </resources>
