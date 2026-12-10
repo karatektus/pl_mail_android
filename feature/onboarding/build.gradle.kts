@@ -2,9 +2,15 @@ plugins {
     alias(libs.plugins.plmail.android.library)
     alias(libs.plugins.plmail.android.compose)
     alias(libs.plugins.plmail.android.hilt)
+    alias(libs.plugins.roborazzi)
 }
 
-android { namespace = "de.plmail.feature.onboarding" }
+android {
+    namespace = "de.plmail.feature.onboarding"
+
+    // Robolectric needs the real resources, or every screenshot is blank.
+    testOptions.unitTests.isIncludeAndroidResources = true
+}
 
 dependencies {
     implementation(projects.core.designsystem)
@@ -37,6 +43,20 @@ dependencies {
     testImplementation(libs.turbine)
     testRuntimeOnly(libs.junit.platform.launcher)
 
+    // The Connected screen's pictures (#215), as :feature:settings takes them.
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(testFixtures(projects.core.ui))
+    testImplementation(libs.androidx.test.ext.junit)
+    // Robolectric is JUnit 4; without the vintage engine the screenshot class
+    // is silently not discovered.
+    testRuntimeOnly(libs.junit.vintage.engine)
+
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
 }
+
+// The screenshots are a gate, not documentation — see core/ui/build.gradle.kts.
+tasks.matching { it.name == "check" }.configureEach { dependsOn("verifyRoborazziDebug") }

@@ -36,14 +36,18 @@
     <string name="onboarding_trust_reject">Abbrechen</string>
 
     <string name="onboarding_confirm_title">Verbunden</string>
-    <string name="onboarding_confirm_signed_in_as">Angemeldet als %1$s</string>
-    <string name="onboarding_confirm_accounts">Erreichbare Postfächer</string>
-    <string name="onboarding_confirm_save">Speichern</string>
-    <string name="onboarding_confirm_cancel">Nicht dieser</string>
 
     <string name="onboarding_error_unauthenticated">Dieses App-Passwort wurde abgelehnt. Erstelle ein neues unter Einstellungen → App-Passwörter.</string>
     <string name="onboarding_error_unreachable">%1$s ist nicht erreichbar. Prüfe die Adresse und ob der Server läuft.</string>
     <string name="onboarding_error_certificate_changed">Das Zertifikat für %1$s hat sich seit der letzten Verbindung geändert. Falls du es nicht selbst geändert hast, fahre nicht fort.</string>
     <string name="onboarding_error_gateway">Statt plMail hat eine Anmeldeseite unter %1$s geantwortet. Wahrscheinlich schützt ein SSO-Gateway wie Pangolin oder Authentik den ganzen Server: Lass die Pfade der App durch, wie in plMails Dokumentation unter „Hinter einem Reverse-Proxy“ beschrieben.</string>
     <string name="onboarding_error_malformed">An dieser Adresse hat etwas geantwortet, aber es war nicht plMail.</string>
+    <string name="onboarding_connected_who">Angemeldet als %1$s\nauf %2$s</string>
+    <string name="onboarding_connected_continue">Weiter zur Mail</string>
+    <string name="onboarding_connected_expanded">Postfachliste offen</string>
+    <string name="onboarding_connected_collapsed">Postfachliste geschlossen</string>
+    <plurals name="onboarding_connected_mailboxes">
+        <item quantity="one">%1$d Postfach</item>
+        <item quantity="other">%1$d Postfächer</item>
+    </plurals>
 </resources>

@@ -212,10 +212,12 @@ constructor(
     }
 
     /**
-     * Saves the connection the user has just been shown.
+     * Saves the connection the user has just been shown, and leaves onboarding.
      *
-     * The only method that writes anything, and it can only be reached from
-     * [OnboardingStep.Confirm] — which is only reachable from a session that came back.
+     * Not a choice (#215): the confirmation's only action and its back both land here. Someone who
+     * signed in to an account wants it kept. It is still the only method that writes anything, and
+     * it can only be reached from [OnboardingStep.Confirm], which only a session that came back
+     * reaches.
      */
     fun confirm() {
         val step = _state.value.step
@@ -241,11 +243,6 @@ constructor(
 
             _state.update { it.copy(step = OnboardingStep.Done) }
         }
-    }
-
-    /** Backs out of the confirmation without saving, e.g. it was the wrong one of two boxes. */
-    fun cancelConfirmation() {
-        _state.update { it.copy(step = OnboardingStep.Entry) }
     }
 
     private companion object {
