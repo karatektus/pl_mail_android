@@ -85,7 +85,7 @@ import kotlin.math.roundToInt
  * further, in the web's own areas.
  *
  * **A fixed five under "Frequently used".** Chosen over a list ordered by use, so a row is where it
- * was last time; the theme changes in place, the others open their page with the current value
+ * was last time; text size changes in place, the others open their page with the current value
  * shown beside them.
  *
  * **The areas are the web's**, by the same names and in the same order as `SettingsNavigation` on
@@ -190,7 +190,6 @@ fun SettingsScreen(
             SettingsHomePage(
                 home = home,
                 links = links,
-                onTheme = appearanceModel::choose,
                 onFontScale = appearanceModel::setFontScale,
                 onDevice = {
                     areaFromAll = false
@@ -329,7 +328,6 @@ internal fun SettingsLinks.entriesOf(area: SettingsArea): List<SettingsEntry> =
 internal fun SettingsHomePage(
     home: SettingsHome,
     links: SettingsLinks,
-    onTheme: (PlMailThemeChoice) -> Unit,
     onFontScale: (Float) -> Unit,
     onDevice: () -> Unit,
     onAll: () -> Unit,
@@ -348,13 +346,13 @@ internal fun SettingsHomePage(
                 title = stringResource(R.string.notifications_title),
                 onClick = links.notifications,
             )
-            ChoiceRow(
+            // The whole Appearance page rather than the theme alone: it is where
+            // the theme is, and density, type and layout beside it.
+            SettingsRow(
                 icon = Icons.Outlined.Palette,
-                title = stringResource(R.string.appearance_theme),
-                options = PlMailThemeChoice.entries,
-                chosen = home.theme,
-                label = { stringResource(it.label()) },
-                onChoose = onTheme,
+                title = stringResource(R.string.appearance_title),
+                value = stringResource(home.theme.label()),
+                onClick = links.appearance,
             )
             ChoiceRow(
                 icon = Icons.Outlined.FormatSize,
@@ -675,9 +673,9 @@ private fun WebBadge() {
 private val FONT_SCALES = listOf(0.875f, 1f, 1.125f, 1.25f)
 
 /**
- * A setting chosen where it is shown — theme and text size, the two of the five that are one choice
- * from a short list. The menu ticks the current one, so opening it says what is set as well as what
- * else there is.
+ * A setting chosen where it is shown: text size, the one of the five that is a single choice from a
+ * short list. The menu ticks the current one, so opening it says what is set as well as what else
+ * there is.
  */
 @Composable
 private fun <T> ChoiceRow(

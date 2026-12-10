@@ -71,7 +71,6 @@ class SettingsScreenshotTest {
             SettingsHomePage(
                 home = home,
                 links = links,
-                onTheme = {},
                 onFontScale = {},
                 onDevice = {},
                 onAll = {},
@@ -112,7 +111,6 @@ class SettingsScreenshotTest {
                     SettingsHomePage(
                         home = home,
                         links = links,
-                        onTheme = {},
                         onFontScale = {},
                         onDevice = {},
                         onAll = {},
