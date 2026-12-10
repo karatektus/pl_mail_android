@@ -365,6 +365,12 @@ private fun PlMailApp(
                 // this every close of the composer landed on the inbox, the
                 // list and the conversation it was opened from forgotten.
                 val behind = rememberSaveableStateHolder()
+                // Which settings page was open (an area, all of them), kept
+                // while one of its pages is on top: settings leaves the
+                // composition then, and back from Swipe actions has to land on
+                // Inbox, not on the settings home. Dropped when settings closes,
+                // so the next visit starts at the top.
+                val settingsPages = rememberSaveableStateHolder()
 
                 ComposeHost(request = composing, onClose = { composing = null }) {
                     behind.SaveableStateProvider(BEHIND_THE_COMPOSER) {
@@ -485,22 +491,30 @@ private fun PlMailApp(
                             // to find out why mail was not arriving.
                             DiagnosticsScreen(onBack = { isDiagnosing = false })
                         } else if (screen == Screen.SETTINGS) {
-                            SettingsScreen(
-                                onBack = { isInSettings = false },
-                                signedInAs =
-                                    (connection as? ConnectionState.Connected)?.username.orEmpty(),
-                                onAppearance = { isAdjustingAppearance = true },
-                                onGestures = { isSettingGestures = true },
-                                onNotifications = { isChoosingNotifications = true },
-                                onAccounts = { isManagingAccounts = true },
-                                onPush = { isChoosingPush = true },
-                                onEncryption = { isManagingEncryption = true },
-                                onDiagnostics = { isDiagnosing = true },
-                                // Null hides the row: a server without templates
-                                // has nothing for it to open.
-                                onTemplates =
-                                    if (hasTemplates) ({ isManagingTemplates = true }) else null,
-                            )
+                            settingsPages.SaveableStateProvider(SETTINGS_PAGES) {
+                                SettingsScreen(
+                                    onBack = {
+                                        isInSettings = false
+                                        settingsPages.removeState(SETTINGS_PAGES)
+                                    },
+                                    signedInAs =
+                                        (connection as? ConnectionState.Connected)
+                                            ?.username
+                                            .orEmpty(),
+                                    onAppearance = { isAdjustingAppearance = true },
+                                    onGestures = { isSettingGestures = true },
+                                    onNotifications = { isChoosingNotifications = true },
+                                    onAccounts = { isManagingAccounts = true },
+                                    onPush = { isChoosingPush = true },
+                                    onEncryption = { isManagingEncryption = true },
+                                    onDiagnostics = { isDiagnosing = true },
+                                    // Null hides the row: a server without templates
+                                    // has nothing for it to open.
+                                    onTemplates =
+                                        if (hasTemplates) ({ isManagingTemplates = true })
+                                        else null,
+                                )
+                            }
                         } else if (screen == Screen.SEARCH) {
                             SearchScreen(
                                 // Closing search as well as picking: Back from the
@@ -642,6 +656,9 @@ private enum class Screen {
     CONTACTS,
     TASKS,
 }
+
+/** The key the settings screen keeps its open page under. */
+private const val SETTINGS_PAGES = "settings-pages"
 
 /** The key the screens behind the composer keep their state under. */
 private const val BEHIND_THE_COMPOSER = "behind-the-composer"

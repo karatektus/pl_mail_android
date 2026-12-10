@@ -346,7 +346,9 @@ internal fun SettingsHomePage(
             SettingsRow(
                 icon = Icons.Outlined.Swipe,
                 title = stringResource(R.string.swipe_title),
-                value =
+                // Under the title rather than beside it: two action names do
+                // not fit beside "Wischgesten", and the title wrapped.
+                summary =
                     stringResource(
                         R.string.settings_swipe_value,
                         stringResource(home.swipes.toEnd.label()),
