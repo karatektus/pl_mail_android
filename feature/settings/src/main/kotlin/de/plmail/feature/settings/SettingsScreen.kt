@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.FilterAlt
@@ -131,9 +132,13 @@ fun SettingsScreen(
     var page by rememberSaveable { mutableStateOf<String?>(null) }
     val area = SettingsArea.entries.firstOrNull { it.key == page }
 
-    BackHandler(enabled = page != null) {
-        page = if (area != null) ALL else null
-    }
+    // Where an area was opened from: "This device" on the home page goes
+    // straight to its area, and back from it returns there, not to the list
+    // of all areas the person never saw.
+    var areaFromAll by rememberSaveable { mutableStateOf(false) }
+    val up = { page = if (area != null && areaFromAll) ALL else null }
+
+    BackHandler(enabled = page != null) { up() }
 
     val openWeb: ((String) -> Unit)? =
         accounts.webAppBase?.let { base -> { path -> uriHandler.openUri(base + path) } }
@@ -169,13 +174,16 @@ fun SettingsScreen(
                 links = links,
                 home = home,
                 openWeb = openWeb,
-                onBack = { page = ALL },
+                onBack = up,
             )
         page == ALL ->
             AllSettingsPage(
                 links = links,
                 openWeb = openWeb,
-                onArea = { page = it.key },
+                onArea = {
+                    areaFromAll = true
+                    page = it.key
+                },
                 onBack = { page = null },
             )
         else ->
@@ -183,7 +191,11 @@ fun SettingsScreen(
                 home = home,
                 links = links,
                 onTheme = appearanceModel::choose,
-                onDevice = { page = SettingsArea.DEVICE.key },
+                onFontScale = appearanceModel::setFontScale,
+                onDevice = {
+                    areaFromAll = false
+                    page = SettingsArea.DEVICE.key
+                },
                 onAll = { page = ALL },
                 openWeb = openWeb,
                 onBack = onBack,
@@ -318,6 +330,7 @@ internal fun SettingsHomePage(
     home: SettingsHome,
     links: SettingsLinks,
     onTheme: (PlMailThemeChoice) -> Unit,
+    onFontScale: (Float) -> Unit,
     onDevice: () -> Unit,
     onAll: () -> Unit,
     openWeb: ((String) -> Unit)?,
@@ -335,13 +348,21 @@ internal fun SettingsHomePage(
                 title = stringResource(R.string.notifications_title),
                 onClick = links.notifications,
             )
-            ThemeRow(chosen = home.theme, onChoose = onTheme)
-            SettingsRow(
+            ChoiceRow(
+                icon = Icons.Outlined.Palette,
+                title = stringResource(R.string.appearance_theme),
+                options = PlMailThemeChoice.entries,
+                chosen = home.theme,
+                label = { stringResource(it.label()) },
+                onChoose = onTheme,
+            )
+            ChoiceRow(
                 icon = Icons.Outlined.FormatSize,
                 title = stringResource(R.string.appearance_font_scale),
-                value =
-                    stringResource(R.string.settings_percent, (home.fontScale * 100).roundToInt()),
-                onClick = links.appearance,
+                options = FONT_SCALES,
+                chosen = home.fontScale,
+                label = { stringResource(R.string.settings_percent, (it * 100).roundToInt()) },
+                onChoose = onFontScale,
             )
             SettingsRow(
                 icon = Icons.Outlined.Swipe,
@@ -647,25 +668,49 @@ private fun WebBadge() {
     }
 }
 
-/** The theme, chosen where it is shown: the one row of the five that acts in place. */
+/**
+ * The text sizes offered in place: the slider's range on the Appearance page in even steps. A size
+ * set there between two of these is shown as it is, with none of them ticked.
+ */
+private val FONT_SCALES = listOf(0.875f, 1f, 1.125f, 1.25f)
+
+/**
+ * A setting chosen where it is shown — theme and text size, the two of the five that are one choice
+ * from a short list. The menu ticks the current one, so opening it says what is set as well as what
+ * else there is.
+ */
 @Composable
-private fun ThemeRow(chosen: PlMailThemeChoice, onChoose: (PlMailThemeChoice) -> Unit) {
+private fun <T> ChoiceRow(
+    icon: ImageVector,
+    title: String,
+    options: List<T>,
+    chosen: T,
+    label: @Composable (T) -> String,
+    onChoose: (T) -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
 
     Box {
-        SettingsRow(
-            icon = Icons.Outlined.Palette,
-            title = stringResource(R.string.appearance_theme),
-            value = stringResource(chosen.label()),
-            onClick = { open = true },
-        )
+        SettingsRow(icon = icon, title = title, value = label(chosen), onClick = { open = true })
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            PlMailThemeChoice.entries.forEach { choice ->
+            options.forEach { option ->
                 DropdownMenuItem(
-                    text = { Text(stringResource(choice.label())) },
+                    text = { Text(label(option)) },
+                    trailingIcon =
+                        if (option == chosen) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Outlined.Check,
+                                    contentDescription = null,
+                                    tint = PlMailTheme.colors.accent,
+                                )
+                            }
+                        } else {
+                            null
+                        },
                     onClick = {
                         open = false
-                        onChoose(choice)
+                        onChoose(option)
                     },
                 )
             }
