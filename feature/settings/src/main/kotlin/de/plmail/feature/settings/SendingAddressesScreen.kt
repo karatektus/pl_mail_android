@@ -683,7 +683,7 @@ private fun Field(label: String, content: @Composable (Modifier) -> Unit) {
 /** The signature with bold, italic and underline above it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SignatureEditor(state: RichTextState, editorModifier: Modifier = Modifier) {
+private fun SignatureEditor(state: RichTextState, modifier: Modifier = Modifier) {
     Column(
         modifier =
             Modifier.fillMaxWidth()
@@ -720,7 +720,7 @@ private fun SignatureEditor(state: RichTextState, editorModifier: Modifier = Mod
         Box(Modifier.fillMaxWidth().height(1.dp).background(PlMailTheme.colors.line))
         OutlinedRichTextEditor(
             state = state,
-            modifier = editorModifier.fillMaxWidth().heightIn(min = 110.dp),
+            modifier = modifier.fillMaxWidth().heightIn(min = 110.dp),
             colors =
                 com.mohamedrejeb.richeditor.ui.material3.RichTextEditorDefaults
                     .outlinedRichTextEditorColors(

@@ -11,8 +11,6 @@
     <string name="account_attention_reconnect">%1$s doit être reconnecté. Les nouveaux messages n’arriveront pas tant que vous ne vous serez pas reconnecté sur le web.</string>
     <string name="account_attention_generic">%1$s ne fonctionne plus. Ouvrez plMail sur le web pour voir ce qui ne va pas.</string>
     <string name="fix_on_web">Corriger sur le web</string>
-    <string name="filters">Filtres</string>
-    <string name="opens_in_browser">S’ouvre dans le navigateur</string>
     <string name="reader_placeholder">Sélectionnez une conversation.</string>
     <string name="show_remote_images">Afficher les images</string>
     <string name="show_original">Afficher l’original</string>
@@ -78,15 +76,9 @@
     <string name="sidebar_unpin_a11y">Déplacer dans Libellés</string>
     <string name="sidebar_important_empty">Touchez une étoile pour garder un libellé ici.</string>
     <string name="calendar">Agenda</string>
-    <string name="push">Push</string>
-    <string name="notifications">Notifications</string>
     <string name="settings">Paramètres</string>
-    <string name="diagnostics">Diagnostic</string>
-    <string name="accounts">Comptes</string>
-    <string name="templates">Modèles</string>
     <string name="contacts">Contacts</string>
     <string name="tasks">Tâches</string>
-    <string name="encryption">Chiffrement</string>
     <string name="label_new_title">Nouveau libellé</string>
     <string name="label_edit">Modifier le libellé</string>
     <string name="label_edit_title">Modifier le libellé</string>
@@ -143,7 +135,6 @@
     <string name="swipe_confirm_snooze">Mettre cette conversation en attente ?</string>
     <string name="swipe_confirm_move">Déplacer cette conversation ?</string>
     <string name="swipe_confirm_cancel">Annuler</string>
-    <string name="gestures">Balayage des lignes</string>
     <plurals name="label_new_applies">
         <item quantity="one">Le nouveau libellé est ajouté à %1$d conversation.</item>
         <item quantity="many">Le nouveau libellé est ajouté aux %1$d conversations sélectionnées.</item>
@@ -181,7 +172,6 @@
     <string name="draft_discard">Supprimer le brouillon</string>
     <string name="draft_discard_failed">Le brouillon n’a pas pu être supprimé.</string>
     <string name="source_empty">Le serveur n’a pas conservé de source pour ce message.</string>
-    <string name="appearance">Apparence</string>
     <string name="role_inbox">Boîte de réception</string>
     <string name="role_drafts">Brouillons</string>
     <string name="role_sent">Envoyés</string>

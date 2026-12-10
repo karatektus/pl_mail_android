@@ -28,7 +28,6 @@
     <string name="diagnostics_last_push_via">%1$s (%2$s)</string>
     <string name="diagnostics_subscription_present">Le serveur conserve toujours l’abonnement de cet appareil.</string>
     <string name="diagnostics_subscription_gone">Le serveur n’a plus d’abonnement pour cet appareil. Il a très probablement été supprimé après un échec d’envoi. Choisissez à nouveau un transport dans Push pour vous réinscrire.</string>
-    <string name="push">Push</string>
     <string name="push_title">Push</string>
     <string name="push_transport">Comment le nouveau courrier arrive sur cet appareil</string>
     <string name="push_transport_explains">Seules les options que ce téléphone et ce serveur peuvent réellement utiliser sont proposées. Les autres indiquent pourquoi.</string>
@@ -70,7 +69,6 @@
     <string name="diagnostics_check">Vérifier maintenant</string>
     <string name="diagnostics_check_explains">Synchronise tous les comptes et demande au serveur si le push est vérifié. C’est la seule action de cet écran qui contacte votre serveur.</string>
     <string name="diagnostics_check_failed">Échec de la vérification : %1$s</string>
-    <string name="appearance">Apparence</string>
     <string name="appearance_title">Apparence</string>
     <string name="appearance_language">Langue</string>
     <string name="language_system">Suivre le système</string>
@@ -141,7 +139,6 @@
     <string name="appearance_tasks_icon">Afficher les tâches comme une application à part</string>
     <string name="appearance_contacts_icon">Afficher les contacts comme une application à part</string>
     <string name="appearance_separate_app_body">Chacune ajoute une seconde icône qui ouvre directement cette partie de plMail, avec sa propre entrée dans vos applications récentes. Une icône peut mettre un moment à apparaître : certains lanceurs ne la voient qu’après leur prochain rechargement. Tout reste dans le menu dans tous les cas, et ce réglage ne concerne que cet appareil.</string>
-    <string name="accounts">Comptes</string>
     <string name="accounts_title">Comptes</string>
     <string name="accounts_none">Aucun compte n’a encore été synchronisé.</string>
     <string name="accounts_order">Ordre</string>
@@ -306,10 +303,12 @@
     <string name="settings_area_integrations">Intégrations</string>
     <plurals name="settings_accounts_count">
         <item quantity="one">%d compte</item>
+        <item quantity="many">%d comptes</item>
         <item quantity="other">%d comptes</item>
     </plurals>
     <plurals name="settings_accounts_attention">
         <item quantity="one">%d compte a besoin d’attention</item>
+        <item quantity="many">%d comptes ont besoin d’attention</item>
         <item quantity="other">%d comptes ont besoin d’attention</item>
     </plurals>
     <string name="accounts_order_done">Terminé</string>

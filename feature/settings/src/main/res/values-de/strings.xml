@@ -32,7 +32,6 @@
     <string name="diagnostics_subscription_present">Der Server hat die Registrierung dieses Geräts weiterhin gespeichert.</string>
     <string name="diagnostics_subscription_gone">Der Server hat für dieses Gerät keine Registrierung mehr. Sie wurde höchstwahrscheinlich entfernt, nachdem eine Zustellung fehlgeschlagen ist. Wählen Sie unter „Push“ erneut einen Übertragungsweg, um sich neu zu registrieren.</string>
 
-    <string name="push">Push</string>
     <string name="push_title">Push</string>
     <string name="push_transport">Wie neue E-Mails auf dieses Gerät kommen</string>
     <string name="push_transport_explains">Angeboten wird nur, was dieses Telefon und dieser Server tatsächlich zustellen können. Bei allem anderen steht, woran es liegt.</string>
@@ -82,7 +81,6 @@
     <string name="diagnostics_check">Jetzt prüfen</string>
     <string name="diagnostics_check_explains">Synchronisiert alle Konten und fragt den Server, ob Push verifiziert ist. Nur das kontaktiert von dieser Seite aus Ihren Server.</string>
     <string name="diagnostics_check_failed">Prüfung fehlgeschlagen: %1$s</string>
-    <string name="appearance">Darstellung</string>
     <string name="appearance_title">Darstellung</string>
 
     <string name="appearance_language">Sprache</string>
@@ -166,7 +164,6 @@
     <string name="appearance_contacts_icon">Kontakte als eigene App anzeigen</string>
     <string name="appearance_separate_app_body">Jede fügt ein zweites Symbol hinzu, das diesen Teil von plMail für sich öffnet, mit einem eigenen Eintrag unter den zuletzt verwendeten Apps. Es kann einen Moment dauern, bis ein Symbol erscheint – manche Startbildschirme bemerken es erst beim nächsten Neuladen. Im Menü bleibt alles in jedem Fall erreichbar, und die Einstellung gilt nur für dieses Gerät.</string>
 
-    <string name="accounts">Konten</string>
     <string name="accounts_title">Konten</string>
     <string name="accounts_none">Es wurden noch keine Konten synchronisiert.</string>
 

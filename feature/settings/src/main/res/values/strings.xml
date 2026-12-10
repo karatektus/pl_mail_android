@@ -52,7 +52,6 @@
     <string name="diagnostics_subscription_gone">The server no longer holds a subscription for this device. It was most likely removed after a delivery failed. Choose a transport again under Push to re-register.</string>
 
     <!-- The transport picker. -->
-    <string name="push">Push</string>
     <string name="push_title">Push</string>
     <string name="push_transport">How new mail reaches this device</string>
     <string name="push_transport_explains">Only the options this phone and this server can actually deliver over are offered. The rest say why not.</string>
@@ -106,7 +105,6 @@
     <string name="diagnostics_check">Check now</string>
     <string name="diagnostics_check_explains">Syncs every account and asks the server whether push is verified. This is the only thing on this screen that contacts your server.</string>
     <string name="diagnostics_check_failed">Check failed: %1$s</string>
-    <string name="appearance">Appearance</string>
     <string name="appearance_title">Appearance</string>
 
     <!--
@@ -272,7 +270,6 @@
     -->
     <string name="appearance_separate_app_body">Each adds a second icon that opens that part of plMail on its own, with its own entry in your recent apps. An icon can take a moment to appear — some launchers only notice after they next reload. Everything stays in the menu either way, and this applies to this device only.</string>
 
-    <string name="accounts">Accounts</string>
     <string name="accounts_title">Accounts</string>
     <string name="accounts_none">No accounts have been synced yet.</string>
 
