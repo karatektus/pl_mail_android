@@ -311,4 +311,36 @@
     <string name="addresses_bcc_inherit">Wie das Konto</string>
     <string name="addresses_bcc_own">Immer Bcc an für diese Adresse</string>
     <string name="addresses_bcc_own_hint">Durch Kommas getrennt. Leer: niemand.</string>
+
+    <!-- Settings as one screen (#206) -->
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_frequent">Oft gebraucht</string>
+    <string name="settings_templates">Vorlagen</string>
+    <string name="settings_percent">%1$d %%</string>
+    <string name="settings_swipe_value">%1$s · %2$s</string>
+    <string name="settings_device">Dieses Gerät</string>
+    <string name="settings_device_summary">Push, Verschlüsselung, Diagnose</string>
+    <string name="settings_all">Alle Einstellungen</string>
+    <string name="settings_all_summary">Die Bereiche wie im Web</string>
+    <string name="settings_app_version">App %1$s</string>
+    <string name="settings_filters">Filter</string>
+    <string name="settings_web_badge">Web</string>
+    <string name="settings_more_on_web">Mehr im Web</string>
+    <string name="settings_area_account">Konto</string>
+    <string name="settings_area_general">Allgemein</string>
+    <string name="settings_area_mail_accounts">E-Mail-Konten</string>
+    <string name="settings_area_inbox">Posteingang</string>
+    <string name="settings_area_search">Suche</string>
+    <string name="settings_area_reading_writing">Lesen &amp; Schreiben</string>
+    <string name="settings_area_calendar_contacts">Kalender &amp; Kontakte</string>
+    <string name="settings_area_assistant">Assistent &amp; Automatik</string>
+    <string name="settings_area_integrations">Integrationen</string>
+    <plurals name="settings_accounts_count">
+        <item quantity="one">%d Konto</item>
+        <item quantity="other">%d Konten</item>
+    </plurals>
+    <plurals name="settings_accounts_attention">
+        <item quantity="one">%d Konto braucht Aufmerksamkeit</item>
+        <item quantity="other">%d Konten brauchen Aufmerksamkeit</item>
+    </plurals>
 </resources>

@@ -286,7 +286,7 @@ internal fun <T> MenuChoice(
     }
 }
 
-private fun SwipeAction.label(): Int =
+internal fun SwipeAction.label(): Int =
     when (this) {
         SwipeAction.NONE -> R.string.swipe_none
         SwipeAction.ARCHIVE -> R.string.swipe_archive

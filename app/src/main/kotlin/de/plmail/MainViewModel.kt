@@ -95,16 +95,6 @@ constructor(
                 initialValue = false,
             )
 
-    /**
-     * Where the web app lives, for the settings that are only there (#121). Null before pairing.
-     */
-    val webAppBase: StateFlow<String?> =
-        accounts.webAppBase.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            initialValue = null,
-        )
-
     /** Whether the server serves tasks (#130); false until it says so. */
     val hasTasks: StateFlow<Boolean> =
         tasks

@@ -24,13 +24,11 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import de.plmail.core.data.AppLocaleOverride
 import de.plmail.core.data.DeviceUnlock
-import de.plmail.core.data.WebPages
 import de.plmail.core.designsystem.PlMailTheme
 import de.plmail.feature.calendar.CalendarScreen
 import de.plmail.feature.compose.ComposeHost
@@ -55,6 +53,7 @@ import de.plmail.feature.settings.EncryptionScreen
 import de.plmail.feature.settings.NotificationsScreen
 import de.plmail.feature.settings.PushLogScreen
 import de.plmail.feature.settings.PushScreen
+import de.plmail.feature.settings.SettingsScreen
 import de.plmail.feature.settings.SwipeScreen
 import de.plmail.feature.tasks.TasksScreen
 import de.plmail.notifications.NotificationRequest
@@ -225,8 +224,6 @@ private fun PlMailApp(
     val connection by viewModel.connection.collectAsStateWithLifecycle()
     val hasCalendar by viewModel.hasCalendar.collectAsStateWithLifecycle()
     val hasTemplates by viewModel.hasTemplates.collectAsStateWithLifecycle()
-    val webAppBase by viewModel.webAppBase.collectAsStateWithLifecycle()
-    val uriHandler = LocalUriHandler.current
     val hasContacts by viewModel.hasContacts.collectAsStateWithLifecycle()
     val hasTasks by viewModel.hasTasks.collectAsStateWithLifecycle()
 
@@ -235,6 +232,9 @@ private fun PlMailApp(
     // would make peers into a chain, and the module boundary exists to prevent
     // exactly that. :app is the one place allowed to know about all three.
     var isSearching by rememberSaveable { mutableStateOf(false) }
+    // Settings (#206). Its pages open over it and close back onto it, which is
+    // why it sits below all of them in the `screen` chain.
+    var isInSettings by rememberSaveable { mutableStateOf(false) }
     var isDiagnosing by rememberSaveable { mutableStateOf(false) }
     var isChoosingPush by rememberSaveable { mutableStateOf(false) }
     var isChoosingNotifications by rememberSaveable { mutableStateOf(false) }
@@ -389,6 +389,7 @@ private fun PlMailApp(
                                 isChoosingPush -> Screen.PUSH
                                 isChoosingNotifications -> Screen.NOTIFICATIONS
                                 isDiagnosing -> Screen.DIAGNOSTICS
+                                isInSettings -> Screen.SETTINGS
                                 isSearching -> Screen.SEARCH
                                 else -> Screen.MAIL
                             }
@@ -420,6 +421,8 @@ private fun PlMailApp(
                                 Screen.PUSH -> isChoosingPush = false
                                 Screen.NOTIFICATIONS -> isChoosingNotifications = false
                                 Screen.DIAGNOSTICS -> isDiagnosing = false
+                                // Its own pages handle back between themselves first.
+                                Screen.SETTINGS -> isInSettings = false
                                 Screen.SEARCH -> isSearching = false
                                 Screen.MAIL -> Unit
                             }
@@ -481,6 +484,23 @@ private fun PlMailApp(
                             // arriving is a reason to leave a screen the user opened
                             // to find out why mail was not arriving.
                             DiagnosticsScreen(onBack = { isDiagnosing = false })
+                        } else if (screen == Screen.SETTINGS) {
+                            SettingsScreen(
+                                onBack = { isInSettings = false },
+                                signedInAs =
+                                    (connection as? ConnectionState.Connected)?.username.orEmpty(),
+                                onAppearance = { isAdjustingAppearance = true },
+                                onGestures = { isSettingGestures = true },
+                                onNotifications = { isChoosingNotifications = true },
+                                onAccounts = { isManagingAccounts = true },
+                                onPush = { isChoosingPush = true },
+                                onEncryption = { isManagingEncryption = true },
+                                onDiagnostics = { isDiagnosing = true },
+                                // Null hides the row: a server without templates
+                                // has nothing for it to open.
+                                onTemplates =
+                                    if (hasTemplates) ({ isManagingTemplates = true }) else null,
+                            )
                         } else if (screen == Screen.SEARCH) {
                             SearchScreen(
                                 // Closing search as well as picking: Back from the
@@ -495,24 +515,7 @@ private fun PlMailApp(
                         } else {
                             MailShell(
                                 onSearch = { isSearching = true },
-                                onPush = { isChoosingPush = true },
-                                onNotifications = { isChoosingNotifications = true },
-                                onDiagnostics = { isDiagnosing = true },
-                                onAppearance = { isAdjustingAppearance = true },
-                                onGestures = { isSettingGestures = true },
-                                onAccounts = { isManagingAccounts = true },
-                                onEncryption = { isManagingEncryption = true },
-                                // Null hides the row, as for the calendar: a server
-                                // without templates has nothing for it to open.
-                                onTemplates =
-                                    if (hasTemplates) ({ isManagingTemplates = true }) else null,
-                                // The web's page, in the browser: filters have no
-                                // JMAP methods, so there is nothing to show here
-                                // that could be saved (#121).
-                                onFilters =
-                                    webAppBase?.let { base ->
-                                        { uriHandler.openUri(base + WebPages.FILTERS) }
-                                    },
+                                onSettings = { isInSettings = true },
                                 // Null hides the drawer entry outright, which is
                                 // what an instance publishing no calendars
                                 // capability has to look like: a product without a
@@ -630,6 +633,7 @@ private enum class Screen {
     PUSH,
     NOTIFICATIONS,
     PUSH_LOG,
+    SETTINGS,
     APPEARANCE,
     GESTURES,
     ACCOUNTS,
