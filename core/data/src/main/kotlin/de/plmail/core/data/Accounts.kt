@@ -4,7 +4,11 @@ import de.plmail.core.database.AccountEntity
 import de.plmail.core.database.PlMailDatabase
 import de.plmail.core.datastore.AccountPrefsStore
 import de.plmail.core.datastore.CredentialStore
+import de.plmail.jmap.mail.Comparator
+import de.plmail.jmap.methods.EmailGet
+import de.plmail.jmap.methods.EmailQuery
 import de.plmail.jmap.protocol.AccountId
+import de.plmail.jmap.protocol.RequestBuilder
 import de.plmail.jmap.protocol.SyncWindow
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -49,6 +53,18 @@ data class AccountSummary(
      * oldest row the server happened to return.
      */
     val serverWindow: SyncWindow? = null,
+    /** The account's colour as the web paints it (#132), `#rrggbb`, or null. */
+    val color: String? = null,
+    /** The same for a dark theme. */
+    val darkColor: String? = null,
+    /**
+     * The oldest message the *server* holds for this account (#218), or null until asked.
+     *
+     * The left end of the screen's time bar. While [SyncWindow.backfillPending] is true it is only
+     * the oldest the server has fetched *so far*, which is why the bar draws a hatched end then
+     * rather than presenting this as where the mailbox begins.
+     */
+    val serverOldestAt: Long? = null,
 )
 
 /**
@@ -118,6 +134,8 @@ constructor(
                     isNotifying = account.uid !in stored.muted,
                     cachedMessages = byAccount[account.uid]?.messages ?: 0,
                     oldestCachedAt = byAccount[account.uid]?.oldestReceivedAt,
+                    color = account.color,
+                    darkColor = account.darkColor,
                 )
             }
         }
@@ -204,6 +222,45 @@ constructor(
                     )
                 }
         }
+    }
+
+    /**
+     * The oldest message the server holds, per account key (#218).
+     *
+     * One request for every account: an oldest-first `Email/query` with `limit: 1` and an
+     * `Email/get` of its `receivedAt`, by reference. An account the server answers nothing for, or
+     * a request that fails, is simply missing from the map; the screen then draws no bar rather
+     * than a wrong one.
+     */
+    suspend fun serverOldest(): Map<String, Long> {
+        val client = clients.current() ?: return emptyMap()
+        val accounts = database.accounts().all()
+        if (accounts.isEmpty()) return emptyMap()
+
+        val request = RequestBuilder()
+        val gets = accounts.associate { account ->
+            val id = AccountId(account.accountId)
+            val query =
+                request.add(EmailQuery(id, sort = listOf(Comparator.OLDEST_FIRST), limit = 1))
+            account.uid to
+                request.add(
+                    EmailGet(
+                        id,
+                        idsReference = query.reference("/ids"),
+                        properties = listOf("id", "receivedAt"),
+                    )
+                )
+        }
+
+        val results = runCatching { client.send(request) }.getOrNull() ?: return emptyMap()
+
+        return gets
+            .mapNotNull { (key, get) ->
+                results.resultOrNull(get)?.list?.firstOrNull()?.receivedAt.toEpochMillis()?.let {
+                    key to it
+                }
+            }
+            .toMap()
     }
 
     suspend fun serverWindows(): Map<String, SyncWindow> {
