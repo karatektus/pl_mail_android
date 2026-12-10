@@ -244,8 +244,6 @@
     <string name="addresses_open">Adresses d’envoi</string>
     <string name="addresses_title">Adresses d’envoi</string>
     <string name="addresses_add">Ajouter une adresse</string>
-    <string name="addresses_edit">Modifier l’adresse</string>
-    <string name="addresses_explains">Les noms et signatures avec lesquels vos e-mails partent. Ils sont partagés avec plMail sur le web : un changement ici est un changement là-bas.</string>
     <string name="addresses_no_signature">Aucune signature</string>
     <string name="addresses_email">Adresse</string>
     <string name="addresses_name">Nom</string>
@@ -262,6 +260,26 @@
     <string name="addresses_bcc_inherit">Comme le compte</string>
     <string name="addresses_bcc_own">Toujours en Cci pour cette adresse</string>
     <string name="addresses_bcc_own_hint">Séparées par des virgules. Vide : personne.</string>
+    <string name="addresses_lead">Ce que voient vos destinataires. Pareil sur le web.</string>
+    <string name="addresses_preview">Ce qui arrive</string>
+    <string name="addresses_new">Nouvelle adresse d’envoi</string>
+    <string name="addresses_add_button">Ajouter</string>
+    <string name="addresses_email_hint">Une adresse depuis laquelle %1$s peut envoyer, comme un alias. Le serveur la vérifie à l’ajout.</string>
+    <string name="addresses_name_prefilled">Repris de votre autre adresse.</string>
+    <string name="addresses_add_signature">Ajouter une signature</string>
+    <string name="addresses_add_signature_later">Ou plus tard, en la modifiant</string>
+    <string name="addresses_bcc_choice">Copie de chaque envoi (Cci)</string>
+    <string name="addresses_bcc_own_short">Propre</string>
+    <string name="addresses_bcc_none">Aucune</string>
+    <string name="addresses_bcc_same_hint">Comme pour tout le compte.</string>
+    <string name="addresses_bcc_same_hint_to">Comme pour tout le compte : actuellement à %1$s.</string>
+    <string name="addresses_bcc_own_explains">Pour cette adresse seulement, au lieu du réglage du compte.</string>
+    <string name="addresses_bcc_none_explains">Aucune copie, même si le compte en prévoit une.</string>
+    <string name="addresses_more">Plus</string>
+    <string name="addresses_close">Fermer</string>
+    <string name="addresses_bold">Gras</string>
+    <string name="addresses_italic">Italique</string>
+    <string name="addresses_underline">Souligné</string>
 
     <!-- Settings as one screen (#206) -->
     <string name="settings_title">Paramètres</string>

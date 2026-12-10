@@ -1,22 +1,43 @@
 package de.plmail.feature.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FormatBold
+import androidx.compose.material.icons.filled.FormatItalic
+import androidx.compose.material.icons.filled.FormatUnderlined
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -25,7 +46,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -39,8 +59,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,8 +78,6 @@ import com.mohamedrejeb.richeditor.model.RichTextState
 import com.mohamedrejeb.richeditor.model.rememberRichTextState
 import com.mohamedrejeb.richeditor.ui.material3.OutlinedRichTextEditor
 import de.plmail.core.data.SendingAddress
-import de.plmail.core.designsystem.PaneTone
-import de.plmail.core.designsystem.PlMailDivider
 import de.plmail.core.designsystem.PlMailTheme
 
 /** Which page of the screen is open. */
@@ -63,16 +89,32 @@ private sealed interface AddressPage {
     data object Add : AddressPage
 }
 
+/** Whom every mail sent from an address is copied to (#219): its three states. */
+internal enum class BccChoice {
+    ACCOUNT,
+    OWN,
+    NONE;
+
+    companion object {
+        fun of(address: SendingAddress): BccChoice =
+            when {
+                address.bccInherited != false -> ACCOUNT
+                address.bcc.isEmpty() -> NONE
+                else -> OWN
+            }
+    }
+}
+
 /**
- * One account's sending addresses, their names and signatures (#119), as the web's settings show
+ * One account's sending addresses, their names and signatures (#119, #219), as a recipient sees
  * them, and saved where the web reads them: a signature changed here is the one the browser signs
  * with.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SendingAddressesScreen(
     accountKey: String,
     accountName: String,
+    accountColor: Color,
     onBack: () -> Unit,
     viewModel: SendingAddressesViewModel = hiltViewModel(),
 ) {
@@ -107,7 +149,58 @@ fun SendingAddressesScreen(
         (page as? AddressPage.Edit)?.let { edit ->
             addresses.firstOrNull { it.identityId == edit.identityId }
         }
+    val isSaving = write == AddressWrite.Saving
 
+    when {
+        page == AddressPage.Add ->
+            AddressAddPage(
+                accountName = accountName,
+                suggestedName = addresses.firstOrNull { it.name.isNotBlank() }?.name.orEmpty(),
+                isSaving = isSaving,
+                snackbars = snackbars,
+                onSave = { email, name, signature -> viewModel.add(email, name, signature) },
+                onClose = close,
+            )
+        editing != null ->
+            // Keyed, so a different address starts from its own fields.
+            androidx.compose.runtime.key(editing.identityId) {
+                AddressEditPage(
+                    address = editing,
+                    accountColor = accountColor,
+                    isSaving = isSaving,
+                    snackbars = snackbars,
+                    onSave = { name, signature, bcc ->
+                        viewModel.save(editing, name, signature, bcc)
+                    },
+                    onRemove = { viewModel.remove(editing) },
+                    onBack = close,
+                )
+            }
+        else ->
+            AddressListPage(
+                accountName = accountName,
+                accountColor = accountColor,
+                addresses = addresses,
+                snackbars = snackbars,
+                onOpen = { page = AddressPage.Edit(it.identityId) },
+                onAdd = { page = AddressPage.Add },
+                onBack = close,
+            )
+    }
+}
+
+/** The frame every page of the screen shares: a top bar, a scrolled body, a pinned foot. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddressFrame(
+    title: String,
+    subtitle: String?,
+    snackbars: SnackbarHostState,
+    navigation: @Composable () -> Unit,
+    actions: @Composable () -> Unit = {},
+    foot: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = PlMailTheme.colors.surface,
@@ -118,272 +211,382 @@ fun SendingAddressesScreen(
                     TopAppBarDefaults.topAppBarColors(
                         containerColor = PlMailTheme.colors.surface,
                         titleContentColor = PlMailTheme.colors.ink,
-                        navigationIconContentColor = PlMailTheme.colors.inkSoft,
+                        navigationIconContentColor = PlMailTheme.colors.ink,
                         actionIconContentColor = PlMailTheme.colors.inkSoft,
                     ),
                 title = {
                     Column {
-                        Text(
-                            stringResource(
-                                when (page) {
-                                    AddressPage.Add -> R.string.addresses_add
-                                    is AddressPage.Edit -> R.string.addresses_edit
-                                    AddressPage.List -> R.string.addresses_title
-                                }
-                            )
-                        )
-                        Text(
-                            text = accountName,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = PlMailTheme.colors.inkMuted,
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = close) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back),
-                        )
-                    }
-                },
-                actions = {
-                    if (page == AddressPage.List) {
-                        IconButton(onClick = { page = AddressPage.Add }) {
-                            Icon(
-                                imageVector = Icons.Filled.Add,
-                                contentDescription = stringResource(R.string.addresses_add),
+                        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        subtitle?.let {
+                            Text(
+                                text = it,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = PlMailTheme.colors.inkMuted,
                             )
                         }
                     }
                 },
+                navigationIcon = navigation,
+                actions = { actions() },
             )
         },
     ) { insets ->
-        Column(
-            modifier =
-                Modifier.fillMaxSize()
-                    .padding(insets)
-                    .verticalScroll(rememberScrollState())
-                    .padding(
-                        horizontal = PlMailTheme.spacing.gutter,
-                        vertical = PlMailTheme.spacing.medium,
-                    ),
-            verticalArrangement = Arrangement.spacedBy(PlMailTheme.spacing.medium),
-        ) {
-            when {
-                page == AddressPage.Add ->
-                    AddressEditor(
-                        address = null,
-                        isSaving = write == AddressWrite.Saving,
-                        onSave = { email, name, signature, _ ->
-                            viewModel.add(email, name, signature.orEmpty())
-                        },
-                        onRemove = {},
-                    )
-                editing != null ->
-                    // Keyed, so a different address starts from its own fields.
-                    androidx.compose.runtime.key(editing.identityId) {
-                        AddressEditor(
-                            address = editing,
-                            isSaving = write == AddressWrite.Saving,
-                            onSave = { _, name, signature, bcc ->
-                                viewModel.save(editing, name, signature, bcc)
-                            },
-                            onRemove = { viewModel.remove(editing) },
-                        )
-                    }
-                else -> AddressList(addresses, onOpen = { page = AddressPage.Edit(it.identityId) })
+        Column(modifier = Modifier.fillMaxSize().padding(insets).imePadding()) {
+            Column(
+                modifier =
+                    Modifier.weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(
+                            horizontal = PlMailTheme.spacing.gutter,
+                            vertical = PlMailTheme.spacing.small,
+                        ),
+                verticalArrangement = Arrangement.spacedBy(PlMailTheme.spacing.medium),
+                content = content,
+            )
+            foot?.let {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(PlMailTheme.colors.line))
+                Box(
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .padding(
+                                horizontal = PlMailTheme.spacing.gutter,
+                                vertical = PlMailTheme.spacing.medium,
+                            )
+                ) {
+                    it()
+                }
             }
         }
     }
 }
 
 @Composable
-private fun AddressList(addresses: List<SendingAddress>, onOpen: (SendingAddress) -> Unit) {
-    Note(text = stringResource(R.string.addresses_explains), tone = PaneTone.INFO)
+private fun BackButton(onBack: () -> Unit) {
+    IconButton(onClick = onBack, modifier = Modifier.size(PlMailTheme.spacing.touchTarget)) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.back),
+        )
+    }
+}
 
-    addresses.forEachIndexed { index, address ->
-        Column(
-            modifier =
-                Modifier.fillMaxWidth()
-                    .clickable { onOpen(address) }
-                    .padding(vertical = PlMailTheme.spacing.small)
-        ) {
-            Text(
-                text = address.name.ifBlank { address.email },
-                style = MaterialTheme.typography.bodyLarge,
-                color = PlMailTheme.colors.ink,
-            )
-            if (address.name.isNotBlank()) {
-                Text(
-                    text = address.email,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = PlMailTheme.colors.inkFaint,
-                )
-            }
-            Text(
-                text =
-                    signatureText(address.htmlSignature).ifBlank {
-                        stringResource(R.string.addresses_no_signature)
-                    },
-                style = MaterialTheme.typography.bodySmall,
-                color = PlMailTheme.colors.inkMuted,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (address.bcc.isNotEmpty()) {
-                Text(
-                    text = stringResource(R.string.addresses_bcc, address.bcc.joinToString(", ")),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = PlMailTheme.colors.inkMuted,
-                )
+@Composable
+private fun FootButton(text: String, enabled: Boolean, onClick: () -> Unit) {
+    Button(
+        enabled = enabled,
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+    ) {
+        Text(text, style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+/** Every address as a recipient sees it: who it is from, and how it signs. */
+@Composable
+internal fun AddressListPage(
+    accountName: String,
+    accountColor: Color,
+    addresses: List<SendingAddress>,
+    snackbars: SnackbarHostState,
+    onOpen: (SendingAddress) -> Unit,
+    onAdd: () -> Unit,
+    onBack: () -> Unit,
+) {
+    AddressFrame(
+        title = stringResource(R.string.addresses_title),
+        subtitle = accountName,
+        snackbars = snackbars,
+        navigation = { BackButton(onBack) },
+    ) {
+        Text(
+            text = stringResource(R.string.addresses_lead),
+            style = MaterialTheme.typography.bodyMedium,
+            color = PlMailTheme.colors.inkMuted,
+            modifier = Modifier.padding(horizontal = PlMailTheme.spacing.tiny),
+        )
+
+        if (addresses.isNotEmpty()) {
+            Group {
+                addresses.forEachIndexed { index, address ->
+                    if (index > 0) {
+                        Box(
+                            Modifier.fillMaxWidth().height(1.dp).background(PlMailTheme.colors.line)
+                        )
+                    }
+                    AddressCardRow(address, accountColor, onClick = { onOpen(address) })
+                }
             }
         }
 
-        if (index != addresses.lastIndex) PlMailDivider()
+        AddRow(onClick = onAdd)
+    }
+}
+
+@Composable
+private fun AddressCardRow(address: SendingAddress, accountColor: Color, onClick: () -> Unit) {
+    val signature = signatureLines(address.htmlSignature)
+
+    Row(
+        modifier =
+            Modifier.fillMaxWidth()
+                .clickable(onClick = onClick)
+                .heightIn(min = PlMailTheme.spacing.touchTarget + 8.dp)
+                .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Sender(address.name.ifBlank { address.email }, accountColor, 36.dp)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = address.name.ifBlank { address.email },
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = PlMailTheme.colors.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (!address.mayDelete) DefaultBadge()
+            }
+            if (address.name.isNotBlank()) {
+                Text(
+                    text = address.email,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = PlMailTheme.colors.inkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (signature.isNotBlank()) {
+                Quote(signature, modifier = Modifier.padding(top = 6.dp))
+            }
+            val extras =
+                listOfNotNull(
+                    stringResource(R.string.addresses_no_signature).takeIf { signature.isBlank() },
+                    address.bcc
+                        .takeIf { it.isNotEmpty() }
+                        ?.let { stringResource(R.string.addresses_bcc, it.joinToString(", ")) },
+                )
+            if (extras.isNotEmpty()) {
+                Text(
+                    text = extras.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PlMailTheme.colors.inkFaint,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = PlMailTheme.colors.inkFaint,
+            modifier = Modifier.align(Alignment.CenterVertically),
+        )
+    }
+}
+
+/** A signature's words, set off like a quote in a mail. */
+@Composable
+private fun Quote(text: String, modifier: Modifier = Modifier) {
+    val bar = PlMailTheme.colors.lineStrong
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = PlMailTheme.colors.inkSoft,
+        maxLines = 3,
+        overflow = TextOverflow.Ellipsis,
+        modifier =
+            modifier
+                .drawBehind {
+                    drawRect(bar, size = size.copy(width = 2.dp.toPx()))
+                }
+                .padding(start = 10.dp),
+    )
+}
+
+@Composable
+private fun AddRow(onClick: () -> Unit) {
+    val dash = PlMailTheme.colors.lineStrong
+    Row(
+        modifier =
+            Modifier.fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .drawBehind {
+                    drawRoundRect(
+                        color = dash,
+                        cornerRadius = CornerRadius(16.dp.toPx()),
+                        style =
+                            Stroke(
+                                width = 1.dp.toPx(),
+                                pathEffect =
+                                    PathEffect.dashPathEffect(
+                                        floatArrayOf(4.dp.toPx(), 3.dp.toPx())
+                                    ),
+                            ),
+                    )
+                }
+                .clickable(onClick = onClick)
+                .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(Icons.Filled.Add, contentDescription = null, tint = PlMailTheme.colors.accent)
+        Text(
+            text = stringResource(R.string.addresses_add),
+            style = MaterialTheme.typography.titleSmall,
+            color = PlMailTheme.colors.accent,
+        )
+    }
+}
+
+/** A name's first letter on the account's colour, as a recipient's mail list draws it. */
+@Composable
+private fun Sender(name: String, color: Color, size: androidx.compose.ui.unit.Dp) {
+    Box(
+        modifier = Modifier.size(size).background(color, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = name.trim().take(1).uppercase(),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = PlMailTheme.colors.onAvatar,
+        )
     }
 }
 
 /**
- * The name, the signature and, for a new one, the address.
+ * One address: what arrives, its name, its signature, and whom it copies.
  *
  * [onSave] gets the signature as HTML only when it was changed, and null otherwise: the editor
  * cannot be trusted to give back the server's HTML character for character, and a name edit must
  * not quietly rewrite a signature somebody made on the web.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AddressEditor(
-    address: SendingAddress?,
+internal fun AddressEditPage(
+    address: SendingAddress,
+    accountColor: Color,
     isSaving: Boolean,
-    onSave: (email: String, name: String, htmlSignature: String?, bcc: BccEdit?) -> Unit,
+    snackbars: SnackbarHostState,
+    onSave: (name: String, htmlSignature: String?, bcc: BccEdit?) -> Unit,
     onRemove: () -> Unit,
+    onBack: () -> Unit,
 ) {
-    var email by rememberSaveable { mutableStateOf("") }
-    var name by rememberSaveable { mutableStateOf(address?.name.orEmpty()) }
-    var isConfirmingRemove by remember { mutableStateOf(false) }
-    var inheritsBcc by rememberSaveable { mutableStateOf(address?.bccInherited ?: true) }
+    var name by rememberSaveable { mutableStateOf(address.name) }
+    var choice by rememberSaveable { mutableStateOf(BccChoice.of(address)) }
     var ownBcc by rememberSaveable {
         mutableStateOf(
-            address?.takeIf { it.bccInherited == false }?.bcc.orEmpty().joinToString(", ")
+            address.takeIf { it.bccInherited == false }?.bcc.orEmpty().joinToString(", ")
         )
     }
+    var isMenuOpen by remember { mutableStateOf(false) }
+    var isConfirmingRemove by remember { mutableStateOf(false) }
 
     val signature = rememberRichTextState()
     val untouched =
         remember(address) {
-            RichTextState().apply { setHtml(address?.htmlSignature.orEmpty()) }.signatureHtml()
+            RichTextState().apply { setHtml(address.htmlSignature) }.signatureHtml()
         }
-    LaunchedEffect(address?.identityId) { signature.setHtml(address?.htmlSignature.orEmpty()) }
+    LaunchedEffect(address.identityId) { signature.setHtml(address.htmlSignature) }
 
-    if (address == null) {
-        OutlinedTextField(
-            value = email,
-            onValueChange = { email = it },
-            label = { Text(stringResource(R.string.addresses_email)) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            modifier = Modifier.fillMaxWidth(),
-        )
-    } else {
-        Fact(
-            label = stringResource(R.string.addresses_email),
-            value = address.email,
-            isMonospace = true,
-        )
-    }
-
-    OutlinedTextField(
-        value = name,
-        onValueChange = { name = it },
-        label = { Text(stringResource(R.string.addresses_name)) },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-    )
-
-    // Editable where the server says whether it is the account's (#931): its
-    // three states are this switch and this field. Shown only, elsewhere.
-    if (address?.bccInherited != null) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.addresses_bcc_label),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = PlMailTheme.colors.ink,
-                )
-                Text(
-                    text = stringResource(R.string.addresses_bcc_inherit),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = PlMailTheme.colors.inkMuted,
-                )
+    AddressFrame(
+        title = address.email,
+        subtitle = null,
+        snackbars = snackbars,
+        navigation = { BackButton(onBack) },
+        actions = {
+            if (address.mayDelete) {
+                Box {
+                    IconButton(
+                        onClick = { isMenuOpen = true },
+                        modifier = Modifier.size(PlMailTheme.spacing.touchTarget),
+                    ) {
+                        Icon(Icons.Filled.MoreVert, stringResource(R.string.addresses_more))
+                    }
+                    DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    stringResource(R.string.addresses_remove),
+                                    color = PlMailTheme.colors.danger,
+                                )
+                            },
+                            enabled = !isSaving,
+                            onClick = {
+                                isMenuOpen = false
+                                isConfirmingRemove = true
+                            },
+                        )
+                    }
+                }
             }
-            Switch(checked = inheritsBcc, onCheckedChange = { inheritsBcc = it })
-        }
+        },
+        foot = {
+            FootButton(
+                text = stringResource(R.string.addresses_save),
+                enabled = !isSaving,
+                onClick = {
+                    val html = signature.signatureHtml()
+                    onSave(
+                        name,
+                        html.takeIf { it != untouched },
+                        address.bccInherited?.let {
+                            BccEdit(
+                                inherit = choice == BccChoice.ACCOUNT,
+                                own = if (choice == BccChoice.OWN) bccList(ownBcc) else emptyList(),
+                            )
+                        },
+                    )
+                },
+            )
+        },
+    ) {
+        Preview(
+            name = name.ifBlank { address.email },
+            email = address.email,
+            color = accountColor,
+            signature = signature,
+        )
 
-        if (inheritsBcc) {
-            if (address.bccInherited == true && address.bcc.isNotEmpty()) {
-                Text(
-                    text = address.bcc.joinToString(", "),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = PlMailTheme.colors.inkSoft,
-                )
-            }
-        } else {
+        Field(stringResource(R.string.addresses_name)) {
             OutlinedTextField(
-                value = ownBcc,
-                onValueChange = { ownBcc = it },
-                label = { Text(stringResource(R.string.addresses_bcc_own)) },
-                supportingText = { Text(stringResource(R.string.addresses_bcc_own_hint)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                modifier = Modifier.fillMaxWidth(),
+                value = name,
+                onValueChange = { name = it },
+                singleLine = true,
+                modifier = it.fillMaxWidth(),
             )
         }
-    } else if (address != null && address.bcc.isNotEmpty()) {
-        Fact(
-            label = stringResource(R.string.addresses_bcc_label),
-            value = address.bcc.joinToString(", "),
-            isMonospace = true,
-        )
-        Text(
-            text = stringResource(R.string.addresses_bcc_on_web),
-            style = MaterialTheme.typography.bodySmall,
-            color = PlMailTheme.colors.inkMuted,
-        )
-    }
 
-    OutlinedRichTextEditor(
-        state = signature,
-        label = { Text(stringResource(R.string.addresses_signature)) },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp),
-    )
+        Field(stringResource(R.string.addresses_signature)) { SignatureEditor(signature, it) }
 
-    Row(horizontalArrangement = Arrangement.spacedBy(PlMailTheme.spacing.small)) {
-        Button(
-            enabled = !isSaving && (address != null || email.contains('@')),
-            onClick = {
-                val html = signature.signatureHtml()
-                onSave(
-                    email,
-                    name,
-                    html.takeIf { address == null || it != untouched },
-                    address?.bccInherited?.let { BccEdit(inheritsBcc, bccList(ownBcc)) },
-                )
-            },
-        ) {
-            Text(stringResource(R.string.addresses_save))
-        }
-
-        if (address?.mayDelete == true) {
-            TextButton(enabled = !isSaving, onClick = { isConfirmingRemove = true }) {
-                Text(stringResource(R.string.addresses_remove), color = PlMailTheme.colors.danger)
-            }
+        // Editable where the server says whether it is the account's (#931); shown only
+        // elsewhere.
+        if (address.bccInherited != null) {
+            BccChooser(
+                address = address,
+                choice = choice,
+                onChoice = { choice = it },
+                ownBcc = ownBcc,
+                onOwnBcc = { ownBcc = it },
+            )
+        } else if (address.bcc.isNotEmpty()) {
+            Fact(
+                label = stringResource(R.string.addresses_bcc_label),
+                value = address.bcc.joinToString(", "),
+                isMonospace = true,
+            )
+            Text(
+                text = stringResource(R.string.addresses_bcc_on_web),
+                style = MaterialTheme.typography.bodySmall,
+                color = PlMailTheme.colors.inkMuted,
+            )
         }
     }
 
-    if (isConfirmingRemove && address != null) {
+    if (isConfirmingRemove) {
         AlertDialog(
             onDismissRequest = { isConfirmingRemove = false },
             title = { Text(stringResource(R.string.addresses_remove_title, address.email)) },
@@ -410,6 +613,317 @@ private fun AddressEditor(
     }
 }
 
+/** What a recipient gets: the sender line, then the signature under the mail. */
+@Composable
+private fun Preview(name: String, email: String, color: Color, signature: RichTextState) {
+    Column(
+        modifier =
+            Modifier.fillMaxWidth()
+                .background(PlMailTheme.colors.raised, RoundedCornerShape(16.dp))
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.addresses_preview),
+            style = MaterialTheme.typography.labelMedium,
+            color = PlMailTheme.colors.inkMuted,
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Sender(name, color, 32.dp)
+            Column {
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = PlMailTheme.colors.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = email,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PlMailTheme.colors.inkMuted,
+                )
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(PlMailTheme.colors.line))
+        Text(text = "…", color = PlMailTheme.colors.inkFaint)
+        if (signature.annotatedString.text.isNotBlank()) {
+            Text(
+                text = signature.annotatedString,
+                style = MaterialTheme.typography.bodyMedium,
+                color = PlMailTheme.colors.inkSoft,
+            )
+        } else {
+            Text(
+                text = stringResource(R.string.addresses_no_signature),
+                style = MaterialTheme.typography.bodySmall,
+                color = PlMailTheme.colors.inkFaint,
+            )
+        }
+    }
+}
+
+/** A label above its field. */
+@Composable
+private fun Field(label: String, content: @Composable (Modifier) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = PlMailTheme.colors.inkMuted,
+            modifier = Modifier.padding(horizontal = PlMailTheme.spacing.tiny),
+        )
+        content(Modifier.semantics { contentDescription = label })
+    }
+}
+
+/** The signature with bold, italic and underline above it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SignatureEditor(state: RichTextState, editorModifier: Modifier = Modifier) {
+    Column(
+        modifier =
+            Modifier.fillMaxWidth()
+                .border(1.dp, PlMailTheme.colors.lineStrong, RoundedCornerShape(12.dp))
+    ) {
+        Row(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .background(
+                        PlMailTheme.colors.raised,
+                        RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
+                    )
+                    .padding(horizontal = 4.dp)
+        ) {
+            IconButton(
+                onClick = { state.toggleSpanStyle(BOLD) },
+                modifier = Modifier.size(PlMailTheme.spacing.touchTarget),
+            ) {
+                Icon(Icons.Filled.FormatBold, stringResource(R.string.addresses_bold))
+            }
+            IconButton(
+                onClick = { state.toggleSpanStyle(ITALIC) },
+                modifier = Modifier.size(PlMailTheme.spacing.touchTarget),
+            ) {
+                Icon(Icons.Filled.FormatItalic, stringResource(R.string.addresses_italic))
+            }
+            IconButton(
+                onClick = { state.toggleSpanStyle(UNDERLINE) },
+                modifier = Modifier.size(PlMailTheme.spacing.touchTarget),
+            ) {
+                Icon(Icons.Filled.FormatUnderlined, stringResource(R.string.addresses_underline))
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(PlMailTheme.colors.line))
+        OutlinedRichTextEditor(
+            state = state,
+            modifier = editorModifier.fillMaxWidth().heightIn(min = 110.dp),
+            colors =
+                com.mohamedrejeb.richeditor.ui.material3.RichTextEditorDefaults
+                    .outlinedRichTextEditorColors(
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent,
+                    ),
+        )
+    }
+}
+
+/** Account's copy, the address's own, or none, each saying what it does. */
+@Composable
+private fun BccChooser(
+    address: SendingAddress,
+    choice: BccChoice,
+    onChoice: (BccChoice) -> Unit,
+    ownBcc: String,
+    onOwnBcc: (String) -> Unit,
+) {
+    Field(stringResource(R.string.addresses_bcc_choice)) { _ ->
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .background(PlMailTheme.colors.raised, RoundedCornerShape(14.dp))
+                        .padding(4.dp)
+                        .selectableGroup()
+            ) {
+                listOf(
+                        BccChoice.ACCOUNT to R.string.addresses_bcc_inherit,
+                        BccChoice.OWN to R.string.addresses_bcc_own_short,
+                        BccChoice.NONE to R.string.addresses_bcc_none,
+                    )
+                    .forEach { (option, label) ->
+                        val isOn = option == choice
+                        Box(
+                            modifier =
+                                Modifier.weight(1f)
+                                    .heightIn(min = PlMailTheme.spacing.touchTarget)
+                                    .background(
+                                        if (isOn) PlMailTheme.colors.accentSoft
+                                        else Color.Transparent,
+                                        RoundedCornerShape(10.dp),
+                                    )
+                                    .selectable(
+                                        selected = isOn,
+                                        role = Role.RadioButton,
+                                        onClick = { onChoice(option) },
+                                    ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(label),
+                                style = MaterialTheme.typography.labelLarge,
+                                color =
+                                    if (isOn) PlMailTheme.colors.ink
+                                    else PlMailTheme.colors.inkMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+            }
+
+            val accountList = address.bcc.takeIf { address.bccInherited == true && it.isNotEmpty() }
+            Text(
+                text =
+                    when (choice) {
+                        BccChoice.ACCOUNT ->
+                            accountList?.let {
+                                stringResource(
+                                    R.string.addresses_bcc_same_hint_to,
+                                    it.joinToString(", "),
+                                )
+                            } ?: stringResource(R.string.addresses_bcc_same_hint)
+                        BccChoice.OWN -> stringResource(R.string.addresses_bcc_own_explains)
+                        BccChoice.NONE -> stringResource(R.string.addresses_bcc_none_explains)
+                    },
+                style = MaterialTheme.typography.bodySmall,
+                color = PlMailTheme.colors.inkMuted,
+                modifier = Modifier.padding(horizontal = PlMailTheme.spacing.tiny),
+            )
+
+            if (choice == BccChoice.OWN) {
+                OutlinedTextField(
+                    value = ownBcc,
+                    onValueChange = onOwnBcc,
+                    label = { Text(stringResource(R.string.addresses_bcc_own)) },
+                    supportingText = { Text(stringResource(R.string.addresses_bcc_own_hint)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+
+/** A new address: which one, under what name, and a signature if wanted now. */
+@Composable
+internal fun AddressAddPage(
+    accountName: String,
+    suggestedName: String,
+    isSaving: Boolean,
+    snackbars: SnackbarHostState,
+    onSave: (email: String, name: String, htmlSignature: String) -> Unit,
+    onClose: () -> Unit,
+    startWithSignature: Boolean = false,
+) {
+    var email by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf(suggestedName) }
+    var isSigning by rememberSaveable { mutableStateOf(startWithSignature) }
+    val signature = rememberRichTextState()
+
+    AddressFrame(
+        title = stringResource(R.string.addresses_new),
+        subtitle = null,
+        snackbars = snackbars,
+        navigation = {
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier.size(PlMailTheme.spacing.touchTarget),
+            ) {
+                Icon(Icons.Filled.Close, stringResource(R.string.addresses_close))
+            }
+        },
+        foot = {
+            FootButton(
+                text = stringResource(R.string.addresses_add_button),
+                enabled = !isSaving && email.contains('@'),
+                onClick = { onSave(email, name, signature.signatureHtml()) },
+            )
+        },
+    ) {
+        Field(stringResource(R.string.addresses_email)) {
+            OutlinedTextField(
+                value = email,
+                onValueChange = { email = it },
+                placeholder = { Text("name@example.org") },
+                supportingText = {
+                    Text(stringResource(R.string.addresses_email_hint, accountName))
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                modifier = it.fillMaxWidth(),
+            )
+        }
+
+        Field(stringResource(R.string.addresses_name)) {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                supportingText =
+                    if (suggestedName.isNotBlank() && name == suggestedName) {
+                        { Text(stringResource(R.string.addresses_name_prefilled)) }
+                    } else null,
+                singleLine = true,
+                modifier = it.fillMaxWidth(),
+            )
+        }
+
+        if (isSigning) {
+            Field(stringResource(R.string.addresses_signature)) { SignatureEditor(signature, it) }
+        } else {
+            Row(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .background(PlMailTheme.colors.raised, RoundedCornerShape(16.dp))
+                        .clickable { isSigning = true }
+                        .heightIn(min = 56.dp)
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Icon(
+                    Icons.Outlined.Edit,
+                    contentDescription = null,
+                    tint = PlMailTheme.colors.accent,
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.addresses_add_signature),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = PlMailTheme.colors.ink,
+                    )
+                    Text(
+                        text = stringResource(R.string.addresses_add_signature_later),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = PlMailTheme.colors.inkMuted,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val BOLD = androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold)
+private val ITALIC =
+    androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
+private val UNDERLINE =
+    androidx.compose.ui.text.SpanStyle(
+        textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline
+    )
+
 /** The addresses typed into the Bcc field, however they were separated, each once. */
 internal fun bccList(typed: String): List<String> =
     typed
@@ -433,3 +947,11 @@ internal fun signatureText(html: String): String =
         .replace("&gt;", ">")
         .replace(Regex("\\s+"), " ")
         .trim()
+
+/** A signature's words line by line, for the quote in the list. */
+internal fun signatureLines(html: String): String =
+    html
+        .split(Regex("<(br|/p|/div)[^>]*>", RegexOption.IGNORE_CASE))
+        .map(::signatureText)
+        .filter { it.isNotEmpty() }
+        .joinToString("\n")

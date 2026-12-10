@@ -102,6 +102,7 @@ fun AccountsScreen(onBack: () -> Unit, viewModel: AccountsViewModel = hiltViewMo
             SendingAddressesScreen(
                 accountKey = account.accountKey,
                 accountName = account.name,
+                accountColor = account.paint(),
                 onBack = { addressesOf = null },
             )
             return
@@ -660,7 +661,7 @@ private fun Initial(account: AccountSummary, size: Dp) {
 }
 
 @Composable
-private fun DefaultBadge() {
+internal fun DefaultBadge() {
     Text(
         text = stringResource(R.string.accounts_default),
         style = MaterialTheme.typography.labelSmall,
@@ -683,7 +684,7 @@ private fun Hairline() {
 
 /** The account's colour for the theme on screen, as the web picks it; the accent where unknown. */
 @Composable
-private fun AccountSummary.paint(): Color {
+internal fun AccountSummary.paint(): Color {
     val colors = PlMailTheme.colors
     val hex = if (colors.isDark) darkColor ?: color else color
 

@@ -280,8 +280,6 @@
     <string name="addresses_open">Absenderadressen</string>
     <string name="addresses_title">Absenderadressen</string>
     <string name="addresses_add">Adresse hinzufügen</string>
-    <string name="addresses_edit">Adresse bearbeiten</string>
-    <string name="addresses_explains">Die Namen und Signaturen, mit denen deine Mails versendet werden. Sie gelten auch für plMail im Web: eine Änderung hier ist eine Änderung dort.</string>
     <string name="addresses_no_signature">Keine Signatur</string>
     <string name="addresses_email">Adresse</string>
     <string name="addresses_name">Name</string>
@@ -298,6 +296,26 @@
     <string name="addresses_bcc_inherit">Wie das Konto</string>
     <string name="addresses_bcc_own">Immer Bcc an für diese Adresse</string>
     <string name="addresses_bcc_own_hint">Durch Kommas getrennt. Leer: niemand.</string>
+    <string name="addresses_lead">So sehen Empfänger deine Mails. Gilt auch im Web.</string>
+    <string name="addresses_preview">So kommt es an</string>
+    <string name="addresses_new">Neue Absenderadresse</string>
+    <string name="addresses_add_button">Hinzufügen</string>
+    <string name="addresses_email_hint">Eine Adresse, von der %1$s senden darf, etwa ein Alias. Der Server prüft das beim Hinzufügen.</string>
+    <string name="addresses_name_prefilled">Aus deiner anderen Adresse übernommen.</string>
+    <string name="addresses_add_signature">Signatur hinzufügen</string>
+    <string name="addresses_add_signature_later">Oder später, beim Bearbeiten</string>
+    <string name="addresses_bcc_choice">Kopie jeder gesendeten Mail (Bcc)</string>
+    <string name="addresses_bcc_own_short">Eigene</string>
+    <string name="addresses_bcc_none">Keine</string>
+    <string name="addresses_bcc_same_hint">Wie für das ganze Konto eingestellt.</string>
+    <string name="addresses_bcc_same_hint_to">Wie für das ganze Konto eingestellt: derzeit an %1$s.</string>
+    <string name="addresses_bcc_own_explains">Nur für diese Adresse, statt der Einstellung des Kontos.</string>
+    <string name="addresses_bcc_none_explains">Keine Kopie, auch wenn das Konto eine vorsieht.</string>
+    <string name="addresses_more">Mehr</string>
+    <string name="addresses_close">Schließen</string>
+    <string name="addresses_bold">Fett</string>
+    <string name="addresses_italic">Kursiv</string>
+    <string name="addresses_underline">Unterstrichen</string>
 
     <!-- Settings as one screen (#206) -->
     <string name="settings_title">Einstellungen</string>

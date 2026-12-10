@@ -428,8 +428,6 @@
     <string name="addresses_open">Sending addresses</string>
     <string name="addresses_title">Sending addresses</string>
     <string name="addresses_add">Add address</string>
-    <string name="addresses_edit">Edit address</string>
-    <string name="addresses_explains">The names and signatures your mail goes out with. They are shared with plMail on the web: a change here is a change there.</string>
     <string name="addresses_no_signature">No signature</string>
     <string name="addresses_email">Address</string>
     <string name="addresses_name">Name</string>
@@ -446,6 +444,26 @@
     <string name="addresses_bcc_inherit">Same as account</string>
     <string name="addresses_bcc_own">Always Bcc for this address</string>
     <string name="addresses_bcc_own_hint">Separated by commas. Empty: nobody.</string>
+    <string name="addresses_lead">How recipients see your mail. The same on the web.</string>
+    <string name="addresses_preview">How it arrives</string>
+    <string name="addresses_new">New sending address</string>
+    <string name="addresses_add_button">Add</string>
+    <string name="addresses_email_hint">An address %1$s may send from, such as an alias. The server checks it when you add it.</string>
+    <string name="addresses_name_prefilled">Taken from your other address.</string>
+    <string name="addresses_add_signature">Add a signature</string>
+    <string name="addresses_add_signature_later">Or later, when editing</string>
+    <string name="addresses_bcc_choice">A copy of every mail sent (Bcc)</string>
+    <string name="addresses_bcc_own_short">Own</string>
+    <string name="addresses_bcc_none">None</string>
+    <string name="addresses_bcc_same_hint">As set for the whole account.</string>
+    <string name="addresses_bcc_same_hint_to">As set for the whole account: currently to %1$s.</string>
+    <string name="addresses_bcc_own_explains">Only for this address, instead of the account’s setting.</string>
+    <string name="addresses_bcc_none_explains">No copy, even if the account has one.</string>
+    <string name="addresses_more">More</string>
+    <string name="addresses_close">Close</string>
+    <string name="addresses_bold">Bold</string>
+    <string name="addresses_italic">Italic</string>
+    <string name="addresses_underline">Underline</string>
 
     <!-- Settings as one screen (#206) -->
     <string name="settings_title">Settings</string>
