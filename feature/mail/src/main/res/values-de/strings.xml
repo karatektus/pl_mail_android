@@ -78,6 +78,7 @@
     <string name="calendar">Kalender</string>
     <string name="push">Push</string>
     <string name="notifications">Benachrichtigungen</string>
+    <string name="settings">Einstellungen</string>
     <string name="diagnostics">Diagnose</string>
     <string name="accounts">Konten</string>
     <string name="templates">Vorlagen</string>

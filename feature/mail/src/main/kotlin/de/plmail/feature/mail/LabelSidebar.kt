@@ -19,13 +19,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.automirrored.outlined.Label
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.CalendarMonth
@@ -35,22 +32,16 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Drafts
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.LocalOffer
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.MonitorHeart
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Report
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.outlined.Swipe
 import androidx.compose.material.icons.outlined.Tab
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.Icon
@@ -177,19 +168,9 @@ fun LabelSidebar(
      * boundary exists to prevent.
      */
     onCalendar: (() -> Unit)?,
-    onPush: () -> Unit,
-    onNotifications: () -> Unit,
-    onDiagnostics: () -> Unit,
-    onAppearance: () -> Unit,
-    onGestures: () -> Unit,
-    onAccounts: () -> Unit,
+    /** Settings (#206), one row at the foot of the drawer in place of eleven. */
+    onSettings: () -> Unit,
     modifier: Modifier = Modifier,
-    /** End-to-end encryption on this device (#9). Defaulted, so callers that predate it compile. */
-    onEncryption: () -> Unit = {},
-    /** Settings → Templates (#116); null hides the row. */
-    onTemplates: (() -> Unit)? = null,
-    /** The web's Filters page, in the browser (#121); null hides the row. */
-    onFilters: (() -> Unit)? = null,
     /** Contacts (#117); null hides the row, as for the calendar. */
     onContacts: (() -> Unit)? = null,
     /** Tasks (#130); null hides the row, as for the calendar. */
@@ -219,15 +200,7 @@ fun LabelSidebar(
             onEditingChange = onEditingChange,
             onImportantChange = onImportantChange,
             onCalendar = onCalendar,
-            onPush = onPush,
-            onNotifications = onNotifications,
-            onDiagnostics = onDiagnostics,
-            onAppearance = onAppearance,
-            onGestures = onGestures,
-            onAccounts = onAccounts,
-            onEncryption = onEncryption,
-            onTemplates = onTemplates,
-            onFilters = onFilters,
+            onSettings = onSettings,
             onContacts = onContacts,
             onTasks = onTasks,
             modifier = modifier,
@@ -250,15 +223,7 @@ private fun SidebarContent(
     onEditingChange: (Boolean) -> Unit,
     onImportantChange: (Label, Boolean) -> Unit,
     onCalendar: (() -> Unit)?,
-    onPush: () -> Unit,
-    onNotifications: () -> Unit,
-    onDiagnostics: () -> Unit,
-    onAppearance: () -> Unit,
-    onGestures: () -> Unit,
-    onAccounts: () -> Unit,
-    onEncryption: () -> Unit,
-    onTemplates: (() -> Unit)?,
-    onFilters: (() -> Unit)?,
+    onSettings: () -> Unit,
     onContacts: (() -> Unit)?,
     onTasks: (() -> Unit)?,
     modifier: Modifier,
@@ -482,96 +447,13 @@ private fun SidebarContent(
                 )
             }
 
+            // One row for every setting (#206). They were eleven here, under the
+            // labels, and reaching push meant scrolling past every one of those.
             SidebarRow(
                 selected = false,
-                onClick = onAccounts,
-                icon = Icons.Outlined.AccountCircle,
-                text = stringResource(R.string.accounts),
-            )
-
-            SidebarRow(
-                selected = false,
-                onClick = onEncryption,
-                icon = Icons.Outlined.Lock,
-                text = stringResource(R.string.encryption),
-            )
-
-            onTemplates?.let { open ->
-                SidebarRow(
-                    selected = false,
-                    onClick = open,
-                    icon = Icons.AutoMirrored.Outlined.Article,
-                    text = stringResource(R.string.templates),
-                )
-            }
-
-            // Beside templates: both are about what mail says and where it goes.
-            // It leaves the app, so the row says so to TalkBack as well as with
-            // its icon -- a row that opens a browser unannounced is a surprise.
-            onFilters?.let { open ->
-                val leaves = stringResource(R.string.opens_in_browser)
-
-                SidebarRow(
-                    selected = false,
-                    onClick = open,
-                    icon = Icons.Outlined.FilterAlt,
-                    text = stringResource(R.string.filters),
-                    trailing = {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                            contentDescription = leaves,
-                            tint = PlMailTheme.colors.inkFaint,
-                            modifier = Modifier.size(PlMailTheme.values.density.sidebarIconSize),
-                        )
-                    },
-                )
-            }
-
-            SidebarRow(
-                selected = false,
-                onClick = onAppearance,
-                icon = Icons.Outlined.Palette,
-                text = stringResource(R.string.appearance),
-            )
-
-            // Under appearance and not inside it: what a swipe does is how the
-            // app behaves, and it was looked for here before it was found there.
-            SidebarRow(
-                selected = false,
-                onClick = onGestures,
-                icon = Icons.Outlined.Swipe,
-                text = stringResource(R.string.gestures),
-            )
-
-            // Directly above push, and that pairing is the point. The two answer
-            // the opposite halves of "my phone is too quiet": this one is what
-            // the user *chose* to hear about, push is whether anything can reach
-            // the device at all. Somebody who has just found that every label is
-            // switched off should not have to go looking for the other
-            // explanation, or the reverse.
-            SidebarRow(
-                selected = false,
-                onClick = onNotifications,
-                icon = Icons.Outlined.Notifications,
-                text = stringResource(R.string.notifications),
-            )
-
-            // Above diagnostics and below appearance: it is a setting people go
-            // looking for -- "why is my phone not ringing" is answered by
-            // choosing a transport, not by reading a report -- while diagnostics
-            // is the screen they need once that has not worked.
-            SidebarRow(
-                selected = false,
-                onClick = onPush,
-                icon = Icons.Outlined.NotificationsActive,
-                text = stringResource(R.string.push),
-            )
-
-            SidebarRow(
-                selected = false,
-                onClick = onDiagnostics,
-                icon = Icons.Outlined.MonitorHeart,
-                text = stringResource(R.string.diagnostics),
+                onClick = onSettings,
+                icon = Icons.Outlined.Settings,
+                text = stringResource(R.string.settings),
             )
         }
     }

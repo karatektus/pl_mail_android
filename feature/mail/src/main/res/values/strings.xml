@@ -112,6 +112,7 @@
       decides which mail is allowed to interrupt.
     -->
     <string name="notifications">Notifications</string>
+    <string name="settings">Settings</string>
     <string name="diagnostics">Diagnostics</string>
     <string name="accounts">Accounts</string>
     <string name="templates">Templates</string>

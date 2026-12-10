@@ -80,6 +80,7 @@
     <string name="calendar">Agenda</string>
     <string name="push">Push</string>
     <string name="notifications">Notifications</string>
+    <string name="settings">Paramètres</string>
     <string name="diagnostics">Diagnostic</string>
     <string name="accounts">Comptes</string>
     <string name="templates">Modèles</string>

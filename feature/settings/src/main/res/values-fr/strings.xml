@@ -276,4 +276,36 @@
     <string name="addresses_bcc_inherit">Comme le compte</string>
     <string name="addresses_bcc_own">Toujours en Cci pour cette adresse</string>
     <string name="addresses_bcc_own_hint">Séparées par des virgules. Vide : personne.</string>
+
+    <!-- Settings as one screen (#206) -->
+    <string name="settings_title">Paramètres</string>
+    <string name="settings_frequent">Fréquemment utilisés</string>
+    <string name="settings_templates">Modèles</string>
+    <string name="settings_percent">%1$d %%</string>
+    <string name="settings_swipe_value">%1$s · %2$s</string>
+    <string name="settings_device">Cet appareil</string>
+    <string name="settings_device_summary">Push, chiffrement, diagnostic</string>
+    <string name="settings_all">Tous les paramètres</string>
+    <string name="settings_all_summary">Les rubriques de l’application web</string>
+    <string name="settings_app_version">App %1$s</string>
+    <string name="settings_filters">Filtres</string>
+    <string name="settings_web_badge">Web</string>
+    <string name="settings_more_on_web">Plus sur le web</string>
+    <string name="settings_area_account">Compte</string>
+    <string name="settings_area_general">Général</string>
+    <string name="settings_area_mail_accounts">Comptes mail</string>
+    <string name="settings_area_inbox">Boîte de réception</string>
+    <string name="settings_area_search">Recherche</string>
+    <string name="settings_area_reading_writing">Lecture et rédaction</string>
+    <string name="settings_area_calendar_contacts">Agenda et contacts</string>
+    <string name="settings_area_assistant">Assistant et automatisation</string>
+    <string name="settings_area_integrations">Intégrations</string>
+    <plurals name="settings_accounts_count">
+        <item quantity="one">%d compte</item>
+        <item quantity="other">%d comptes</item>
+    </plurals>
+    <plurals name="settings_accounts_attention">
+        <item quantity="one">%d compte a besoin d’attention</item>
+        <item quantity="other">%d comptes ont besoin d’attention</item>
+    </plurals>
 </resources>

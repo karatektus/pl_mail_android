@@ -98,12 +98,7 @@ class SidebarInboxesTest {
                         onEditingChange = {},
                         onImportantChange = { _, _ -> },
                         onCalendar = null,
-                        onPush = {},
-                        onNotifications = {},
-                        onDiagnostics = {},
-                        onAppearance = {},
-                        onGestures = {},
-                        onAccounts = {},
+                        onSettings = {},
                         modifier = Modifier,
                     )
                 }

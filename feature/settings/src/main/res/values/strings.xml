@@ -459,4 +459,36 @@
     <string name="addresses_bcc_inherit">Same as account</string>
     <string name="addresses_bcc_own">Always Bcc for this address</string>
     <string name="addresses_bcc_own_hint">Separated by commas. Empty: nobody.</string>
+
+    <!-- Settings as one screen (#206) -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_frequent">Frequently used</string>
+    <string name="settings_templates">Templates</string>
+    <string name="settings_percent">%1$d %%</string>
+    <string name="settings_swipe_value">%1$s · %2$s</string>
+    <string name="settings_device">This device</string>
+    <string name="settings_device_summary">Push, encryption, diagnostics</string>
+    <string name="settings_all">All settings</string>
+    <string name="settings_all_summary">The areas of the web app</string>
+    <string name="settings_app_version">App %1$s</string>
+    <string name="settings_filters">Filters</string>
+    <string name="settings_web_badge">Web</string>
+    <string name="settings_more_on_web">More on the web</string>
+    <string name="settings_area_account">Account</string>
+    <string name="settings_area_general">General</string>
+    <string name="settings_area_mail_accounts">Mail accounts</string>
+    <string name="settings_area_inbox">Inbox</string>
+    <string name="settings_area_search">Search</string>
+    <string name="settings_area_reading_writing">Reading &amp; writing</string>
+    <string name="settings_area_calendar_contacts">Calendar &amp; contacts</string>
+    <string name="settings_area_assistant">Assistant &amp; automation</string>
+    <string name="settings_area_integrations">Integrations</string>
+    <plurals name="settings_accounts_count">
+        <item quantity="one">%d account</item>
+        <item quantity="other">%d accounts</item>
+    </plurals>
+    <plurals name="settings_accounts_attention">
+        <item quantity="one">%d account needs attention</item>
+        <item quantity="other">%d accounts need attention</item>
+    </plurals>
 </resources>

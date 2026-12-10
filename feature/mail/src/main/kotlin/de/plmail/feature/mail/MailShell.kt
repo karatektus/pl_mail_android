@@ -46,18 +46,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun MailShell(
     onSearch: () -> Unit,
-    onPush: () -> Unit,
-    onNotifications: () -> Unit,
-    onDiagnostics: () -> Unit,
-    onAppearance: () -> Unit,
-    onGestures: () -> Unit,
-    onAccounts: () -> Unit,
-    /** End-to-end encryption on this device (#9). */
-    onEncryption: () -> Unit = {},
-    /** Settings → Templates (#116); null where the server has no templates. */
-    onTemplates: (() -> Unit)? = null,
-    /** The web's Filters page (#121); null before pairing. */
-    onFilters: (() -> Unit)? = null,
+    /** Settings (#206): one screen, reached from one row at the foot of the drawer. */
+    onSettings: () -> Unit,
     /** Contacts (#117); null where the server serves none. */
     onContacts: (() -> Unit)? = null,
     /** Tasks (#130); null where the server serves none. */
@@ -163,50 +153,12 @@ fun MailShell(
                     editing = LabelEditorRequest.New
                     scope.launch { drawer.close() }
                 },
-                onPush = {
+                onSettings = {
+                    // Closed first, so returning from settings does not come back
+                    // to an open drawer over the mail the user was reading.
                     scope.launch { drawer.close() }
-                    onPush()
+                    onSettings()
                 },
-                onNotifications = {
-                    scope.launch { drawer.close() }
-                    onNotifications()
-                },
-                onDiagnostics = {
-                    // Closed first, so returning from diagnostics does not come
-                    // back to an open drawer over the mail the user was reading.
-                    scope.launch { drawer.close() }
-                    onDiagnostics()
-                },
-                onAppearance = {
-                    scope.launch { drawer.close() }
-                    onAppearance()
-                },
-                onGestures = {
-                    scope.launch { drawer.close() }
-                    onGestures()
-                },
-                onAccounts = {
-                    scope.launch { drawer.close() }
-                    onAccounts()
-                },
-                onEncryption = {
-                    scope.launch { drawer.close() }
-                    onEncryption()
-                },
-                onTemplates =
-                    onTemplates?.let { open ->
-                        {
-                            scope.launch { drawer.close() }
-                            open()
-                        }
-                    },
-                onFilters =
-                    onFilters?.let { open ->
-                        {
-                            scope.launch { drawer.close() }
-                            open()
-                        }
-                    },
                 onCalendar =
                     onCalendar?.let { open ->
                         {

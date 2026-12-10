@@ -67,12 +67,7 @@ class SidebarReachabilityTest {
                         onEditingChange = {},
                         onImportantChange = { _, _ -> },
                         onCalendar = {},
-                        onPush = {},
-                        onNotifications = {},
-                        onDiagnostics = {},
-                        onAppearance = {},
-                        onGestures = {},
-                        onAccounts = {},
+                        onSettings = {},
                         modifier = Modifier,
                     )
                 }
@@ -117,12 +112,7 @@ class SidebarReachabilityTest {
                         onEditingChange = {},
                         onImportantChange = { _, _ -> },
                         onCalendar = {},
-                        onPush = {},
-                        onNotifications = {},
-                        onDiagnostics = {},
-                        onAppearance = {},
-                        onGestures = {},
-                        onAccounts = {},
+                        onSettings = {},
                         modifier = Modifier,
                     )
                 }

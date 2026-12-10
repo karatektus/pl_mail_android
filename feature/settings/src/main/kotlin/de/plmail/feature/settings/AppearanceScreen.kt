@@ -969,7 +969,7 @@ private fun AppLanguage.label(): Int =
         AppLanguage.FRENCH -> R.string.language_french
     }
 
-private fun PlMailThemeChoice.label(): Int =
+internal fun PlMailThemeChoice.label(): Int =
     when (this) {
         PlMailThemeChoice.SYSTEM -> R.string.theme_system
         PlMailThemeChoice.LIGHT -> R.string.theme_light
