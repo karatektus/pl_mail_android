@@ -44,7 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -56,14 +56,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.os.ConfigurationCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.plmail.core.data.AccountSummary
 import de.plmail.core.data.WebPages
 import de.plmail.core.designsystem.PlMailTheme
 import java.util.Date
-import java.util.Locale
 
 /**
  * The mailboxes behind one credential (#218): a short list, and a page per account.
@@ -704,8 +702,7 @@ private fun parseHex(hex: String): Color? =
 
 @Composable
 private fun formatted(epochMillis: Long, skeleton: String): String {
-    val locale =
-        ConfigurationCompat.getLocales(LocalConfiguration.current)[0] ?: Locale.getDefault()
+    val locale = LocalLocale.current.platformLocale
     val pattern = DateFormat.getBestDateTimePattern(locale, skeleton)
 
     return java.text.SimpleDateFormat(pattern, locale).format(Date(epochMillis))

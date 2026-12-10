@@ -13,8 +13,6 @@
     <string name="account_attention_reconnect">%1$s muss neu verbunden werden. Neue Mails kommen erst wieder an, wenn du dich im Web erneut anmeldest.</string>
     <string name="account_attention_generic">%1$s funktioniert nicht mehr. Öffne plMail im Web, um zu sehen, was los ist.</string>
     <string name="fix_on_web">Im Web beheben</string>
-    <string name="filters">Filter</string>
-    <string name="opens_in_browser">Öffnet sich im Browser</string>
 
     <string name="reader_placeholder">Wähle eine Unterhaltung.</string>
     <string name="show_remote_images">Bilder anzeigen</string>
@@ -76,15 +74,9 @@
     <string name="sidebar_unpin_a11y">Zu „Labels“ verschieben</string>
     <string name="sidebar_important_empty">Tippe auf einen Stern, um ein Label hier oben zu behalten.</string>
     <string name="calendar">Kalender</string>
-    <string name="push">Push</string>
-    <string name="notifications">Benachrichtigungen</string>
     <string name="settings">Einstellungen</string>
-    <string name="diagnostics">Diagnose</string>
-    <string name="accounts">Konten</string>
-    <string name="templates">Vorlagen</string>
     <string name="contacts">Kontakte</string>
     <string name="tasks">Aufgaben</string>
-    <string name="encryption">Verschlüsselung</string>
     <string name="label_new_title">Neues Label</string>
     <string name="label_edit">Label bearbeiten</string>
     <string name="label_edit_title">Label bearbeiten</string>
@@ -137,7 +129,6 @@
     <string name="swipe_confirm_snooze">Diese Unterhaltung zurückstellen?</string>
     <string name="swipe_confirm_move">Diese Unterhaltung verschieben?</string>
     <string name="swipe_confirm_cancel">Abbrechen</string>
-    <string name="gestures">Wischgesten</string>
     <plurals name="label_new_applies">
         <item quantity="one">Das neue Label wird dieser Unterhaltung hinzugefügt.</item>
         <item quantity="other">Das neue Label wird den %1$d ausgewählten Unterhaltungen hinzugefügt.</item>
@@ -173,7 +164,6 @@
     <string name="draft_discard">Entwurf löschen</string>
     <string name="draft_discard_failed">Der Entwurf konnte nicht gelöscht werden.</string>
     <string name="source_empty">Für diese Nachricht ist auf dem Server kein Quelltext hinterlegt.</string>
-    <string name="appearance">Darstellung</string>
 
     <string name="role_inbox">Posteingang</string>
     <string name="role_drafts">Entwürfe</string>
