@@ -73,8 +73,33 @@ data class VerifiedServer(
      * screen that can answer it.
      */
     val accountNames: List<String>
-        get() = session.accountIds.mapNotNull { session.account(it)?.name }
+        get() = reachable.map(ReachableAccount::name)
+
+    /**
+     * The same mailboxes with the colours the web paints them (#132), so the confirmation can show
+     * each one as the web does (#215).
+     */
+    val reachable: List<ReachableAccount>
+        get() =
+            session.accountIds.mapNotNull { id ->
+                session.account(id)?.let { account ->
+                    val color = session.accountColor(id)
+                    ReachableAccount(
+                        name = account.name,
+                        color = color?.light,
+                        darkColor = color?.dark,
+                    )
+                }
+            }
 }
+
+/**
+ * One mailbox a credential reaches, as the sign-in confirmation shows it.
+ *
+ * [color] and [darkColor] are `#rrggbb` for a light and a dark theme, or null where the server does
+ * not say; the screen then falls back to its accent.
+ */
+data class ReachableAccount(val name: String, val color: String?, val darkColor: String?)
 
 /**
  * What one attempt to reach a server produced.

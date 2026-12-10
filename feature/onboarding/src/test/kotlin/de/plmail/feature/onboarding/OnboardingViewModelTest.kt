@@ -129,21 +129,6 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun `backing out of the confirmation saves nothing`() = runTest {
-        val viewModel = viewModel { answering(sessionJson) }
-
-        viewModel.addressChanged("nas.local")
-        viewModel.appPasswordChanged(secret)
-        viewModel.connect()
-        advanceUntilIdle()
-        viewModel.cancelConfirmation()
-        advanceUntilIdle()
-
-        assertNull(store.connection.first())
-        assertIs<OnboardingStep.Entry>(viewModel.state.value.step)
-    }
-
-    @Test
     fun `an untrusted certificate becomes a prompt carrying the fingerprint`() = runTest {
         val viewModel = viewModel { refusingTrust() }
 

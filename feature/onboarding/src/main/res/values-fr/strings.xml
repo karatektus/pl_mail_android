@@ -30,13 +30,18 @@
     <string name="onboarding_trust_accept">C’est mon serveur</string>
     <string name="onboarding_trust_reject">Annuler</string>
     <string name="onboarding_confirm_title">Connecté</string>
-    <string name="onboarding_confirm_signed_in_as">Connecté en tant que %1$s</string>
-    <string name="onboarding_confirm_accounts">Boîtes accessibles</string>
-    <string name="onboarding_confirm_save">Enregistrer</string>
-    <string name="onboarding_confirm_cancel">Pas celui-ci</string>
     <string name="onboarding_error_unauthenticated">Ce mot de passe d’application a été refusé. Créez-en un nouveau dans Réglages → Mots de passe d’application.</string>
     <string name="onboarding_error_unreachable">Impossible de joindre %1$s. Vérifiez l’adresse et que le serveur fonctionne.</string>
     <string name="onboarding_error_certificate_changed">Le certificat de %1$s a changé depuis votre dernière connexion. Si ce n’est pas vous qui l’avez changé, n’allez pas plus loin.</string>
     <string name="onboarding_error_gateway">Une page de connexion sur %1$s a répondu à la place de plMail. Une passerelle SSO comme Pangolin ou Authentik protège sans doute tout le serveur : laissez passer les chemins de l’application, comme décrit dans « Behind a reverse proxy » dans la documentation de plMail.</string>
     <string name="onboarding_error_malformed">Quelque chose a répondu à cette adresse, mais ce n’était pas plMail.</string>
+    <string name="onboarding_connected_who">Connecté en tant que %1$s\nsur %2$s</string>
+    <string name="onboarding_connected_continue">Continuer vers les mails</string>
+    <string name="onboarding_connected_expanded">Liste des boîtes ouverte</string>
+    <string name="onboarding_connected_collapsed">Liste des boîtes fermée</string>
+    <plurals name="onboarding_connected_mailboxes">
+        <item quantity="one">%1$d boîte</item>
+        <item quantity="other">%1$d boîtes</item>
+        <item quantity="many">%1$d boîtes</item>
+    </plurals>
 </resources>

@@ -46,10 +46,6 @@
     <string name="onboarding_trust_reject">Cancel</string>
 
     <string name="onboarding_confirm_title">Connected</string>
-    <string name="onboarding_confirm_signed_in_as">Signed in as %1$s</string>
-    <string name="onboarding_confirm_accounts">Mailboxes this reaches</string>
-    <string name="onboarding_confirm_save">Save</string>
-    <string name="onboarding_confirm_cancel">Not this one</string>
 
     <!--
       One string per thing the user can act on. "The server rejected the
@@ -62,4 +58,12 @@
     <string name="onboarding_error_certificate_changed">The certificate for %1$s has changed since you last connected. If you did not change it yourself, do not continue.</string>
     <string name="onboarding_error_gateway">A sign-in page at %1$s answered instead of plMail. Most likely an SSO gateway such as Pangolin or Authentik guards the whole server: let the app’s paths through it, as described under “Behind a reverse proxy” in plMail’s documentation.</string>
     <string name="onboarding_error_malformed">Something answered at that address, but it was not plMail.</string>
+    <string name="onboarding_connected_who">Signed in as %1$s\non %2$s</string>
+    <string name="onboarding_connected_continue">Continue to mail</string>
+    <string name="onboarding_connected_expanded">Mailbox list open</string>
+    <string name="onboarding_connected_collapsed">Mailbox list closed</string>
+    <plurals name="onboarding_connected_mailboxes">
+        <item quantity="one">%1$d mailbox</item>
+        <item quantity="other">%1$d mailboxes</item>
+    </plurals>
 </resources>

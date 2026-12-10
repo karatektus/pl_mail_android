@@ -139,7 +139,6 @@ fun OnboardingScreen(
         onAcceptKey = viewModel::acceptKey,
         onRejectKey = viewModel::rejectKey,
         onConfirm = viewModel::confirm,
-        onCancelConfirmation = viewModel::cancelConfirmation,
     )
 }
 
@@ -166,9 +165,20 @@ internal fun OnboardingScreen(
     onAcceptKey: () -> Unit,
     onRejectKey: () -> Unit,
     onConfirm: () -> Unit,
-    onCancelConfirmation: () -> Unit,
 ) {
     val spacing = PlMailTheme.spacing
+
+    // The end of sign-in takes the whole screen (#215): there is nothing left
+    // on the form behind it to look at.
+    (state.step as? OnboardingStep.Confirm)?.let { step ->
+        ConnectedScreen(
+            username = step.server.username,
+            host = step.server.address.display.substringAfter("://").trimEnd('/'),
+            accounts = step.server.reachable,
+            onContinue = onConfirm,
+        )
+        return
+    }
 
     Scaffold(modifier = Modifier.fillMaxSize()) { insets ->
         Column(
@@ -257,9 +267,7 @@ internal fun OnboardingScreen(
         is OnboardingStep.ConfirmKey ->
             TrustDialog(step = step, onAccept = onAcceptKey, onReject = onRejectKey)
 
-        is OnboardingStep.Confirm ->
-            ConfirmDialog(step = step, onSave = onConfirm, onCancel = onCancelConfirmation)
-
+        is OnboardingStep.Confirm,
         OnboardingStep.Entry,
         OnboardingStep.Connecting,
         OnboardingStep.Done -> Unit
@@ -468,48 +476,6 @@ private fun TrustDialog(
         dismissButton = {
             TextButton(onClick = onReject) {
                 Text(stringResource(R.string.onboarding_trust_reject))
-            }
-        },
-    )
-}
-
-/**
- * What was reached, before anything is saved.
- *
- * The account list is the point. "Was that `nas.local` or the other `nas.local`" is a real question
- * for someone with two boxes, and the mailboxes this credential reaches are the only thing on
- * screen that answers it.
- */
-@Composable
-private fun ConfirmDialog(step: OnboardingStep.Confirm, onSave: () -> Unit, onCancel: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text(stringResource(R.string.onboarding_confirm_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    stringResource(
-                        R.string.onboarding_confirm_signed_in_as,
-                        step.server.username,
-                    )
-                )
-                Text(
-                    text = stringResource(R.string.onboarding_confirm_accounts),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                step.server.accountNames.forEach { name ->
-                    Text(text = name, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onSave) {
-                Text(stringResource(R.string.onboarding_confirm_save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onCancel) {
-                Text(stringResource(R.string.onboarding_confirm_cancel))
             }
         },
     )
