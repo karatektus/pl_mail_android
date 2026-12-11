@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.PersonAddAlt
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -394,6 +395,19 @@ internal fun AccountPage(
                     onClick = { openWeb(WebPages.ACCOUNTS) },
                     leavesApp = true,
                 )
+                // Sharing one's own mailbox (#226, pl_mail#1094) has no JMAP method, and its
+                // editor is a modal of the accounts list rather than a page of its own
+                // (pl_mail#1105), so this goes to the list, where the account's menu has Share.
+                if (account.shareable) {
+                    Hairline()
+                    SettingsRow(
+                        icon = Icons.Outlined.PersonAddAlt,
+                        title = stringResource(R.string.accounts_share),
+                        summary = stringResource(R.string.accounts_share_summary),
+                        onClick = { openWeb(WebPages.ACCOUNTS) },
+                        leavesApp = true,
+                    )
+                }
             }
         }
     }

@@ -373,4 +373,7 @@
     <string name="accounts_repair_by_manager">Die Administration oder jemand, der es verwaltet, muss es neu anmelden.</string>
     <string name="accounts_repair_by_owner">Das kann nur die Person beheben, der es gehört: %1$s.</string>
     <string name="accounts_repair_by_owner_unnamed">Das kann nur die Person beheben, der es gehört.</string>
+    <!-- Sharing one's own mailbox, on the web (#226). -->
+    <string name="accounts_share">Postfach teilen</string>
+    <string name="accounts_share_summary">Über das Menü des Kontos im Web</string>
 </resources>

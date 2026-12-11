@@ -197,6 +197,21 @@ class AccountsScreenshotTest {
             )
         }
 
+    /** #226: an own mailbox the person may share gets a second row under On the web. */
+    @Test
+    fun shareablePage() =
+        capture("accounts-page-shareable") {
+            AccountPage(
+                account = accounts[2].copy(shareable = true),
+                isDefault = false,
+                now = now,
+                onNotifying = {},
+                onAddresses = {},
+                openWeb = {},
+                onBack = {},
+            )
+        }
+
     @Test
     fun organisationPage() =
         capture("accounts-page-organisation") {

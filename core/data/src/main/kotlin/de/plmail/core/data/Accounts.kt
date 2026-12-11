@@ -71,6 +71,8 @@ data class AccountSummary(
      * organisation mailbox, and their rights. Null for their own, and until the session is read.
      */
     val shared: SharedMailboxCapability? = null,
+    /** Whether the person may share it with somebody else, on the web (#226). */
+    val shareable: Boolean = false,
 ) {
     /** Where its problem is fixed on the web for this person, or null when not by them (#225). */
     val repairPage: String?
@@ -289,6 +291,21 @@ constructor(
                 session.sharedMailbox(AccountId(account.accountId))?.let { account.uid to it }
             }
             .toMap()
+    }
+
+    /**
+     * The local uids of the accounts this person may share (#226): see `Session.mayShareOwn`. A
+     * session read like [serverWindows].
+     */
+    suspend fun shareable(): Set<String> {
+        val client = clients.current() ?: return emptySet()
+        val session = runCatching { client.session() }.getOrNull() ?: return emptySet()
+
+        return database
+            .accounts()
+            .all()
+            .filter { session.mayShareOwn(AccountId(it.accountId)) }
+            .mapTo(mutableSetOf()) { it.uid }
     }
 
     suspend fun serverWindows(): Map<String, SyncWindow> {

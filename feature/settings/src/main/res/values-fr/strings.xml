@@ -339,4 +339,7 @@
     <string name="accounts_repair_by_manager">Un administrateur ou une personne qui la gère doit la reconnecter.</string>
     <string name="accounts_repair_by_owner">Seule la personne à qui elle appartient, %1$s, peut corriger cela.</string>
     <string name="accounts_repair_by_owner_unnamed">Seule la personne à qui elle appartient peut corriger cela.</string>
+    <!-- Sharing one's own mailbox, on the web (#226). -->
+    <string name="accounts_share">Partager cette boîte</string>
+    <string name="accounts_share_summary">Depuis le menu du compte sur le web</string>
 </resources>
