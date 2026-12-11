@@ -322,4 +322,9 @@
     <string name="ai_error_refused">Der Modell-Host hat die Anfrage abgelehnt.</string>
     <string name="ai_error_no_answer">Das Modell hat nichts geantwortet.</string>
     <string name="ai_error_disabled">Das ist ausgeschaltet.</string>
+    <!-- A mailbox shared with the reader that they cannot repair themselves (#225). -->
+    <string name="account_attention_reconnect_by_manager">%1$s muss neu verbunden werden. Neue Mails kommen erst wieder an, wenn die Administration oder jemand, der es verwaltet, es neu anmeldet.</string>
+    <string name="account_attention_reconnect_by_owner">%1$s muss neu verbunden werden. Neue Mails kommen erst wieder an, wenn %2$s, der das Postfach gehört, sich neu anmeldet.</string>
+    <string name="account_attention_reconnect_by_owner_unnamed">%1$s muss neu verbunden werden. Neue Mails kommen erst wieder an, wenn sich die Person, der es gehört, neu anmeldet.</string>
+    <string name="account_attention_shared_generic">%1$s funktioniert nicht mehr. Die Person, der es gehört, oder jemand, der es verwaltet, muss das beheben.</string>
 </resources>

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.plmail.core.data.AccountSummary
 import de.plmail.core.data.AccountsRepository
+import de.plmail.jmap.protocol.SharedMailboxCapability
 import de.plmail.jmap.protocol.SyncWindow
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,16 +43,21 @@ class AccountsViewModel @Inject constructor(private val accounts: AccountsReposi
     /** Each account's oldest message on the server, the time bar's left end (#218). */
     private val oldest = MutableStateFlow<Map<String, Long>>(emptyMap())
 
+    /** Whose each shared mailbox is (#225), off the same session. */
+    private val shared = MutableStateFlow<Map<String, SharedMailboxCapability>>(emptyMap())
+
     init {
         viewModelScope.launch { windows.value = accounts.serverWindows() }
+        viewModelScope.launch { shared.value = accounts.sharedMailboxes() }
         viewModelScope.launch { oldest.value = accounts.serverOldest() }
     }
 
     val state: StateFlow<AccountsState> =
-        combine(accounts.summaries, windows, oldest, accounts.webAppBase) {
+        combine(accounts.summaries, windows, oldest, shared, accounts.webAppBase) {
                 summaries,
                 server,
                 since,
+                owners,
                 base ->
                 AccountsState(
                     accounts =
@@ -59,6 +65,7 @@ class AccountsViewModel @Inject constructor(private val accounts: AccountsReposi
                             it.copy(
                                 serverWindow = server[it.accountKey],
                                 serverOldestAt = since[it.accountKey],
+                                shared = owners[it.accountKey],
                             )
                         },
                     webAppBase = base,

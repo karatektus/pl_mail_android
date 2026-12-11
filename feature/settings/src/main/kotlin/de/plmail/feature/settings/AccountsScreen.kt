@@ -61,6 +61,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.plmail.core.data.AccountSummary
 import de.plmail.core.data.WebPages
 import de.plmail.core.designsystem.PlMailTheme
+import de.plmail.jmap.protocol.SharedMailboxCapability
+import de.plmail.jmap.protocol.SharedMailboxCapability.Ownership
 import java.util.Date
 
 /**
@@ -186,7 +188,7 @@ internal fun AccountsListPage(
         } else {
             accounts
                 .filter { it.serverWindow?.needsAttention == true }
-                .forEach { Warning(it, onFix = openWeb?.let { web -> { web(WebPages.HEALTH) } }) }
+                .forEach { Warning(it, onFix = it.fixOn(openWeb)) }
         }
 
         Group {
@@ -343,6 +345,7 @@ internal fun AccountPage(
                         listOfNotNull(
                                 if (isDefault) stringResource(R.string.accounts_default_long)
                                 else null,
+                                account.shared?.ownershipLabel(),
                                 account.server.hostOf(),
                             )
                             .joinToString(" · "),
@@ -353,7 +356,7 @@ internal fun AccountPage(
         }
 
         if (account.serverWindow?.needsAttention == true) {
-            Warning(account, onFix = openWeb?.let { web -> { web(WebPages.HEALTH) } })
+            Warning(account, onFix = account.fixOn(openWeb))
         }
 
         Group(heading = stringResource(R.string.accounts_on_device)) {
@@ -522,13 +525,26 @@ private fun Warning(account: AccountSummary, onFix: (() -> Unit)?) {
             contentDescription = null,
             tint = colors.warning,
         )
-        Text(
-            text =
-                stringResource(R.string.accounts_warning, account.name, account.attentionShort()),
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.ink,
-            modifier = Modifier.weight(1f).padding(vertical = PlMailTheme.spacing.small),
-        )
+        Column(modifier = Modifier.weight(1f).padding(vertical = PlMailTheme.spacing.small)) {
+            Text(
+                text =
+                    stringResource(
+                        R.string.accounts_warning,
+                        account.name,
+                        account.attentionShort(),
+                    ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.ink,
+            )
+            // Not theirs to fix (#225): who has to, instead of a button that leads nowhere.
+            account.whoRepairs()?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.inkMuted,
+                )
+            }
+        }
         onFix?.let {
             TextButton(
                 onClick = it,
@@ -614,8 +630,16 @@ private fun AccountSummary.reachLine(): ReachLine {
     val window = serverWindow
     if (window?.needsAttention == true) return ReachLine(attentionShort(), isWarning = true)
 
+    // Whose it is comes first on a shared mailbox (#225), so the row says it without opening.
+    val owner = shared?.ownershipLabel()
+
     val oldest =
-        oldestCachedAt ?: return ReachLine(stringResource(R.string.accounts_reach_nothing), false)
+        oldestCachedAt
+            ?: return ReachLine(
+                listOfNotNull(owner, stringResource(R.string.accounts_reach_nothing))
+                    .joinToString(" · "),
+                isWarning = false,
+            )
     val since = serverOldestAt
     val complete = window?.backfillPending == false && since != null && oldest <= since + DAY_MILLIS
 
@@ -627,8 +651,44 @@ private fun AccountSummary.reachLine(): ReachLine {
             else -> stringResource(R.string.accounts_reach_back_to, monthYear(oldest))
         }
 
-    return ReachLine(text, isWarning = false)
+    return ReachLine(listOfNotNull(owner, text).joinToString(" · "), isWarning = false)
 }
+
+/**
+ * The repair button's action: the web page this person fixes [AccountSummary] on (#225), or null
+ * when there is none for them, or no web to open.
+ */
+private fun AccountSummary.fixOn(openWeb: ((String) -> Unit)?): (() -> Unit)? {
+    val web = openWeb ?: return null
+    val page = repairPage ?: return null
+
+    return { web(page) }
+}
+
+/** Who has to fix a shared mailbox this person cannot (#225), or null when they can. */
+@Composable
+private fun AccountSummary.whoRepairs(): String? {
+    val shared = shared ?: return null
+    if (repairPage != null) return null
+
+    return when (val ownership = shared.ownership) {
+        Ownership.Organisation -> stringResource(R.string.accounts_repair_by_manager)
+        is Ownership.Person -> stringResource(R.string.accounts_repair_by_owner, ownership.name)
+        Ownership.Unnamed -> stringResource(R.string.accounts_repair_by_owner_unnamed)
+    }
+}
+
+/**
+ * Whose a shared mailbox is, where the app names it (#225): the owner, or "Organisation mailbox"
+ * for one nobody owns. Never blank: a mailbox the server names no owner for is "Shared with you".
+ */
+@Composable
+internal fun SharedMailboxCapability.ownershipLabel(): String =
+    when (val ownership = ownership) {
+        Ownership.Organisation -> stringResource(R.string.accounts_organisation_mailbox)
+        is Ownership.Person -> stringResource(R.string.accounts_shared_by, ownership.name)
+        Ownership.Unnamed -> stringResource(R.string.accounts_shared_with_you)
+    }
 
 /** A few words for the list; the account page and the web say the rest. */
 @Composable

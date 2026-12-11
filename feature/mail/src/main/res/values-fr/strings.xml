@@ -323,4 +323,9 @@
     <string name="ai_error_refused">L’hôte du modèle a refusé la requête.</string>
     <string name="ai_error_no_answer">Le modèle n’a donné aucune réponse.</string>
     <string name="ai_error_disabled">Ceci est désactivé.</string>
+    <!-- A mailbox shared with the reader that they cannot repair themselves (#225). -->
+    <string name="account_attention_reconnect_by_manager">%1$s doit être reconnectée. Les nouveaux messages n’arriveront pas tant qu’un administrateur ou une personne qui la gère ne l’aura pas reconnectée.</string>
+    <string name="account_attention_reconnect_by_owner">%1$s doit être reconnectée. Les nouveaux messages n’arriveront pas tant que %2$s, à qui elle appartient, ne l’aura pas reconnectée.</string>
+    <string name="account_attention_reconnect_by_owner_unnamed">%1$s doit être reconnectée. Les nouveaux messages n’arriveront pas tant que la personne à qui elle appartient ne l’aura pas reconnectée.</string>
+    <string name="account_attention_shared_generic">%1$s ne fonctionne plus. La personne à qui elle appartient, ou une personne qui la gère, doit corriger cela.</string>
 </resources>
