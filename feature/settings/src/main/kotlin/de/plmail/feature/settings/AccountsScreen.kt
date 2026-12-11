@@ -388,7 +388,7 @@ internal fun AccountPage(
                     icon = Icons.AutoMirrored.Outlined.OpenInNew,
                     title = stringResource(R.string.accounts_on_web),
                     summary = stringResource(R.string.accounts_on_web_summary),
-                    onClick = { openWeb(WebPages.account(account.accountId)) },
+                    onClick = { openWeb(WebPages.ACCOUNTS) },
                     leavesApp = true,
                 )
             }

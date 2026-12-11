@@ -70,7 +70,15 @@ constructor(
             if (keys.isEmpty) return 0
 
             accounts.sumOf { account ->
-                keepFor(client, account, keys, capability.maxDecryptedMailSize)
+                // One account's refusal is that account's (#227): a method
+                // error -- a shared mailbox answering `forbidden` -- used to end
+                // the run, and since the order never changes, every account
+                // after it never got a turn. Anything else still ends the run.
+                try {
+                    keepFor(client, account, keys, capability.maxDecryptedMailSize)
+                } catch (_: JmapError.MethodFailed) {
+                    0
+                }
             }
         } catch (cancellation: CancellationException) {
             throw cancellation

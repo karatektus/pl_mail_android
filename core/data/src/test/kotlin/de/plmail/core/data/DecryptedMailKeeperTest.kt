@@ -83,6 +83,20 @@ class DecryptedMailKeeperTest {
         assertEquals(0, server.pendingCalls)
     }
 
+    /**
+     * #227: a shared mailbox may refuse (`forbidden`) while the person's own account keeps going.
+     * The refusing account sorts first, which is the order the run always takes, so before the fix
+     * the account after it never got a turn.
+     */
+    @Test
+    fun `an account that refuses does not stop the accounts after it`() = runTest {
+        val server = FakeServer(pending = listOf("11"), refusing = "12")
+
+        assertEquals(1, keeper(server).keep())
+        assertEquals(setOf("11"), server.stored.keys)
+        assertEquals(1, server.refusals, "the refusing account was asked, and only once")
+    }
+
     @Test
     fun `nothing is done without keys on the device`() = runTest {
         val server = FakeServer(pending = listOf("11"))
@@ -138,10 +152,13 @@ class DecryptedMailKeeperTest {
         private val keeps: Boolean = true,
         /** Serves a keyring with the person's S/MIME certificate in it (#47). */
         private val smime: Boolean = false,
+        /** A second account, keeping decrypted mail, whose `DecryptedMail/pending` is refused. */
+        private val refusing: String? = null,
     ) : DownloadingTransport {
         val uploads = mutableMapOf<String, ByteArray>()
         val stored = mutableMapOf<String, String>()
         var pendingCalls = 0
+        var refusals = 0
 
         private val sources =
             mapOf(
@@ -168,6 +185,12 @@ class DecryptedMailKeeperTest {
                             if (smime) keyringWithCertificate()
                             else resource("keyring-get.json").decodeToString(),
                         )
+                    refusing != null &&
+                        "DecryptedMail/pending" in body &&
+                        "\"accountId\":\"$refusing\"" in body -> {
+                        refusals++
+                        methods("error", """{"type":"forbidden"}""")
+                    }
                     "DecryptedMail/pending" in body -> {
                         pendingCalls++
                         val ids =
@@ -251,7 +274,10 @@ class DecryptedMailKeeperTest {
                   "decryptedMailAllowed": true, "maxDecryptedMailSize": 50331648
                 }
               },
-              "accounts": {"$TEST_ACCOUNT_ID": {"name": "ada@example.org", "accountCapabilities":
+              "accounts": {${refusing?.let { """"$it": {"name": "info@example.org", "isPersonal": false,
+                "accountCapabilities": {"urn:ietf:params:jmap:mail": {},
+                "urn:plmail:params:jmap:keys": {"keepsDecryptedMail": true}}},""" }.orEmpty()}
+                "$TEST_ACCOUNT_ID": {"name": "ada@example.org", "accountCapabilities":
                 {"urn:ietf:params:jmap:mail": {}, "urn:plmail:params:jmap:keys": {"keepsDecryptedMail": $keeps}}}},
               "primaryAccounts": {"urn:ietf:params:jmap:mail": "$TEST_ACCOUNT_ID"},
               "username": "ada@example.org",
