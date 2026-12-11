@@ -18,8 +18,13 @@ object WebPages {
     const val HEALTH = "/settings/health"
 
     /**
-     * One account's own settings — services, folders, Gmailify, instant delivery. [accountId] is
-     * the JMAP account id, which is the web's account id too.
+     * Every account's settings — services, folders, Gmailify, instant delivery — each in its row's
+     * menu, and the mailboxes shared with this person below them (#227).
+     *
+     * The list rather than one account's page because there is no such page: `/account/{id}/edit`
+     * is the password form the menu opens as a modal, so in a browser it is a bare fragment, and
+     * the server refuses it outright for an OAuth account and for a mailbox the person does not
+     * own.
      */
-    fun account(accountId: String): String = "/account/$accountId/edit"
+    const val ACCOUNTS = "/settings/accounts"
 }
