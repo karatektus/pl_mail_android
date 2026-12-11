@@ -46,19 +46,24 @@ class AccountsViewModel @Inject constructor(private val accounts: AccountsReposi
     /** Whose each shared mailbox is (#225), off the same session. */
     private val shared = MutableStateFlow<Map<String, SharedMailboxCapability>>(emptyMap())
 
+    /** The accounts this person may share on the web (#226). */
+    private val shareable = MutableStateFlow<Set<String>>(emptySet())
+
     init {
         viewModelScope.launch { windows.value = accounts.serverWindows() }
+        viewModelScope.launch { shareable.value = accounts.shareable() }
         viewModelScope.launch { shared.value = accounts.sharedMailboxes() }
         viewModelScope.launch { oldest.value = accounts.serverOldest() }
     }
 
     val state: StateFlow<AccountsState> =
-        combine(accounts.summaries, windows, oldest, shared, accounts.webAppBase) {
-                summaries,
-                server,
-                since,
-                owners,
-                base ->
+        combine(
+                accounts.summaries,
+                windows,
+                oldest,
+                combine(shared, shareable, ::Pair),
+                accounts.webAppBase,
+            ) { summaries, server, since, (owners, sharing), base ->
                 AccountsState(
                     accounts =
                         summaries.map {
@@ -66,6 +71,7 @@ class AccountsViewModel @Inject constructor(private val accounts: AccountsReposi
                                 serverWindow = server[it.accountKey],
                                 serverOldestAt = since[it.accountKey],
                                 shared = owners[it.accountKey],
+                                shareable = it.accountKey in sharing,
                             )
                         },
                     webAppBase = base,

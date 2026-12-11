@@ -137,6 +137,13 @@ object Capability {
      */
     const val AI = "urn:plmail:params:jmap:ai"
 
+    /**
+     * What an administrator allows this person (pl_mail#1069), at the top of the Session: feature
+     * switches and the rules for mailboxes, `mailboxes.shareOwn` among them (#226, pl_mail#1094).
+     * See [Session.mayShareOwn].
+     */
+    const val POLICIES = "urn:plmail:params:jmap:policies"
+
     /** The usual declaration for a mail request. */
     val USING_MAIL = listOf(CORE, MAIL)
 

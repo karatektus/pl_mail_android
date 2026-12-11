@@ -329,6 +329,31 @@ data class Session(
      * Whether [id] keeps a decrypted copy of encrypted mail on the server, which the app then has
      * to provide (`DecryptedMail/pending` and `/store`). False wherever the server does not say.
      */
+    /**
+     * Whether this person may share [id] with somebody else on the server (#226, pl_mail#1094): a
+     * mailbox of their own, holding mail, that no administrator set up for them (`managed`), and a
+     * policy that lets them (`mailboxes.shareOwn`, true when the server leaves it out).
+     *
+     * False on a server without the policies capability, which predates sharing altogether.
+     *
+     * The web also keeps its *Share…* while the policy is off on a mailbox that is already shared,
+     * so the shares can be taken away. The Session does not say whether it is (pl_mail#1105), so
+     * that case is not offered here.
+     *
+     * Not hung on any team-features switch: personal shares work with team features off.
+     */
+    fun mayShareOwn(id: AccountId): Boolean {
+        val account = account(id) ?: return false
+        val policies = capabilities[Capability.POLICIES] ?: return false
+        val appearance = account.accountCapabilities[Capability.ACCOUNT]
+
+        return account.isPersonal &&
+            Capability.SHARED_MAILBOX !in account.accountCapabilities &&
+            Capability.MAIL in account.accountCapabilities &&
+            appearance?.get("managed")?.flag() != true &&
+            (policies["mailboxes"] as? JsonObject)?.get("shareOwn")?.flag() != false
+    }
+
     fun keepsDecryptedMail(id: AccountId): Boolean =
         account(id)
             ?.accountCapabilities
@@ -891,6 +916,12 @@ private fun JsonPrimitive.contentOrNullIfBlank(): String? = content.takeIf { it.
  * null — which every `when` downstream then reads as a value it does not recognise, for the case
  * that is supposed to mean "nothing to report".
  */
+private fun kotlinx.serialization.json.JsonElement.flag(): Boolean? =
+    (this as? JsonPrimitive)
+        ?.takeIf { it !is kotlinx.serialization.json.JsonNull }
+        ?.content
+        ?.toBooleanStrictOrNull()
+
 private fun kotlinx.serialization.json.JsonElement.wordOrNull(): String? =
     (this as? JsonPrimitive)
         ?.takeIf { it !is kotlinx.serialization.json.JsonNull }
