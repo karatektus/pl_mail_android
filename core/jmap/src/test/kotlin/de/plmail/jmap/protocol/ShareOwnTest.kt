@@ -46,6 +46,16 @@ class ShareOwnTest {
         assertFalse(session().mayShareOwn(AccountId("99")))
     }
 
+    /** Shares already there can still be ended with the policy off, as on the web (#231). */
+    @Test
+    fun `an own mailbox already shared stays shareable with the policy off`() {
+        val off = """{"mailboxes":{"shareOwn":false}}"""
+
+        assertTrue(session(policies = off, shared = true).mayShareOwn(OWN))
+        assertFalse(session(policies = off, shared = false).mayShareOwn(OWN))
+        assertFalse(session(policies = off, shared = true, managed = true).mayShareOwn(OWN))
+    }
+
     /** A server without the policies capability predates sharing; there is no menu to link to. */
     @Test
     fun `a server without policies offers no sharing`() {
@@ -55,6 +65,7 @@ class ShareOwnTest {
     private fun session(
         policies: String? = """{"mailboxes":{"shareOwn":true}}""",
         managed: Boolean = false,
+        shared: Boolean? = null,
     ): Session {
         val mail = obj("{}")
 
@@ -69,7 +80,11 @@ class ShareOwnTest {
                                 mapOf(
                                     Capability.MAIL to mail,
                                     Capability.ACCOUNT to
-                                        obj("""{"color":"#123456","managed":$managed}"""),
+                                        obj(
+                                            """{"color":"#123456","managed":$managed""" +
+                                                shared?.let { ""","shared":$it""" }.orEmpty() +
+                                                "}"
+                                        ),
                                 ),
                         ),
                     SHARED.value to

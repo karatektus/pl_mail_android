@@ -341,5 +341,5 @@
     <string name="accounts_repair_by_owner_unnamed">Seule la personne à qui elle appartient peut corriger cela.</string>
     <!-- Sharing one's own mailbox, on the web (#226). -->
     <string name="accounts_share">Partager cette boîte</string>
-    <string name="accounts_share_summary">Depuis le menu du compte sur le web</string>
+    <string name="accounts_share_summary">Choisir sur le web qui d’autre peut l’utiliser</string>
 </resources>

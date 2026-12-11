@@ -30,6 +30,13 @@ object WebPages {
      */
     const val ACCOUNTS = "/settings/accounts"
 
+    /**
+     * The accounts list with [accountId]'s share dialog open (#231, pl_mail#1105). The JMAP account
+     * id is the server's. A server older than v0.6.0 ignores `share` and shows the list, where the
+     * account's menu has Share, so this is safe to send to any of them.
+     */
+    fun share(accountId: String): String = "$ACCOUNTS?share=$accountId"
+
     /** A refused organisation sign-in (pl_mail#1083): an administrator fixes the sign-in itself. */
     private const val ORGANISATION_SIGN_IN_REFUSED = "account_organisation_sign_in_refused"
 

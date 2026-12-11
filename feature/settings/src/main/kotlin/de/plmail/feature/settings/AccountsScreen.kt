@@ -395,16 +395,16 @@ internal fun AccountPage(
                     onClick = { openWeb(WebPages.ACCOUNTS) },
                     leavesApp = true,
                 )
-                // Sharing one's own mailbox (#226, pl_mail#1094) has no JMAP method, and its
-                // editor is a modal of the accounts list rather than a page of its own
-                // (pl_mail#1105), so this goes to the list, where the account's menu has Share.
+                // Sharing one's own mailbox (#226, pl_mail#1094) has no JMAP method. The link opens
+                // the account's share dialog on the web (#231, pl_mail#1105); an older server
+                // shows the accounts list, where the account's menu has Share.
                 if (account.shareable) {
                     Hairline()
                     SettingsRow(
                         icon = Icons.Outlined.PersonAddAlt,
                         title = stringResource(R.string.accounts_share),
                         summary = stringResource(R.string.accounts_share_summary),
-                        onClick = { openWeb(WebPages.ACCOUNTS) },
+                        onClick = { openWeb(WebPages.share(account.accountId)) },
                         leavesApp = true,
                     )
                 }

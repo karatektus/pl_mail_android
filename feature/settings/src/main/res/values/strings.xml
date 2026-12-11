@@ -523,5 +523,5 @@
     <string name="accounts_repair_by_owner_unnamed">Only its owner can fix this.</string>
     <!-- Sharing one's own mailbox, on the web (#226). -->
     <string name="accounts_share">Share this mailbox</string>
-    <string name="accounts_share_summary">From the account’s menu on the web</string>
+    <string name="accounts_share_summary">Choose who else may use it, on the web</string>
 </resources>
