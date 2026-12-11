@@ -132,6 +132,33 @@ data class SearchQuery(
         }
 
         /**
+         * [raw] with every operator token [matches] accepts taken out, and nothing else touched.
+         *
+         * For the search screen's filter chips (#205), which add an operator by appending it and
+         * take it away through here. Removing goes through the same tokeniser [parse] uses, so a
+         * quoted `from:"Anna B"` comes out whole rather than leaving `B"` behind, and the free text
+         * and the other operators keep the order the user typed them in. Tokens are re-joined with
+         * single spaces, which is what [parse] reads them as anyway.
+         *
+         * [matches] gets the operator lower-cased and the value with its quotes stripped, as
+         * [parse] sees them. A token without a colon is free text and is never offered.
+         */
+        fun removeTokens(
+            raw: String,
+            matches: (operator: String, value: String) -> Boolean,
+        ): String =
+            tokenize(raw.trim())
+                .filterNot { token ->
+                    val colon = token.indexOf(':')
+                    colon > 0 &&
+                        matches(
+                            token.substring(0, colon).trim().lowercase(),
+                            token.substring(colon + 1).trim('"', '\''),
+                        )
+                }
+                .joinToString(" ")
+
+        /**
          * Splits on spaces, keeping quoted runs together.
          *
          * Only the space character separates, as on the server — a tab stays inside its token. An
