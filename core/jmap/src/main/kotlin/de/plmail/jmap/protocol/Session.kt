@@ -331,14 +331,12 @@ data class Session(
      */
     /**
      * Whether this person may share [id] with somebody else on the server (#226, pl_mail#1094): a
-     * mailbox of their own, holding mail, that no administrator set up for them (`managed`), and a
-     * policy that lets them (`mailboxes.shareOwn`, true when the server leaves it out).
+     * mailbox of their own, holding mail, that no administrator set up for them (`managed`), and
+     * either a policy that lets them (`mailboxes.shareOwn`, true when the server leaves it out) or
+     * shares already there (`shared` on the account, #231, pl_mail#1105): the web keeps its
+     * *Share…* while the policy is off so they can be taken away, and so does the app.
      *
      * False on a server without the policies capability, which predates sharing altogether.
-     *
-     * The web also keeps its *Share…* while the policy is off on a mailbox that is already shared,
-     * so the shares can be taken away. The Session does not say whether it is (pl_mail#1105), so
-     * that case is not offered here.
      *
      * Not hung on any team-features switch: personal shares work with team features off.
      */
@@ -351,7 +349,8 @@ data class Session(
             Capability.SHARED_MAILBOX !in account.accountCapabilities &&
             Capability.MAIL in account.accountCapabilities &&
             appearance?.get("managed")?.flag() != true &&
-            (policies["mailboxes"] as? JsonObject)?.get("shareOwn")?.flag() != false
+            ((policies["mailboxes"] as? JsonObject)?.get("shareOwn")?.flag() != false ||
+                appearance?.get("shared")?.flag() == true)
     }
 
     fun keepsDecryptedMail(id: AccountId): Boolean =

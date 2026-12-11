@@ -21,6 +21,7 @@ class WebLinksTest {
         assertEquals("/settings/filters", WebPages.FILTERS)
         assertEquals("/settings/health", WebPages.HEALTH)
         assertEquals("/settings/accounts", WebPages.ACCOUNTS)
+        assertEquals("/settings/accounts?share=7", WebPages.share("7"))
     }
 
     /** A server too old to send a severity has only ever flagged the serious cases. */
