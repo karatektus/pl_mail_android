@@ -332,4 +332,11 @@
     <string name="accounts_attention_reconnect_short">à reconnecter</string>
     <string name="accounts_attention_push_short">push en panne</string>
     <string name="accounts_attention_generic_short">demande une attention</string>
+    <!-- Whose a shared mailbox is (#225). -->
+    <string name="accounts_organisation_mailbox">Boîte d’organisation</string>
+    <string name="accounts_shared_by">Partagée par %1$s</string>
+    <string name="accounts_shared_with_you">Partagée avec vous</string>
+    <string name="accounts_repair_by_manager">Un administrateur ou une personne qui la gère doit la reconnecter.</string>
+    <string name="accounts_repair_by_owner">Seule la personne à qui elle appartient, %1$s, peut corriger cela.</string>
+    <string name="accounts_repair_by_owner_unnamed">Seule la personne à qui elle appartient peut corriger cela.</string>
 </resources>

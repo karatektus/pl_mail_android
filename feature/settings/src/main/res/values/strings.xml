@@ -514,4 +514,11 @@
     <string name="accounts_attention_reconnect_short">needs reconnecting</string>
     <string name="accounts_attention_push_short">push not working</string>
     <string name="accounts_attention_generic_short">needs attention</string>
+    <!-- Whose a shared mailbox is (#225). -->
+    <string name="accounts_organisation_mailbox">Organisation mailbox</string>
+    <string name="accounts_shared_by">Shared by %1$s</string>
+    <string name="accounts_shared_with_you">Shared with you</string>
+    <string name="accounts_repair_by_manager">An administrator or somebody who manages it has to sign it in again.</string>
+    <string name="accounts_repair_by_owner">Only %1$s, its owner, can fix this.</string>
+    <string name="accounts_repair_by_owner_unnamed">Only its owner can fix this.</string>
 </resources>

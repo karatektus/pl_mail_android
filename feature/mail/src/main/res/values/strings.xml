@@ -422,4 +422,9 @@
     <string name="ai_error_refused">The model host refused the request.</string>
     <string name="ai_error_no_answer">The model gave no answer.</string>
     <string name="ai_error_disabled">This is switched off.</string>
+    <!-- A mailbox shared with the reader that they cannot repair themselves (#225). -->
+    <string name="account_attention_reconnect_by_manager">%1$s needs reconnecting. New mail will not arrive until an administrator or somebody who manages it signs it in again.</string>
+    <string name="account_attention_reconnect_by_owner">%1$s needs reconnecting. New mail will not arrive until %2$s, who owns it, signs in again.</string>
+    <string name="account_attention_reconnect_by_owner_unnamed">%1$s needs reconnecting. New mail will not arrive until its owner signs in again.</string>
+    <string name="account_attention_shared_generic">%1$s has stopped working. Its owner, or somebody who manages it, has to fix it.</string>
 </resources>

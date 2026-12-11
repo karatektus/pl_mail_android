@@ -9,6 +9,7 @@ import de.plmail.jmap.methods.EmailGet
 import de.plmail.jmap.methods.EmailQuery
 import de.plmail.jmap.protocol.AccountId
 import de.plmail.jmap.protocol.RequestBuilder
+import de.plmail.jmap.protocol.SharedMailboxCapability
 import de.plmail.jmap.protocol.SyncWindow
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -65,7 +66,16 @@ data class AccountSummary(
      * rather than presenting this as where the mailbox begins.
      */
     val serverOldestAt: Long? = null,
-)
+    /**
+     * Whose mailbox this is, when it is not the person's own (#225): its owner, or none for an
+     * organisation mailbox, and their rights. Null for their own, and until the session is read.
+     */
+    val shared: SharedMailboxCapability? = null,
+) {
+    /** Where its problem is fixed on the web for this person, or null when not by them (#225). */
+    val repairPage: String?
+        get() = WebPages.repair(shared, serverWindow?.attentionKind)
+}
 
 /**
  * The account list, in the order the user arranged it.
@@ -219,6 +229,7 @@ constructor(
                         name = account.name,
                         kind = it.attentionKind,
                         severity = it.attentionSeverity,
+                        shared = session.sharedMailbox(AccountId(account.accountId)),
                     )
                 }
         }
@@ -263,6 +274,23 @@ constructor(
             .toMap()
     }
 
+    /**
+     * The accounts shared with this person (#225), keyed by local uid: whose each is, and what they
+     * may do in it. A session read like [serverWindows]; their own accounts are not in the map.
+     */
+    suspend fun sharedMailboxes(): Map<String, SharedMailboxCapability> {
+        val client = clients.current() ?: return emptyMap()
+        val session = runCatching { client.session() }.getOrNull() ?: return emptyMap()
+
+        return database
+            .accounts()
+            .all()
+            .mapNotNull { account ->
+                session.sharedMailbox(AccountId(account.accountId))?.let { account.uid to it }
+            }
+            .toMap()
+    }
+
     suspend fun serverWindows(): Map<String, SyncWindow> {
         val client = clients.current() ?: return emptyMap()
         val session = runCatching { client.session() }.getOrNull() ?: return emptyMap()
@@ -290,7 +318,13 @@ data class AccountAttention(
     val name: String,
     val kind: String?,
     val severity: String?,
+    /** Whose mailbox it is, when not the person's own (#225); null for their own. */
+    val shared: SharedMailboxCapability? = null,
 ) {
+    /** Where to fix it on the web, or null when somebody else has to (#225). */
+    val repairPage: String?
+        get() = WebPages.repair(shared, kind)
+
     /**
      * Whether it is worth a banner over the mail list. Critical — no new mail until it is fixed —
      * or no severity at all, which an unknown problem is treated as. Warnings and notices stay on

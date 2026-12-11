@@ -69,13 +69,13 @@ import androidx.paging.CombinedLoadStates
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
+import de.plmail.core.data.AccountAttention
 import de.plmail.core.data.ActionTarget
 import de.plmail.core.data.CategoryArrivals
 import de.plmail.core.data.Label
 import de.plmail.core.data.MailAction
 import de.plmail.core.data.MailView
 import de.plmail.core.data.SwipeActions
-import de.plmail.core.data.WebPages
 import de.plmail.core.data.messagesShown
 import de.plmail.core.data.receivedShown
 import de.plmail.core.data.rowLabels
@@ -89,6 +89,7 @@ import de.plmail.core.designsystem.PlMailEmptyState
 import de.plmail.core.designsystem.PlMailTheme
 import de.plmail.core.ui.ThreadRowPlaceholder
 import de.plmail.core.ui.rowLabelSlots
+import de.plmail.jmap.protocol.SharedMailboxCapability
 import java.time.Instant
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -419,16 +420,12 @@ fun MailScreen(
             // An account the server says has stopped working (#121): reachable,
             // answering, and receiving nothing. Without this the inbox simply goes
             // quiet. The repair is an OAuth sign-in or a password form, both on the
-            // web, so the button goes there rather than to a screen of our own.
+            // web, so the button goes there rather than to a screen of our own --
+            // and only where this person can repair it (#225): a mailbox shared
+            // with them says who has to instead.
             attention.forEach { account ->
                 PlMailBanner(
-                    text =
-                        when (account.kind) {
-                            "account_reconnect",
-                            "account_reconnect_weekly" ->
-                                stringResource(R.string.account_attention_reconnect, account.name)
-                            else -> stringResource(R.string.account_attention_generic, account.name)
-                        },
+                    text = attentionText(account),
                     tone = PaneTone.DANGER,
                     modifier =
                         Modifier.padding(
@@ -437,11 +434,11 @@ fun MailScreen(
                         ),
                     action =
                         webAppBase?.let { base ->
-                            {
-                                TextButton(
-                                    onClick = { uriHandler.openUri(base + WebPages.HEALTH) }
-                                ) {
-                                    Text(stringResource(R.string.fix_on_web))
+                            account.repairPage?.let { page ->
+                                {
+                                    TextButton(onClick = { uriHandler.openUri(base + page) }) {
+                                        Text(stringResource(R.string.fix_on_web))
+                                    }
                                 }
                             }
                         },
@@ -1192,3 +1189,34 @@ private fun LazyPagingItems<ThreadEntity>.allPinned(selection: Set<String>): Boo
 private const val TRASH_ROLE = "trash"
 
 private const val JUNK_ROLE = "junk"
+
+/**
+ * What the banner over the list says about an account that has stopped working (#121), and for a
+ * mailbox shared with this person that they cannot repair, who can (#225).
+ */
+@Composable
+private fun attentionText(account: AccountAttention): String {
+    val reconnect =
+        account.kind == "account_reconnect" || account.kind == "account_reconnect_weekly"
+    val shared = account.shared
+
+    if (shared == null || account.repairPage != null) {
+        return if (reconnect) stringResource(R.string.account_attention_reconnect, account.name)
+        else stringResource(R.string.account_attention_generic, account.name)
+    }
+
+    if (!reconnect) return stringResource(R.string.account_attention_shared_generic, account.name)
+
+    return when (val ownership = shared.ownership) {
+        SharedMailboxCapability.Ownership.Organisation ->
+            stringResource(R.string.account_attention_reconnect_by_manager, account.name)
+        is SharedMailboxCapability.Ownership.Person ->
+            stringResource(
+                R.string.account_attention_reconnect_by_owner,
+                account.name,
+                ownership.name,
+            )
+        SharedMailboxCapability.Ownership.Unnamed ->
+            stringResource(R.string.account_attention_reconnect_by_owner_unnamed, account.name)
+    }
+}

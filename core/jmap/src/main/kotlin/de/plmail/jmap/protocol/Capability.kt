@@ -60,6 +60,12 @@ object Capability {
     const val ACCOUNT = "urn:plmail:params:jmap:account"
 
     /**
+     * A mailbox somebody shared with this person, or one nobody owns (pl_mail#1068, #1092): its
+     * owner and this person's rights, per account. See [Session.sharedMailbox].
+     */
+    const val SHARED_MAILBOX = "urn:plmail:params:jmap:shared-mailbox"
+
+    /**
      * The inbox tabs as the reader arranged them on the web: `InboxTab/get` and `/changes`,
      * `Thread.inboxTab`, the `threadInboxTab` filter and `Thread/set { inboxTab }`.
      *

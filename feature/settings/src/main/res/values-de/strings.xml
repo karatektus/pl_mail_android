@@ -366,4 +366,11 @@
     <string name="accounts_attention_reconnect_short">muss neu verbunden werden</string>
     <string name="accounts_attention_push_short">Push funktioniert nicht</string>
     <string name="accounts_attention_generic_short">braucht Aufmerksamkeit</string>
+    <!-- Whose a shared mailbox is (#225). -->
+    <string name="accounts_organisation_mailbox">Organisationspostfach</string>
+    <string name="accounts_shared_by">Geteilt von %1$s</string>
+    <string name="accounts_shared_with_you">Mit dir geteilt</string>
+    <string name="accounts_repair_by_manager">Die Administration oder jemand, der es verwaltet, muss es neu anmelden.</string>
+    <string name="accounts_repair_by_owner">Das kann nur die Person beheben, der es gehört: %1$s.</string>
+    <string name="accounts_repair_by_owner_unnamed">Das kann nur die Person beheben, der es gehört.</string>
 </resources>

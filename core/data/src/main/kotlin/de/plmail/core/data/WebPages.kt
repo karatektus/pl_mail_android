@@ -1,5 +1,7 @@
 package de.plmail.core.data
 
+import de.plmail.jmap.protocol.SharedMailboxCapability
+
 /**
  * Pages of the web app the app links to rather than rebuilds (#121).
  *
@@ -27,4 +29,28 @@ object WebPages {
      * own.
      */
     const val ACCOUNTS = "/settings/accounts"
+
+    /** A refused organisation sign-in (pl_mail#1083): an administrator fixes the sign-in itself. */
+    private const val ORGANISATION_SIGN_IN_REFUSED = "account_organisation_sign_in_refused"
+
+    /**
+     * Where this person repairs an account the server says has stopped working, or null when it is
+     * not theirs to repair (#225).
+     *
+     * - Their own account: the health page, which has a card and a button for it.
+     * - An organisation mailbox they manage (pl_mail#1093): the accounts list, whose *Shared with
+     *   you* section has *Sign in again* for them. Their health page says nothing about it.
+     * - Anything else shared with them: nobody's page they can open. A personal mailbox is repaired
+     *   by its owner, an organisation mailbox by an administrator or whoever manages it, and an
+     *   organisation sign-in only by an administrator. The banner says who instead of linking.
+     *
+     * Administrators are not told apart: the Session does not say who is one (pl_mail#1106).
+     */
+    fun repair(shared: SharedMailboxCapability?, kind: String?): String? =
+        when {
+            shared == null -> HEALTH
+            shared.isOrganisation && shared.manage && kind != ORGANISATION_SIGN_IN_REFUSED ->
+                ACCOUNTS
+            else -> null
+        }
 }

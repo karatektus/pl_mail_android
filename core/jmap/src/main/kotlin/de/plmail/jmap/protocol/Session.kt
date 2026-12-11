@@ -357,6 +357,18 @@ data class Session(
      */
     fun accountColor(id: AccountId): AccountColor? =
         account(id)?.accountCapabilities?.get(Capability.ACCOUNT)?.let(AccountColor::from)
+
+    /**
+     * Whose mailbox [id] is and what this person may do in it (#225), or null for one of their own.
+     *
+     * Read off the capability rather than `isPersonal`, which says the same thing less: a server
+     * older than pl_mail v0.6.0 shares nothing and sends neither.
+     */
+    fun sharedMailbox(id: AccountId): SharedMailboxCapability? =
+        account(id)
+            ?.accountCapabilities
+            ?.get(Capability.SHARED_MAILBOX)
+            ?.let(SharedMailboxCapability::from)
 }
 
 /**

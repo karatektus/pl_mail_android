@@ -17,6 +17,7 @@ import de.plmail.core.data.AccountSummary
 import de.plmail.core.designsystem.PlMailTheme
 import de.plmail.core.designsystem.PlMailThemeChoice
 import de.plmail.core.ui.testing.assertEveryControlIsReachable
+import de.plmail.jmap.protocol.SharedMailboxCapability
 import de.plmail.jmap.protocol.SyncWindow
 import java.time.Instant
 import org.junit.Assert.assertEquals
@@ -52,6 +53,7 @@ class AccountsScreenshotTest {
         pending: Boolean = false,
         attention: String? = null,
         notifying: Boolean = true,
+        shared: SharedMailboxCapability? = null,
     ) =
         AccountSummary(
             accountKey = name,
@@ -72,6 +74,7 @@ class AccountsScreenshotTest {
             color = color,
             darkColor = dark,
             serverOldestAt = serverFrom?.let(::at),
+            shared = shared,
         )
 
     private val accounts =
@@ -123,7 +126,90 @@ class AccountsScreenshotTest {
             account("new@example.org", null, null, 0, null, null),
         )
 
+    /**
+     * Mailboxes shared with the person (#225): an organisation mailbox they manage, one they do
+     * not, and a colleague's, the last two broken. Only the one they manage offers a repair; the
+     * others say who has to.
+     */
+    private val shared =
+        listOf(
+            accounts[1],
+            account(
+                "info@example.org",
+                "#6d28d9",
+                "#c4b5fd",
+                1200,
+                "2025-01-10",
+                "2020-03-01",
+                attention = "account_reconnect",
+                shared = SharedMailboxCapability(isOrganisation = true, manage = true),
+            ),
+            account(
+                "support@example.org",
+                "#be123c",
+                "#fda4af",
+                900,
+                "2025-06-01",
+                "2021-01-01",
+                attention = "account_reconnect",
+                shared = SharedMailboxCapability(isOrganisation = true, mail = "read"),
+            ),
+            account(
+                "ada@example.org",
+                "#0e7490",
+                "#67e8f9",
+                300,
+                "2024-02-01",
+                "2017-01-01",
+                attention = "account_reconnect",
+                shared =
+                    SharedMailboxCapability(
+                        owner =
+                            SharedMailboxCapability.Owner("7", "Ada Lovelace", "ada@example.org"),
+                        mail = "organize",
+                    ),
+            ),
+            account(
+                "sales@example.org",
+                "#4d7c0f",
+                "#bef264",
+                40,
+                "2026-01-01",
+                "2026-01-01",
+                shared = SharedMailboxCapability(isOrganisation = true, mail = "organize"),
+            ),
+        )
+
     @Test fun list() = capture("accounts-list") { page(sorting = false) }
+
+    @Test
+    fun sharedList() =
+        capture("accounts-shared") {
+            AccountsListPage(
+                accounts = shared,
+                sorting = false,
+                now = now,
+                onSorting = {},
+                onOpen = {},
+                onMove = { _, _ -> },
+                openWeb = {},
+                onBack = {},
+            )
+        }
+
+    @Test
+    fun organisationPage() =
+        capture("accounts-page-organisation") {
+            AccountPage(
+                account = shared[2],
+                isDefault = false,
+                now = now,
+                onNotifying = {},
+                onAddresses = {},
+                openWeb = {},
+                onBack = {},
+            )
+        }
 
     @Test fun sorting() = capture("accounts-sorting") { page(sorting = true) }
 
