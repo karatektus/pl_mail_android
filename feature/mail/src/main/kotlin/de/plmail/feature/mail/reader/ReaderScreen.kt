@@ -54,8 +54,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -83,6 +85,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.plmail.core.data.ImageTrust
 import de.plmail.core.data.Label
 import de.plmail.core.data.MailAction
+import de.plmail.core.data.UnreactOutcome
 import de.plmail.core.database.AttachmentEntity
 import de.plmail.core.designsystem.PlMailDivider
 import de.plmail.core.designsystem.PlMailSurface
@@ -96,6 +99,7 @@ import de.plmail.feature.mail.SnoozeMenu
 import de.plmail.feature.mail.SnoozePicker
 import de.plmail.jmap.mail.EmailAddress
 import de.plmail.jmap.methods.Integration
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The letter shown on a sender's avatar. Skips punctuation, so "+ada@…" is still an A.
@@ -279,6 +283,50 @@ fun ReaderScreen(
         LaunchedEffect(saved.id) {
             snackbars.showSnackbar(message)
             viewModel.savedShown(saved.id)
+        }
+    }
+
+    // A reaction is held by the server for a moment (#240): Undo is offered for
+    // exactly the window it said, and the snackbar goes when the window does,
+    // so it never offers what the server would refuse.
+    state.reactionSent?.let { notice ->
+        val message = stringResource(R.string.reaction_sent)
+        val undo = stringResource(R.string.undo)
+
+        LaunchedEffect(notice.id) {
+            if (notice.reactionId == null) {
+                snackbars.showSnackbar(message)
+            } else {
+                val result =
+                    withTimeoutOrNull(notice.undoWindowMs) {
+                        snackbars.showSnackbar(
+                            message = message,
+                            actionLabel = undo,
+                            duration = SnackbarDuration.Indefinite,
+                        )
+                    }
+
+                if (result == SnackbarResult.ActionPerformed) {
+                    viewModel.undoReaction(notice)
+                }
+            }
+            viewModel.reactionSentShown(notice.id)
+        }
+    }
+
+    state.reactionUndo?.let { undone ->
+        val message =
+            stringResource(
+                when (undone.outcome) {
+                    UnreactOutcome.Undone -> R.string.reaction_undone
+                    UnreactOutcome.TooLate -> R.string.reaction_too_late
+                    UnreactOutcome.Failed -> R.string.reaction_undo_failed
+                }
+            )
+
+        LaunchedEffect(undone.id) {
+            snackbars.showSnackbar(message)
+            viewModel.reactionUndoShown(undone.id)
         }
     }
 

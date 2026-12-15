@@ -337,5 +337,9 @@
     <string name="reaction_more_hint">Wähl eins auf der Tastatur</string>
     <string name="reaction_send">Reagieren</string>
     <string name="reaction_not_emoji">Das ist kein einzelnes Emoji.</string>
+    <string name="reaction_sent">Reaktion gesendet</string>
+    <string name="reaction_undone">Reaktion zurückgenommen</string>
+    <string name="reaction_too_late">Zu spät: Die Reaktion ist schon gesendet.</string>
+    <string name="reaction_undo_failed">Die Reaktion konnte nicht zurückgenommen werden.</string>
     <string name="reaction_failed">Die Reaktion wurde nicht gesendet.</string>
 </resources>

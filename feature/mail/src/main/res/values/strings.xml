@@ -437,5 +437,9 @@
     <string name="reaction_more_hint">Pick one from the keyboard</string>
     <string name="reaction_send">React</string>
     <string name="reaction_not_emoji">That is not a single emoji.</string>
+    <string name="reaction_sent">Reaction sent</string>
+    <string name="reaction_undone">Reaction taken back</string>
+    <string name="reaction_too_late">Too late: the reaction has been sent.</string>
+    <string name="reaction_undo_failed">The reaction could not be taken back.</string>
     <string name="reaction_failed">The reaction was not sent.</string>
 </resources>
