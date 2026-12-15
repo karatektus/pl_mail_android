@@ -28,6 +28,9 @@ import de.plmail.core.data.MailActions
 import de.plmail.core.data.MailRepository
 import de.plmail.core.data.MessageDecryptor
 import de.plmail.core.data.MessageLoader
+import de.plmail.core.data.ReactOutcome
+import de.plmail.core.data.ReactionChips
+import de.plmail.core.data.Reactions
 import de.plmail.core.data.RemoteImagesRepository
 import de.plmail.core.data.messagesShown
 import de.plmail.core.data.toEmailAddresses
@@ -36,6 +39,7 @@ import de.plmail.core.database.EmailEntity
 import de.plmail.core.database.StoreKey
 import de.plmail.crypto.EncryptedMessages
 import de.plmail.jmap.mail.EmailAddress
+import de.plmail.jmap.mail.ReactionChip
 import de.plmail.jmap.methods.Integration
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -132,7 +136,13 @@ data class ReaderMessage(
      * sync writes the message row without it; the reader's fetch stores it beside the body.
      */
     val recipients: Recipients = Recipients(),
+    /** The emoji under this message (#237), drawn as chips; empty without any. */
+    val reactions: List<ReactionChip> = emptyList(),
 ) {
+    /** Whether to offer reacting: the server's answer, with no rule of the app's added (#237). */
+    val canReact: Boolean
+        get() = email.canReact
+
     /**
      * The document to render, or null when there is nothing to render.
      *
@@ -284,6 +294,10 @@ enum class FailedAt {
     DISCARD,
     IMAGE_TRUST,
     INTEGRATION_SAVE,
+    /** A reaction the server refused or never got (#237). */
+    REACT,
+    /** A reaction from the "More" field that was not one emoji (#237). */
+    REACT_NOT_EMOJI,
 }
 
 private data class OpenedThread(val accountKey: String, val threadId: String)
@@ -311,6 +325,7 @@ constructor(
     private val compose: ComposeRepository,
     private val remoteImageChoices: RemoteImagesRepository,
     private val integrations: IntegrationsRepository,
+    private val reactions: Reactions,
     conversationOrder: ConversationOrderRepository,
     ai: AiService,
     labels: LabelRepository,
@@ -472,7 +487,12 @@ constructor(
     }
 
     private suspend fun show(accountKey: String, threadId: String, subject: String?) {
-        val all = mail.messagesInThread(accountKey, threadId, fromBin)
+        // A Gmail reaction is drawn as a chip under the email it reacts to
+        // (#237), not as a message of its own with an emoji for its text. The
+        // server names that email only when it is in this conversation, so
+        // nothing hidden here is left without a place to show.
+        val all =
+            mail.messagesInThread(accountKey, threadId, fromBin).filter { it.reactionTo == null }
         // The one email, where there is one to show; the conversation where it is gone.
         val emails =
             onlyEmail?.let { only -> all.filter { it.emailId == only } }?.takeIf { it.isNotEmpty() }
@@ -524,6 +544,7 @@ constructor(
                                     },
                                 bcc = email.bccJson.toEmailAddresses(),
                             ),
+                        reactions = ReactionChips.decode(email.reactionsJson),
                     )
                 }
 
@@ -821,6 +842,26 @@ constructor(
                     Log.w(TAG, "Could not discard draft ${message.email.uid}", failure)
                     announce(FailedAt.DISCARD, failure)
                 }
+        }
+    }
+
+    /**
+     * Reacts to [message] with [emoji] (#237): a quick one, one from the picker, or the emoji of
+     * someone else's chip. Redrawn from the cache afterwards, where the server's fresh chips are.
+     */
+    fun react(message: ReaderMessage, emoji: String) {
+        val thread = opened.value ?: return
+
+        viewModelScope.launch {
+            when (val outcome = reactions.react(message.email.uid, emoji)) {
+                ReactOutcome.Sent -> show(thread.accountKey, thread.threadId, _state.value.subject)
+                is ReactOutcome.Refused ->
+                    announce(
+                        if (outcome.isNotAnEmoji) FailedAt.REACT_NOT_EMOJI else FailedAt.REACT,
+                        Exception(outcome.description),
+                    )
+                ReactOutcome.Failed -> announce(FailedAt.REACT, Exception())
+            }
         }
     }
 

@@ -204,6 +204,10 @@ fun Email.toEntity(accountKey: String): EmailEntity {
         signer = signer,
         decryptedOnServer = decryptedOnServer,
         senderPicture = senderPicture,
+        reaction = reaction,
+        reactionTo = reactionTo?.value,
+        reactionsJson = reactions.takeIf { it.isNotEmpty() }?.let(ReactionChips::encode),
+        canReact = canReact,
     )
 }
 
@@ -285,7 +289,14 @@ fun MailThread.toEntity(
      */
     inboxKey: String? = null,
 ): ThreadEntity {
-    val dated = messages.sortedBy { it.receivedAt ?: Long.MIN_VALUE }
+    // A reaction is a message of the conversation to the server but a chip on
+    // another message to the reader (#237): it gives the row neither its
+    // snippet nor its sender, and is counted apart. The server's count stays
+    // whole, because "is the conversation on the device" compares it with
+    // every email stored, reactions included.
+    val reactions = messages.count { it.reactionTo != null }
+    val shown = messages.filter { it.reactionTo == null }
+    val dated = shown.sortedBy { it.receivedAt ?: Long.MIN_VALUE }
     val newest = dated.lastOrNull()
 
     // Computed once and used twice: the row stores it, and inbox membership is
@@ -312,6 +323,7 @@ fun MailThread.toEntity(
         senderPicture = newest?.senderPicture,
         snippet = newest?.preview.orEmpty(),
         messageCount = maxOf(messageCount, messages.size),
+        reactionCount = reactions,
         // Unread if *any* message is, which is what makes a thread bold again
         // when a new reply lands in an otherwise-read conversation.
         isUnread = messages.any { !it.isSeen },
@@ -438,11 +450,12 @@ internal fun ThreadEntity.carryConversationFacts(stored: ThreadEntity?): ThreadE
 
 /**
  * How many messages the row counts in the list it is drawn in: the thrown-away ones in Trash, the
- * others everywhere else. The whole conversation when that would be none, which is a row that is
- * listed somewhere its count has not caught up with yet.
+ * others everywhere else, never the reactions (#237). The whole conversation when that would be
+ * none, which is a row that is listed somewhere its count has not caught up with yet.
  */
 fun ThreadEntity.messagesShown(inBin: Boolean): Int =
-    (if (inBin) binnedCount else messageCount - binnedCount).takeIf { it > 0 } ?: messageCount
+    (if (inBin) binnedCount else messageCount - binnedCount - reactionCount).takeIf { it > 0 }
+        ?: (messageCount - reactionCount)
 
 /** The conversation's date in the list it is drawn in, by the rule [messagesShown] counts by. */
 fun ThreadEntity.receivedShown(inBin: Boolean): Long =

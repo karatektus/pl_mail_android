@@ -327,4 +327,15 @@
     <string name="account_attention_reconnect_by_owner">%1$s muss neu verbunden werden. Neue Mails kommen erst wieder an, wenn %2$s, der das Postfach gehört, sich neu anmeldet.</string>
     <string name="account_attention_reconnect_by_owner_unnamed">%1$s muss neu verbunden werden. Neue Mails kommen erst wieder an, wenn sich die Person, der es gehört, neu anmeldet.</string>
     <string name="account_attention_shared_generic">%1$s funktioniert nicht mehr. Die Person, der es gehört, oder jemand, der es verwaltet, muss das beheben.</string>
+
+    <!-- Gmail reactions under a message (#237). -->
+    <string name="reaction_you">Du</string>
+    <string name="reaction_chip_description">%1$s von %2$s</string>
+    <string name="reaction_add">Reaktion hinzufügen</string>
+    <string name="reaction_more">Mehr…</string>
+    <string name="reaction_more_title">Mit einem beliebigen Emoji reagieren</string>
+    <string name="reaction_more_hint">Wähl eins auf der Tastatur</string>
+    <string name="reaction_send">Reagieren</string>
+    <string name="reaction_not_emoji">Das ist kein einzelnes Emoji.</string>
+    <string name="reaction_failed">Die Reaktion wurde nicht gesendet.</string>
 </resources>

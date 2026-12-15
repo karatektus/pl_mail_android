@@ -338,6 +338,12 @@ interface EmailDao {
     )
     suspend fun replacePicture(accountKey: String, path: String, picture: String?)
 
+    /** An email's reactions as the server just reported them (#237), after the user reacted. */
+    @Query(
+        "UPDATE emails SET reactionsJson = :reactionsJson, canReact = :canReact WHERE uid = :uid"
+    )
+    suspend fun setReactions(uid: String, reactionsJson: String?, canReact: Boolean)
+
     @Query(
         "SELECT * FROM emails WHERE threadId = :threadId AND accountKey = :accountKey ORDER BY receivedAt"
     )
@@ -527,6 +533,8 @@ interface FeedDao {
      * email an action on it is for, and the entry's own key as its uid so two emails of a
      * conversation are two rows. One query for both, because which kind a list holds is a fact of
      * its entries: a list is emptied whenever the user switches.
+     *
+     * A Gmail reaction (#237) is no row of its own: it is a chip under the email it reacts to.
      */
     @Transaction
     @Query(
@@ -541,6 +549,7 @@ interface FeedDao {
             CASE WHEN e.uid IS NULL THEN t.senderPicture ELSE e.senderPicture END AS senderPicture,
             CASE WHEN e.uid IS NULL THEN t.snippet ELSE e.preview END AS snippet,
             CASE WHEN e.uid IS NULL THEN t.messageCount ELSE 1 END AS messageCount,
+            CASE WHEN e.uid IS NULL THEN t.reactionCount ELSE 0 END AS reactionCount,
             CASE WHEN e.uid IS NULL THEN t.binnedCount ELSE 0 END AS binnedCount,
             CASE WHEN e.uid IS NULL THEN t.binnedReceivedAt ELSE COALESCE(e.receivedAt, f.sortDate) END AS binnedReceivedAt,
             CASE WHEN e.uid IS NULL THEN t.isUnread ELSE NOT e.isSeen END AS isUnread,
@@ -560,6 +569,7 @@ interface FeedDao {
         LEFT JOIN emails e ON instr(f.uid, '~') > 0
             AND e.accountKey = f.accountKey AND e.emailId = f.emailId
         WHERE f.feedId = :feedId AND (instr(f.uid, '~') = 0 OR e.uid IS NOT NULL)
+            AND (e.uid IS NULL OR e.reactionTo IS NULL)
         ORDER BY CASE WHEN e.uid IS NULL THEN t.isPinned ELSE e.isPinned END DESC,
             f.sortDate DESC, f.uid DESC
         """

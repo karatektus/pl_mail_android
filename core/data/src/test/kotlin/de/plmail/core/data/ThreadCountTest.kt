@@ -152,6 +152,36 @@ class ThreadCountTest {
             )
     }
 
+    /**
+     * A Gmail reaction is a message of the conversation to the server and a chip to the reader
+     * (#237): the row neither counts it nor takes its snippet, while the server's count stays whole
+     * for the "is the conversation on the device" checks.
+     */
+    @Test
+    fun `reactions are neither counted nor the row's snippet`() = runTest {
+        seedMailboxes()
+        val thread = MailThread(ThreadId("t1"), (1..3).map { EmailId("m$it") })
+        val members =
+            listOf(
+                email("m1", "inbox", at = "2026-10-26T08:00:00Z").copy(preview = "Thursday?"),
+                email("m2", "inbox", at = "2026-10-26T09:00:00Z").copy(preview = "Booked."),
+                email("m3", "inbox", at = "2026-10-26T10:00:00Z")
+                    .copy(
+                        preview = "\uD83D\uDC4D",
+                        reaction = "\uD83D\uDC4D",
+                        reactionTo = EmailId("m2"),
+                    ),
+            )
+
+        MailRepository(database)
+            .storeEmails(testAccountKey, members, listOf(thread), fetchedAt = 0, members = members)
+
+        val row = database.threads().byUid(StoreKey.objectKey(testAccountKey, "t1"))!!
+        assertEquals(3, row.messageCount)
+        assertEquals(2, row.messagesShown(inBin = false))
+        assertEquals("Booked.", row.snippet)
+    }
+
     private fun email(id: String, vararg mailboxes: String, at: String = "2026-10-26T08:00:00Z") =
         Email(
             id = EmailId(id),

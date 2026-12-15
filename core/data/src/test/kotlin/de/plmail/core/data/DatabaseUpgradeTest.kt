@@ -125,11 +125,12 @@ class DatabaseUpgradeTest {
     }
 
     /**
-     * Version 15 adds the accounts' own colours (#132): null until the Session is next read, and
-     * nothing else touched -- the cursors stay, because no list row depends on the colour.
+     * Version 15 adds the accounts' own colours (#132): null until the Session is next read. That
+     * step leaves the cursors alone, because no list row depends on the colour; an update from here
+     * still pages again, for the reactions of version 25.
      */
     @Test
-    fun `the account colours arrive empty and keep the cursors`() = runTest {
+    fun `the account colours arrive empty`() = runTest {
         seed(version = 14) {
             execSQL(
                 """
@@ -143,17 +144,16 @@ class DatabaseUpgradeTest {
         val database = PlMailDatabase.create(context).also { opened = it }
 
         val account = database.accounts().byUid("a1")
-        assertEquals("e5", account?.emailState)
         assertNull(account?.color)
         assertNull(account?.darkColor)
     }
 
     /**
-     * #158: the calendar and task cursors move to a table of their own, which starts empty. The
-     * calendars and tasks are read in full once, and the mail cursors stay where they were.
+     * #158: the calendar and task cursors move to a table of their own, which starts empty, and the
+     * calendars and tasks are read in full once.
      */
     @Test
-    fun `the collection cursors start empty and the mail ones stay`() = runTest {
+    fun `the collection cursors start empty`() = runTest {
         seed(version = 19) {
             execSQL(
                 """
@@ -166,8 +166,38 @@ class DatabaseUpgradeTest {
 
         val database = PlMailDatabase.create(context).also { opened = it }
 
-        assertEquals("e5", database.accounts().byUid("a1")?.emailState)
         assertNull(database.collectionStates().get("a1", CollectionStateDao.CALENDAR))
+    }
+
+    /**
+     * Version 25 keeps Gmail's reactions (#237). The columns arrive empty, so the lists are paged
+     * again: a reaction already on the phone would otherwise stay a message of its own.
+     */
+    @Test
+    fun `the lists are paged again for the reactions`() = runTest {
+        seed(version = 24) {
+            execSQL(
+                """
+                INSERT INTO accounts (uid, serverId, accountId, name, isPersonal, isReadOnly,
+                  sortIndex, wantsInboxTabs, emailState, threadState)
+                VALUES ('a1', 's', '13', 'Me', 1, 0, 0, 0, 'e5', 't5')
+                """
+            )
+            execSQL(
+                """
+                INSERT INTO emails (uid, accountKey, emailId, preview, size, isSeen, isFlagged,
+                  isDraft, isAnswered, hasAttachment, mailboxIds, isEncrypted, decryptedOnServer)
+                VALUES ('e1', 'a1', '9', '', 0, 0, 0, 0, 0, 0, '', 0, 0)
+                """
+            )
+        }
+
+        val database = PlMailDatabase.create(context).also { opened = it }
+
+        assertNull(database.accounts().byUid("a1")?.emailState)
+        val email = database.emails().byUid("e1")
+        assertNull(email?.reactionsJson)
+        assertEquals(false, email?.canReact)
     }
 
     @Test
@@ -237,6 +267,6 @@ class DatabaseUpgradeTest {
         val SCHEMAS = File("../database/schemas/de.plmail.core.database.PlMailDatabase")
 
         /** The version the app opens at, which `PlMailDatabase` declares. */
-        const val CURRENT = 24
+        const val CURRENT = 25
     }
 }
