@@ -143,6 +143,15 @@ class EmailGet(
                 // reader's list, because the row's avatar is where it is seen
                 // most; it is a short path, not the picture.
                 "senderPicture",
+                // Reactions (#237, pl_mail#1151). In the list's set rather
+                // than the reader's because a reaction arriving changes the
+                // email it reacts to, and the delta sync refetches changed
+                // emails with this set: asked only by the reader, the chip
+                // would wait for the conversation's next full download.
+                "reaction",
+                "reactionTo",
+                "reactions",
+                "canReact",
             )
 
         /** Everything the reader needs, bodies included. */

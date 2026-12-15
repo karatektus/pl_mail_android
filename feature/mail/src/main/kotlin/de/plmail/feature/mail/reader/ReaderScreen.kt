@@ -253,6 +253,8 @@ fun ReaderScreen(
                     FailedAt.DISCARD -> R.string.draft_discard_failed
                     FailedAt.IMAGE_TRUST -> R.string.image_trust_failed
                     FailedAt.INTEGRATION_SAVE -> R.string.attachment_save_to_failed
+                    FailedAt.REACT -> R.string.reaction_failed
+                    FailedAt.REACT_NOT_EMOJI -> R.string.reaction_not_emoji
                 }
             )
 
@@ -445,6 +447,7 @@ fun ReaderScreen(
                                     onSwipe = { next ->
                                         (if (next) onNext else onPrevious)?.invoke()
                                     },
+                                    onReact = { emoji -> viewModel.react(message, emoji) },
                                     translation =
                                         if (ai.canTranslate) {
                                             MessageTranslation(
@@ -810,6 +813,7 @@ private fun Message(
     onDiscardDraft: () -> Unit,
     onRetryDecryption: () -> Unit,
     onSwipe: (next: Boolean) -> Unit,
+    onReact: (String) -> Unit,
     translation: MessageTranslation? = null,
 ) {
     val context = LocalContext.current
@@ -1072,6 +1076,12 @@ private fun Message(
                     onSaveTo = onSaveTo,
                 )
 
+                MessageReactions(
+                    chips = message.reactions,
+                    canReact = message.canReact,
+                    onReact = onReact,
+                )
+
                 return@Column
             }
         }
@@ -1136,6 +1146,9 @@ private fun Message(
             saveTargets = saveTargets,
             onSaveTo = onSaveTo,
         )
+
+        // Last, under the files, as Gmail and the web draw them (#237).
+        MessageReactions(chips = message.reactions, canReact = message.canReact, onReact = onReact)
     }
 }
 

@@ -200,6 +200,11 @@ data class ThreadEntity(
     val snippet: String = "",
     val messageCount: Int = 1,
     /**
+     * How many of [messageCount] are Gmail reactions (#237): messages to the server, chips under
+     * another message to the reader, so the row and the reader count without them.
+     */
+    @ColumnInfo(defaultValue = "0") val reactionCount: Int = 0,
+    /**
      * How many of [messageCount] are thrown away: in Trash and not in the inbox.
      *
      * Kept beside the total rather than instead of it, because which number a row shows depends on
@@ -376,6 +381,17 @@ data class EmailEntity(
      * whenever the picture does.
      */
     val senderPicture: String? = null,
+    /**
+     * Gmail reactions (#237, pl_mail#1151), as `Email/get` reports them. [reaction] is the emoji
+     * when this email is itself a reaction; [reactionTo] the email it is drawn on, which hides it
+     * from the reader. [reactionsJson] is the email's own chips, kept as the wire's JSON because
+     * they are only ever drawn, never queried. [canReact] is the server's whole answer to "may this
+     * person react here": the app adds no rule of its own.
+     */
+    @ColumnInfo(defaultValue = "NULL") val reaction: String? = null,
+    @ColumnInfo(defaultValue = "NULL") val reactionTo: String? = null,
+    @ColumnInfo(defaultValue = "NULL") val reactionsJson: String? = null,
+    @ColumnInfo(defaultValue = "0") val canReact: Boolean = false,
 ) {
     /**
      * Whether the text has to be decrypted on this device: encrypted, and no readable copy kept.

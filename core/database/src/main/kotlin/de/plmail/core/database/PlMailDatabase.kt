@@ -62,7 +62,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             TaskEntity::class,
             CollectionStateEntity::class,
         ],
-    version = 24,
+    version = 25,
     exportSchema = true,
     autoMigrations =
         [
@@ -87,6 +87,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             AutoMigration(from = 22, to = 23),
             // Lists join their rows by (account, conversation) and (account, email).
             AutoMigration(from = 23, to = 24),
+            // Gmail reactions (#237): four columns, and the lists paged again.
+            AutoMigration(from = 24, to = 25, spec = PlMailDatabase.FromV24::class),
         ],
 )
 abstract class PlMailDatabase : RoomDatabase() {
@@ -156,6 +158,18 @@ abstract class PlMailDatabase : RoomDatabase() {
      * already here rather than only on what arrives next.
      */
     class FromV13 : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) {
+            db.execSQL("UPDATE accounts SET emailState = NULL, threadState = NULL")
+        }
+    }
+
+    /**
+     * Gmail reactions (#237). The new columns arrive empty, which reads as "no reactions, none to
+     * send" — so a reaction already on the phone would stay a message of its own with an emoji for
+     * a body, and the chips it belongs under would never show. Clearing the cursors pages the lists
+     * again, as [FromV13] does for pictures, and writes every row with what the server says now.
+     */
+    class FromV24 : AutoMigrationSpec {
         override fun onPostMigrate(db: SupportSQLiteDatabase) {
             db.execSQL("UPDATE accounts SET emailState = NULL, threadState = NULL")
         }

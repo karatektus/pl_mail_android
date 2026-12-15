@@ -328,4 +328,15 @@
     <string name="account_attention_reconnect_by_owner">%1$s doit être reconnectée. Les nouveaux messages n’arriveront pas tant que %2$s, à qui elle appartient, ne l’aura pas reconnectée.</string>
     <string name="account_attention_reconnect_by_owner_unnamed">%1$s doit être reconnectée. Les nouveaux messages n’arriveront pas tant que la personne à qui elle appartient ne l’aura pas reconnectée.</string>
     <string name="account_attention_shared_generic">%1$s ne fonctionne plus. La personne à qui elle appartient, ou une personne qui la gère, doit corriger cela.</string>
+
+    <!-- Gmail reactions under a message (#237). -->
+    <string name="reaction_you">Vous</string>
+    <string name="reaction_chip_description">%1$s de %2$s</string>
+    <string name="reaction_add">Ajouter une réaction</string>
+    <string name="reaction_more">Plus…</string>
+    <string name="reaction_more_title">Réagir avec n’importe quel emoji</string>
+    <string name="reaction_more_hint">Choisissez-en un sur le clavier</string>
+    <string name="reaction_send">Réagir</string>
+    <string name="reaction_not_emoji">Ce n’est pas un seul emoji.</string>
+    <string name="reaction_failed">La réaction n’a pas été envoyée.</string>
 </resources>

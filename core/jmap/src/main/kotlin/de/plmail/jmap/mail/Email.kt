@@ -121,6 +121,25 @@ data class Email(
      * browser opens (`draft.asc`), and no JMAP method hands it out. The app cannot edit it.
      */
     val sealedDraft: Boolean = false,
+    /**
+     * The emoji, when this email is a Gmail reaction (#237, pl_mail#1151); null for any other mail.
+     * Like the three below, a plMail extension sent only when asked for by name, and absent on a
+     * server without it.
+     */
+    val reaction: String? = null,
+    /**
+     * The email this reaction is drawn on, when that email is in its conversation. The reader then
+     * hides this one, as the web does; null leaves it an ordinary message, which is what it is to
+     * every program that does not know reactions.
+     */
+    val reactionTo: EmailId? = null,
+    /** The reactions to this email, one entry per emoji, in the order they were first used. */
+    val reactions: List<ReactionChip> = emptyList(),
+    /**
+     * Whether to offer reacting to this email. The server's answer whole — the person's "Send
+     * reactions" setting, the mailbox's send right and Gmail's limits — so the app checks nothing.
+     */
+    val canReact: Boolean = false,
 ) {
     /** Whether the text has to be decrypted on this device to be read. */
     val needsDecryption: Boolean
@@ -161,6 +180,18 @@ data class Email(
     val htmlContent: String?
         get() = htmlBody.firstOrNull()?.let { bodyValues[it.partId]?.value }
 }
+
+/**
+ * One emoji under a message (#237): who chose it besides the user, and whether the user did.
+ * [people] are display names, the user's own not among them.
+ */
+@Serializable
+data class ReactionChip(
+    val emoji: String,
+    val count: Int = 0,
+    val people: List<String> = emptyList(),
+    val mine: Boolean = false,
+)
 
 @Serializable
 data class EmailBodyPart(

@@ -117,6 +117,14 @@ object Capability {
     const val INTEGRATIONS = "urn:plmail:params:jmap:integrations"
 
     /**
+     * Gmail's emoji reactions (#237, pl_mail#1151): `reaction`, `reactionTo`, `reactions` and
+     * `canReact` on `Email/get`, `Email/react` to send one, and `sendReactions` at the top of the
+     * Session. The server decides everything: `canReact` already holds the person's setting, the
+     * mailbox's send right and Gmail's limits.
+     */
+    const val REACTIONS = "urn:plmail:params:jmap:reactions"
+
+    /**
      * The reader's unified inboxes (pl_mail#265): `UnifiedInbox/get` and `/changes`. Advertised at
      * the top of the Session, with the `icons` an inbox can wear, and on every account. Its absence
      * is a server older than the extension, and the app then draws one inbox over every account.
@@ -193,6 +201,9 @@ object Capability {
 
     /** For `Integration/get` and `/upload`. */
     val USING_INTEGRATIONS = listOf(CORE, INTEGRATIONS)
+
+    /** For `Email/react` (#237). */
+    val USING_REACTIONS = listOf(CORE, MAIL, REACTIONS)
 
     /**
      * For the contacts screen: the RFC's cards and books, and plMail's own duplicates, merge and
