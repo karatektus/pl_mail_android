@@ -32,6 +32,7 @@ import de.plmail.core.data.ReactOutcome
 import de.plmail.core.data.ReactionChips
 import de.plmail.core.data.Reactions
 import de.plmail.core.data.RemoteImagesRepository
+import de.plmail.core.data.UnreactOutcome
 import de.plmail.core.data.messagesShown
 import de.plmail.core.data.toEmailAddresses
 import de.plmail.core.database.AttachmentEntity
@@ -41,6 +42,7 @@ import de.plmail.crypto.EncryptedMessages
 import de.plmail.jmap.mail.EmailAddress
 import de.plmail.jmap.mail.ReactionChip
 import de.plmail.jmap.methods.Integration
+import de.plmail.jmap.protocol.EmailId
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -256,6 +258,10 @@ data class ReaderUiState(
     val saveTargets: List<Integration> = emptyList(),
     /** The last save to a connection that landed, for a snackbar, and null once shown. */
     val savedTo: SavedNotice? = null,
+    /** The reaction just sent, for the snackbar with its Undo (#240), and null once shown. */
+    val reactionSent: ReactionNotice? = null,
+    /** How taking it back went, for a snackbar, and null once shown. */
+    val reactionUndo: ReactionUndoNotice? = null,
     /**
      * The message the reader starts at: the first one that was unread when the conversation was
      * first drawn, or null to start at the top (#58).
@@ -269,6 +275,19 @@ data class ReaderUiState(
 
 /** An attachment saved to the connection named [name]; [id] as [ReaderFailure.id]. */
 data class SavedNotice(val id: Long, val name: String)
+
+/**
+ * A reaction that was sent (#240): [reactionId] takes it back for [undoWindowMs], and is null when
+ * the server offers no Undo.
+ */
+data class ReactionNotice(
+    val id: Long,
+    val emailUid: String,
+    val reactionId: EmailId?,
+    val undoWindowMs: Long,
+)
+
+data class ReactionUndoNotice(val id: Long, val outcome: UnreactOutcome)
 
 /** One message's RFC822 source, as the sheet shows it. */
 data class MessageSource(
@@ -854,15 +873,58 @@ constructor(
 
         viewModelScope.launch {
             when (val outcome = reactions.react(message.email.uid, emoji)) {
-                ReactOutcome.Sent -> show(thread.accountKey, thread.threadId, _state.value.subject)
+                is ReactOutcome.Sent -> {
+                    show(thread.accountKey, thread.threadId, _state.value.subject)
+                    _state.update {
+                        it.copy(
+                            reactionSent =
+                                ReactionNotice(
+                                    id = nextFailureId++,
+                                    emailUid = message.email.uid,
+                                    reactionId = outcome.reactionId,
+                                    undoWindowMs = outcome.undoWindowMs,
+                                )
+                        )
+                    }
+                }
                 is ReactOutcome.Refused ->
                     announce(
                         if (outcome.isNotAnEmoji) FailedAt.REACT_NOT_EMOJI else FailedAt.REACT,
-                        Exception(outcome.description),
+                        // Ours says it all for the one a person can cause.
+                        Exception(outcome.description.takeUnless { outcome.isNotAnEmoji }),
                     )
                 ReactOutcome.Failed -> announce(FailedAt.REACT, Exception())
             }
         }
+    }
+
+    /**
+     * Takes back the reaction [notice] announced (#240), from the snackbar's Undo while the server
+     * still holds it.
+     */
+    fun undoReaction(notice: ReactionNotice) {
+        val thread = opened.value ?: return
+        val reactionId = notice.reactionId ?: return
+
+        viewModelScope.launch {
+            val outcome = reactions.unreact(notice.emailUid, reactionId)
+
+            if (outcome == UnreactOutcome.Undone) {
+                show(thread.accountKey, thread.threadId, _state.value.subject)
+            }
+
+            _state.update {
+                it.copy(reactionUndo = ReactionUndoNotice(id = nextFailureId++, outcome = outcome))
+            }
+        }
+    }
+
+    fun reactionSentShown(id: Long) {
+        _state.update { if (it.reactionSent?.id == id) it.copy(reactionSent = null) else it }
+    }
+
+    fun reactionUndoShown(id: Long) {
+        _state.update { if (it.reactionUndo?.id == id) it.copy(reactionUndo = null) else it }
     }
 
     fun closeSource() {

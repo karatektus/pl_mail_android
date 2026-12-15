@@ -338,5 +338,9 @@
     <string name="reaction_more_hint">Choisissez-en un sur le clavier</string>
     <string name="reaction_send">Réagir</string>
     <string name="reaction_not_emoji">Ce n’est pas un seul emoji.</string>
+    <string name="reaction_sent">Réaction envoyée</string>
+    <string name="reaction_undone">Réaction annulée</string>
+    <string name="reaction_too_late">Trop tard : la réaction est déjà partie.</string>
+    <string name="reaction_undo_failed">Impossible d’annuler la réaction.</string>
     <string name="reaction_failed">La réaction n’a pas été envoyée.</string>
 </resources>

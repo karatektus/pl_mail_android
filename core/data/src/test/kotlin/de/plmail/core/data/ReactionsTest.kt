@@ -69,7 +69,7 @@ class ReactionsTest {
                 """
                 {"methodResponses": [
                   ["Email/react", {"accountId": "$TEST_ACCOUNT_ID", "emailId": "11",
-                    "newState": "s6"}, "c0"],
+                    "undoWindow": 8000, "newState": "s6"}, "c0"],
                   ["Email/get", {"accountId": "$TEST_ACCOUNT_ID", "state": "s6", "list": [
                     {"id": "9", "canReact": true,
                      "reactions": [{"emoji": "🎉", "count": 1, "people": [], "mine": true}]}
@@ -80,7 +80,7 @@ class ReactionsTest {
 
         val outcome = Reactions(database, testClients(transport)).react(TARGET_UID, "🎉")
 
-        assertEquals(ReactOutcome.Sent, outcome)
+        assertEquals(ReactOutcome.Sent(EmailId("11"), 8000), outcome)
         val sent = transport.requests.last().body!!.decodeToString()
         assertTrue(sent.contains("urn:plmail:params:jmap:reactions"), sent)
         assertTrue(sent.contains("\"Email/react\""), sent)
@@ -116,6 +116,77 @@ class ReactionsTest {
         assertEquals(false, (outcome as ReactOutcome.Refused).isNotAnEmoji)
     }
 
+    /** A server without Undo answers no window, and then none is offered (#240). */
+    @Test
+    fun `without a window from the server there is nothing to undo`() = runTest {
+        val database = inMemoryDatabase()
+        database.seedAccount()
+        database.emails().upsert(listOf(target()))
+        val transport =
+            scripted(
+                """
+                {"methodResponses": [
+                  ["Email/react", {"accountId": "$TEST_ACCOUNT_ID", "emailId": "11",
+                    "newState": "s6"}, "c0"],
+                  ["Email/get", {"accountId": "$TEST_ACCOUNT_ID", "state": "s6", "list": []}, "c1"]
+                ]}
+                """
+            )
+
+        val outcome = Reactions(database, testClients(transport)).react(TARGET_UID, "🎉")
+
+        assertEquals(ReactOutcome.Sent(null, 0), outcome)
+    }
+
+    @Test
+    fun `undo takes the reaction back and the chip goes`() = runTest {
+        val database = inMemoryDatabase()
+        database.seedAccount()
+        database.emails().upsert(listOf(target().copy(reactionsJson = MINE)))
+        val transport =
+            scripted(
+                """
+                {"methodResponses": [
+                  ["Email/unreact", {"accountId": "$TEST_ACCOUNT_ID", "emailId": "11",
+                    "newState": "s7"}, "c0"],
+                  ["Email/get", {"accountId": "$TEST_ACCOUNT_ID", "state": "s7", "list": [
+                    {"id": "9", "canReact": true, "reactions": []}
+                  ]}, "c1"]
+                ]}
+                """
+            )
+
+        val outcome = Reactions(database, testClients(transport)).unreact(TARGET_UID, EmailId("11"))
+
+        assertEquals(UnreactOutcome.Undone, outcome)
+        val sent = transport.requests.last().body!!.decodeToString()
+        assertTrue(sent.contains("\"Email/unreact\""), sent)
+        assertTrue(sent.contains("\"emailId\":\"11\""), sent)
+        assertEquals(null, database.emails().byUid(TARGET_UID)?.reactionsJson)
+    }
+
+    @Test
+    fun `undo after the send is too late and the chip stays`() = runTest {
+        val database = inMemoryDatabase()
+        database.seedAccount()
+        database.emails().upsert(listOf(target().copy(reactionsJson = MINE)))
+        val transport =
+            scripted(
+                """
+                {"methodResponses": [
+                  ["error", {"type": "cannotUnsend",
+                    "description": "The reaction has already been sent."}, "c0"],
+                  ["Email/get", {"accountId": "$TEST_ACCOUNT_ID", "state": "s7", "list": []}, "c1"]
+                ]}
+                """
+            )
+
+        val outcome = Reactions(database, testClients(transport)).unreact(TARGET_UID, EmailId("11"))
+
+        assertEquals(UnreactOutcome.TooLate, outcome)
+        assertEquals(MINE, database.emails().byUid(TARGET_UID)?.reactionsJson)
+    }
+
     private fun target() =
         EmailEntity(
             uid = TARGET_UID,
@@ -134,6 +205,8 @@ class ReactionsTest {
         val LENIENT = Json { ignoreUnknownKeys = true }
 
         val TARGET_UID = StoreKey.objectKey(testAccountKey, "9")
+
+        val MINE = ReactionChips.encode(listOf(ReactionChip("🎉", 1, emptyList(), mine = true)))
 
         val SESSION =
             """

@@ -3,6 +3,7 @@ package de.plmail.core.data
 import de.plmail.core.database.PlMailDatabase
 import de.plmail.jmap.methods.EmailGet
 import de.plmail.jmap.methods.EmailReact
+import de.plmail.jmap.methods.EmailUnreact
 import de.plmail.jmap.protocol.AccountId
 import de.plmail.jmap.protocol.Capability
 import de.plmail.jmap.protocol.EmailId
@@ -53,7 +54,7 @@ constructor(
                 )
             val results = client.send(request)
 
-            results.result(sent)
+            val answer = results.result(sent)
             results.resultOrNull(reread)?.list?.firstOrNull()?.let { fresh ->
                 database
                     .emails()
@@ -64,7 +65,10 @@ constructor(
                     )
             }
 
-            ReactOutcome.Sent
+            ReactOutcome.Sent(
+                reactionId = answer.emailId?.takeIf { answer.undoWindow > 0 },
+                undoWindowMs = answer.undoWindow,
+            )
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (failed: JmapError.MethodFailed) {
@@ -73,11 +77,59 @@ constructor(
             ReactOutcome.Failed
         }
     }
+
+    /**
+     * Takes back [reactionId], the reaction just sent on the email stored as [emailUid] (#240), and
+     * reads that email's chips again in the same request, so the chip goes at once.
+     */
+    suspend fun unreact(emailUid: String, reactionId: EmailId): UnreactOutcome {
+        val email = database.emails().byUid(emailUid) ?: return UnreactOutcome.Failed
+        val account = database.accounts().byUid(email.accountKey) ?: return UnreactOutcome.Failed
+        val client = clients.forAccount(email.accountKey) ?: return UnreactOutcome.Failed
+        val accountId = AccountId(account.accountId)
+
+        return try {
+            val request = RequestBuilder(using = Capability.USING_REACTIONS)
+            val undone = request.add(EmailUnreact(accountId, reactionId))
+            val reread =
+                request.add(
+                    EmailGet(
+                        accountId = accountId,
+                        ids = listOf(EmailId(email.emailId)),
+                        properties = listOf("id", "reactions", "canReact"),
+                    )
+                )
+            val results = client.send(request)
+
+            results.result(undone)
+            results.resultOrNull(reread)?.list?.firstOrNull()?.let { fresh ->
+                database
+                    .emails()
+                    .setReactions(
+                        emailUid,
+                        fresh.reactions.takeIf { it.isNotEmpty() }?.let(ReactionChips::encode),
+                        fresh.canReact,
+                    )
+            }
+
+            UnreactOutcome.Undone
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (failed: JmapError.MethodFailed) {
+            if ("cannotUnsend" == failed.type) UnreactOutcome.TooLate else UnreactOutcome.Failed
+        } catch (_: Throwable) {
+            UnreactOutcome.Failed
+        }
+    }
 }
 
 /** How a reaction went (#237). */
 sealed interface ReactOutcome {
-    data object Sent : ReactOutcome
+    /**
+     * Sent, held by the server for a moment: [reactionId] takes it back for [undoWindowMs] (#240),
+     * and is null where the server offers no Undo.
+     */
+    data class Sent(val reactionId: EmailId?, val undoWindowMs: Long) : ReactOutcome
 
     /**
      * The server said no: [type] is the JMAP error (`invalidArguments` for anything that is not one
@@ -91,4 +143,14 @@ sealed interface ReactOutcome {
 
     /** It never got an answer: no connection, or the message is gone from the phone. */
     data object Failed : ReactOutcome
+}
+
+/** How taking a reaction back went (#240). */
+sealed interface UnreactOutcome {
+    data object Undone : UnreactOutcome
+
+    /** It had already left: it stays, as a sent reaction cannot be taken back. */
+    data object TooLate : UnreactOutcome
+
+    data object Failed : UnreactOutcome
 }

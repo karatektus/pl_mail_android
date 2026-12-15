@@ -40,5 +40,36 @@ data class EmailReactResult(
     val accountId: String = "",
     /** The reaction's own email, which arrives in the next `Email/changes` like any other. */
     val emailId: EmailId? = null,
+    /**
+     * How many milliseconds Undo may be offered for (#240, pl_mail#1155): the server holds the
+     * reaction a little longer than that before it sends it. 0 from a server that cannot take one
+     * back, and then no Undo is offered.
+     */
+    val undoWindow: Long = 0,
+    val newState: String = "",
+)
+
+/**
+ * `Email/unreact` (#240, pl_mail#1155): takes back a reaction [emailId] — the id `Email/react`
+ * answered with — while the server still holds it. `cannotUnsend` once it has left.
+ */
+class EmailUnreact(private val accountId: AccountId, private val emailId: EmailId) :
+    JmapMethod<EmailUnreactResult> {
+
+    override val name = "Email/unreact"
+
+    override fun arguments(): JsonObject = buildJsonObject {
+        put("accountId", accountId.value)
+        put("emailId", emailId.value)
+    }
+
+    override fun decode(json: Json, arguments: JsonObject): EmailUnreactResult =
+        json.decodeFromJsonElement(EmailUnreactResult.serializer(), arguments)
+}
+
+@Serializable
+data class EmailUnreactResult(
+    val accountId: String = "",
+    val emailId: EmailId? = null,
     val newState: String = "",
 )
