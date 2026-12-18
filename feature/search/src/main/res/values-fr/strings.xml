@@ -18,4 +18,26 @@
     <string name="chip_in">Dans : %1$s</string>
     <string name="chip_after">Après le %1$s</string>
     <string name="chip_before">Avant le %1$s</string>
+
+    <string name="filter_from">De…</string>
+    <string name="filter_date">Période…</string>
+    <string name="filter_folder">Dossier…</string>
+    <string name="filter_remove">Retirer %1$s</string>
+
+    <string name="search_date_today">Aujourd’hui</string>
+    <string name="search_date_week">7 derniers jours</string>
+    <string name="search_date_month">30 derniers jours</string>
+    <string name="search_date_year">Cette année</string>
+
+    <string name="search_folder_inbox">Boîte de réception</string>
+    <string name="search_folder_sent">Envoyés</string>
+    <string name="search_folder_drafts">Brouillons</string>
+    <string name="search_folder_archive">Archives</string>
+    <string name="search_folder_junk">Spam</string>
+    <string name="search_folder_trash">Corbeille</string>
+
+    <string name="search_clear_recent">Tout effacer</string>
+    <string name="search_for">Rechercher « %1$s »</string>
+    <string name="search_people">Personnes</string>
+    <string name="search_edit_recent">Modifier « %1$s »</string>
 </resources>

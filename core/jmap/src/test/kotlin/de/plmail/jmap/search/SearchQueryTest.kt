@@ -242,4 +242,35 @@ class SearchQueryTest {
         )
         assertFalse(query.hasDateBound)
     }
+
+    @Test
+    fun `removing an operator keeps everything else in the order it was typed`() {
+        assertEquals(
+            "invoice from:anna",
+            SearchQuery.removeTokens("invoice is:unread from:anna") { op, value ->
+                op == "is" && value == "unread"
+            },
+        )
+    }
+
+    @Test
+    fun `removing a quoted operator takes the whole quoted run`() {
+        assertEquals(
+            "invoice",
+            SearchQuery.removeTokens("from:\"Anna B\" invoice") { op, _ -> op == "from" },
+        )
+    }
+
+    @Test
+    fun `removing matches the operator however it was capitalised`() {
+        assertEquals("", SearchQuery.removeTokens("IS:Unread ") { op, _ -> op == "is" })
+    }
+
+    @Test
+    fun `removing never touches free text that merely contains a colon word`() {
+        assertEquals(
+            "weird:thing",
+            SearchQuery.removeTokens("weird:thing in:sent") { op, _ -> op == "in" },
+        )
+    }
 }

@@ -95,4 +95,27 @@ class HighlightTest {
         assertFalse(Highlight.hasMark("a b"))
         assertFalse(Highlight.hasMark(null))
     }
+
+    @Test
+    fun `a hit far into the snippet is brought to the start, a word or three of context kept`() {
+        val rendered =
+            Highlight.render(
+                "… oder deinen Umsatzsteuercode verlangen, um eine gültige <mark>Rechnung</mark> zu",
+                bold,
+            )
+        val cut = Highlight.aroundFirstMark(rendered)
+
+        assertEquals("… um eine gültige Rechnung zu", cut.text)
+        val styled = cut.spanStyles.single()
+        assertEquals("Rechnung", cut.text.substring(styled.start, styled.end))
+    }
+
+    @Test
+    fun `a hit near the start, or no hit, is left as it is`() {
+        val near = Highlight.render("Ihre <mark>Rechnung</mark> ist da", bold)
+        assertEquals(near, Highlight.aroundFirstMark(near))
+
+        val none = Highlight.render("no marks here at all, however long this sentence gets", bold)
+        assertEquals(none, Highlight.aroundFirstMark(none))
+    }
 }
