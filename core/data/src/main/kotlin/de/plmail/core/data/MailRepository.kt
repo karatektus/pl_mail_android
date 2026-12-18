@@ -254,6 +254,8 @@ class MailRepository @Inject constructor(private val database: PlMailDatabase) {
                 email.id.value to
                     (email.mailboxIds.filterValues { it }.keys to email.receivedAt.toEpochMillis())
             }
+            // Which of those are drafts (#248), off the same fetch.
+            val drafts = members.filter { it.isDraft }.mapTo(HashSet()) { it.id.value }
 
             // Read back rather than reusing `emails`: the summary has to cover
             // every message the thread now has, not just the ones in this page.
@@ -270,9 +272,25 @@ class MailRepository @Inject constructor(private val database: PlMailDatabase) {
                         // fetch where it covers the whole conversation, else
                         // from the cache.
                         val known = thread.emailIds.mapNotNull { dates[it.value] }
+                        val whole = known.isNotEmpty() && known.size == thread.emailIds.size
                         val dated =
-                            if (known.isNotEmpty() && known.size == thread.emailIds.size) known
+                            if (whole) known
                             else cached.map { it.mailboxIds.splitIds() to it.receivedAt }
+
+                        // A draft outside the bin, by the same evidence: a
+                        // draft thrown away is no reply still being written.
+                        val hasDraft =
+                            if (whole)
+                                thread.emailIds.any { id ->
+                                    id.value in drafts &&
+                                        dates[id.value]?.let { (boxes, _) ->
+                                            !isBinned(boxes, bin, inbox)
+                                        } == true
+                                }
+                            else
+                                cached.any {
+                                    it.isDraft && !isBinned(it.mailboxIds.splitIds(), bin, inbox)
+                                }
                         val (binned, kept) =
                             dated.partition { (boxes, _) -> isBinned(boxes, bin, inbox) }
 
@@ -280,6 +298,7 @@ class MailRepository @Inject constructor(private val database: PlMailDatabase) {
                         val row =
                             summary.copy(
                                 binnedCount = binned.size,
+                                hasDraft = hasDraft,
                                 // The kept messages' newest, or every message's
                                 // when nothing is kept: a conversation entirely
                                 // in Trash still needs a date everywhere.

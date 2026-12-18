@@ -5,6 +5,8 @@
     <string name="a11y_unread">Non lu</string>
     <string name="thread_new_badge">Nouveau</string>
     <string name="a11y_new">Vient d’arriver</string>
+    <string name="row_draft">Brouillon</string>
+    <string name="a11y_has_draft">Contient un brouillon que vous n’avez pas envoyé</string>
     <string name="a11y_encrypted">chiffré de bout en bout</string>
     <string name="a11y_has_attachment">avec pièce jointe</string>
     <string name="a11y_starred">suivi</string>

@@ -416,12 +416,13 @@ private const val UNROLED_SORT_ORDER = 1_000
  * Puts back the facts that live on the conversation rather than on its messages.
  *
  * [MailThread.toEntity] summarises a thread out of the messages it is given, which is what lets a
- * page of mail with no `Thread/get` beside it still leave a usable row behind. Five of that row's
+ * page of mail with no `Thread/get` beside it still leave a usable row behind. Six of that row's
  * columns cannot be summarised from it, because `Email/get` does not carry them:
  * [ThreadEntity.snoozedUntil], [ThreadEntity.category], [ThreadEntity.inboxTab],
- * [ThreadEntity.isNew], and [ThreadEntity.binnedCount], which needs the mailboxes of messages the
- * page did not hold. A caller that did not fetch the Thread has not learned that they are absent —
- * it has learned nothing about them — and writing the defaults anyway destroys the only local copy.
+ * [ThreadEntity.isNew], and [ThreadEntity.binnedCount] and [ThreadEntity.hasDraft], which need the
+ * mailboxes and keywords of messages the page did not hold. A caller that did not fetch the Thread
+ * has not learned that they are absent — it has learned nothing about them — and writing the
+ * defaults anyway destroys the only local copy.
  *
  * That was not a hypothetical. Snooze was carried forward from the day the column existed; category
  * and isNew were added later and were not, so [BodyPrefetcher] — which runs over the *newest*
@@ -441,6 +442,9 @@ internal fun ThreadEntity.carryConversationFacts(stored: ThreadEntity?): ThreadE
             isNew = it.isNew,
             binnedCount = it.binnedCount,
             binnedReceivedAt = it.binnedReceivedAt,
+            // Of the whole conversation as well (#248): a body download holds
+            // the one message it fetched, and the draft is rarely that one.
+            hasDraft = it.hasDraft,
             // The server's count, which a write of a few messages cannot know:
             // without it a conversation of four read as one after a body
             // download, and the reader took it to be cached whole.
