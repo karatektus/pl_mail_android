@@ -407,6 +407,22 @@ private fun ThreadRowContent(
                         color = colors.inkMuted,
                     )
                 }
+
+                // After the names and the count, in red, where the web and
+                // Gmail put it (#248). The snippet below is the newest message,
+                // the draft included, and without this an unsent reply read as
+                // one that had gone. Outside the truncated names, so a long
+                // participant list cuts the names short and never this. The
+                // list decides whether it shows: not in Drafts, where every row
+                // is one, and not in the bin.
+                if (thread.hasDraft) {
+                    Text(
+                        text = stringResource(R.string.row_draft),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.danger,
+                        maxLines = 1,
+                    )
+                }
             }
 
             Text(
@@ -859,6 +875,7 @@ private fun ThreadEntity.spoken(
             add(subject?.takeIf { it.isNotBlank() } ?: stringResource(R.string.no_subject))
             if (messageCount > 1)
                 add(pluralStringResource(R.plurals.a11y_message_count, messageCount, messageCount))
+            if (hasDraft) add(stringResource(R.string.a11y_has_draft))
             if (isEncrypted) add(stringResource(R.string.a11y_encrypted))
             if (hasAttachment) add(stringResource(R.string.a11y_has_attachment))
             if (isFlagged) add(stringResource(R.string.a11y_starred))

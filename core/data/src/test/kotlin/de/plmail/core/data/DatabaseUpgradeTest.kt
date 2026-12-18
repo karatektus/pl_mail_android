@@ -200,6 +200,30 @@ class DatabaseUpgradeTest {
         assertEquals(false, email?.canReact)
     }
 
+    /**
+     * Version 26 marks the conversations holding a draft (#248). The column arrives false, so the
+     * lists are paged again: a conversation already holding a draft would otherwise not say so
+     * until it next changed.
+     */
+    @Test
+    fun `the lists are paged again for the drafts`() = runTest {
+        seed(version = 25) {
+            execSQL(
+                """
+                INSERT INTO accounts (uid, serverId, accountId, name, isPersonal, isReadOnly,
+                  sortIndex, wantsInboxTabs, emailState, threadState)
+                VALUES ('a1', 's', '13', 'Me', 1, 0, 0, 0, 'e5', 't5')
+                """
+            )
+        }
+
+        val database = PlMailDatabase.create(context).also { opened = it }
+
+        val account = database.accounts().byUid("a1")
+        assertNull(account?.emailState)
+        assertNull(account?.threadState)
+    }
+
     @Test
     fun `the exported schema is the one compiled`() = runTest {
         seed(version = CURRENT) {}
@@ -267,6 +291,6 @@ class DatabaseUpgradeTest {
         val SCHEMAS = File("../database/schemas/de.plmail.core.database.PlMailDatabase")
 
         /** The version the app opens at, which `PlMailDatabase` declares. */
-        const val CURRENT = 25
+        const val CURRENT = 26
     }
 }

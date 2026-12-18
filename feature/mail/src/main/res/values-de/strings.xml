@@ -163,6 +163,9 @@
     <string name="draft_edit">Entwurf bearbeiten</string>
     <string name="draft_discard">Entwurf löschen</string>
     <string name="draft_discard_failed">Der Entwurf konnte nicht gelöscht werden.</string>
+    <string name="draft_label">Entwurf</string>
+    <string name="draft_card_edit">Bearbeiten</string>
+    <string name="draft_card_discard">Löschen</string>
     <string name="source_empty">Für diese Nachricht ist auf dem Server kein Quelltext hinterlegt.</string>
 
     <string name="role_inbox">Posteingang</string>

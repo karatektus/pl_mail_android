@@ -62,7 +62,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             TaskEntity::class,
             CollectionStateEntity::class,
         ],
-    version = 25,
+    version = 26,
     exportSchema = true,
     autoMigrations =
         [
@@ -89,6 +89,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             AutoMigration(from = 23, to = 24),
             // Gmail reactions (#237): four columns, and the lists paged again.
             AutoMigration(from = 24, to = 25, spec = PlMailDatabase.FromV24::class),
+            // Conversations holding a draft (#248), and the lists paged again.
+            AutoMigration(from = 25, to = 26, spec = PlMailDatabase.FromV25::class),
         ],
 )
 abstract class PlMailDatabase : RoomDatabase() {
@@ -170,6 +172,19 @@ abstract class PlMailDatabase : RoomDatabase() {
      * again, as [FromV13] does for pictures, and writes every row with what the server says now.
      */
     class FromV24 : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) {
+            db.execSQL("UPDATE accounts SET emailState = NULL, threadState = NULL")
+        }
+    }
+
+    /**
+     * From schema version 25: `threads.hasDraft` (#248).
+     *
+     * The column arrives false on every row, which is wrong for a conversation that already holds a
+     * draft, and nothing would correct it until that conversation next changed. Clearing the
+     * cursors pages the lists again, as [FromV24] does, and every row is written with its drafts.
+     */
+    class FromV25 : AutoMigrationSpec {
         override fun onPostMigrate(db: SupportSQLiteDatabase) {
             db.execSQL("UPDATE accounts SET emailState = NULL, threadState = NULL")
         }

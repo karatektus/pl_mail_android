@@ -211,6 +211,9 @@
     <string name="draft_edit">Edit draft</string>
     <string name="draft_discard">Delete draft</string>
     <string name="draft_discard_failed">The draft could not be deleted.</string>
+    <string name="draft_label">Draft</string>
+    <string name="draft_card_edit">Edit</string>
+    <string name="draft_card_discard">Delete</string>
     <!--
       plMail stores parsed headers and decoded bodies rather than raw bytes, so
       a message synced before raw storage existed reconstructs to nothing.

@@ -6,6 +6,8 @@
     <string name="a11y_unread">Ungelesen</string>
     <string name="thread_new_badge">Neu</string>
     <string name="a11y_new">Gerade eingetroffen</string>
+    <string name="row_draft">Entwurf</string>
+    <string name="a11y_has_draft">Enthält einen Entwurf, den du noch nicht gesendet hast</string>
     <string name="a11y_encrypted">Ende-zu-Ende verschlüsselt</string>
     <string name="a11y_has_attachment">mit Anhang</string>
     <string name="a11y_starred">markiert</string>

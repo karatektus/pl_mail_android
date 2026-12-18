@@ -927,18 +927,37 @@ private fun Message(
             )
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    // Blank counts as missing: a sender with an empty display
-                    // name was drawn as a card with no sender at all.
-                    text =
-                        message.email.fromName?.takeIf { it.isNotBlank() }
-                            ?: message.email.fromAddress.orEmpty(),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
-                    color = colors.ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(spacing.small),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        // Blank counts as missing: a sender with an empty display
+                        // name was drawn as a card with no sender at all.
+                        text =
+                            message.email.fromName?.takeIf { it.isNotBlank() }
+                                ?: message.email.fromAddress.orEmpty(),
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+
+                    // A draft's card said nothing a sent message's did not
+                    // (#248): the user's own name, a preview, the ⋮. The red
+                    // word the web and the list use, beside the name it would
+                    // otherwise be mistaken for having sent.
+                    if (message.email.isDraft) {
+                        Text(
+                            text = stringResource(R.string.draft_label),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.danger,
+                            maxLines = 1,
+                        )
+                    }
+                }
                 if (message.isExpanded && !message.recipients.isEmpty) {
                     RecipientSummary(
                         recipients = message.recipients,
@@ -989,6 +1008,24 @@ private fun Message(
                         if (message.email.isDraft) DraftActions(onEditDraft, onDiscardDraft)
                         else null,
                 )
+            }
+        }
+
+        // Edit and Delete on the card itself (#248), collapsed or open: they
+        // are what a draft is opened for, and the ⋮ alone hid them behind a
+        // menu nobody looks in on a message they wrote. Still in the ⋮ as well,
+        // where somebody who learned them there will look.
+        if (message.email.isDraft) {
+            Row(
+                modifier = Modifier.padding(horizontal = spacing.small),
+                horizontalArrangement = Arrangement.spacedBy(spacing.tiny),
+            ) {
+                TextButton(onClick = onEditDraft) {
+                    Text(stringResource(R.string.draft_card_edit))
+                }
+                TextButton(onClick = onDiscardDraft) {
+                    Text(stringResource(R.string.draft_card_discard), color = colors.danger)
+                }
             }
         }
 

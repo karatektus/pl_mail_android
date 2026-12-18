@@ -552,6 +552,7 @@ interface FeedDao {
             CASE WHEN e.uid IS NULL THEN t.reactionCount ELSE 0 END AS reactionCount,
             CASE WHEN e.uid IS NULL THEN t.binnedCount ELSE 0 END AS binnedCount,
             CASE WHEN e.uid IS NULL THEN t.binnedReceivedAt ELSE COALESCE(e.receivedAt, f.sortDate) END AS binnedReceivedAt,
+            CASE WHEN e.uid IS NULL THEN t.hasDraft ELSE e.isDraft END AS hasDraft,
             CASE WHEN e.uid IS NULL THEN t.isUnread ELSE NOT e.isSeen END AS isUnread,
             CASE WHEN e.uid IS NULL THEN t.isFlagged ELSE e.isFlagged END AS isFlagged,
             CASE WHEN e.uid IS NULL THEN t.isPinned ELSE e.isPinned END AS isPinned,

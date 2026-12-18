@@ -767,12 +767,16 @@ internal fun ThreadList(
 
                     SwipeableThreadRow(
                         // Counted and dated for this list: by the deleted messages
-                        // in Trash, by the others everywhere else.
+                        // in Trash, by the others everywhere else. Marked as
+                        // holding a draft (#248) everywhere but Drafts, where
+                        // every row is one, and Trash, where it is thrown away.
                         thread =
                             (viewing?.role == TRASH_ROLE).let { inBin ->
                                 thread.copy(
                                     messageCount = thread.messagesShown(inBin),
                                     latestReceivedAt = thread.receivedShown(inBin),
+                                    hasDraft =
+                                        thread.hasDraft && !inBin && viewing?.role != DRAFTS_ROLE,
                                 )
                             },
                         isSelected = thread.uid in selection,
@@ -1189,6 +1193,8 @@ private fun LazyPagingItems<ThreadEntity>.allPinned(selection: Set<String>): Boo
 private const val TRASH_ROLE = "trash"
 
 private const val JUNK_ROLE = "junk"
+
+private const val DRAFTS_ROLE = "drafts"
 
 /**
  * What the banner over the list says about an account that has stopped working (#121), and for a

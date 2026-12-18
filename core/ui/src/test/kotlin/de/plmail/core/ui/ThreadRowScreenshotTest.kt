@@ -106,6 +106,24 @@ class ThreadRowScreenshotTest {
         )
     }
 
+    /**
+     * A conversation holding an unsent draft (#248): the red word after the names and the count,
+     * and the draft's own text as the preview, as on the web. Long names, so the names give way and
+     * the word does not.
+     */
+    @Test
+    fun aConversationWithADraft() {
+        capture(
+            "draft",
+            thread(
+                messageCount = 3,
+                participants = "Ada Lovelace, Charles Babbage, Grace Hopper, Me",
+                snippet = "Thanks, I will send the appendix on Monday",
+                hasDraft = true,
+            ),
+        )
+    }
+
     /** Long values in every column at once, which is where a row's ellipsis rules show up. */
     @Test
     fun everythingTooLong() {
@@ -230,6 +248,7 @@ class ThreadRowScreenshotTest {
         isFlagged: Boolean = false,
         hasAttachment: Boolean = false,
         messageCount: Int = 1,
+        hasDraft: Boolean = false,
     ): ThreadEntity =
         ThreadEntity(
             uid = "https://nas.local/13#t1",
@@ -251,5 +270,6 @@ class ThreadRowScreenshotTest {
             isUnread = isUnread,
             isFlagged = isFlagged,
             hasAttachment = hasAttachment,
+            hasDraft = hasDraft,
         )
 }

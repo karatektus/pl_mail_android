@@ -9,6 +9,8 @@ import de.plmail.jmap.mail.MailThread
 import de.plmail.jmap.protocol.EmailId
 import de.plmail.jmap.protocol.ThreadId
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
@@ -181,6 +183,67 @@ class ThreadCountTest {
         assertEquals(2, row.messagesShown(inBin = false))
         assertEquals("Booked.", row.snippet)
     }
+
+    /**
+     * A conversation holding a draft says so in the list (#248), though the list caches only its
+     * newest message and the draft is another: the members fetch carries the keywords.
+     */
+    @Test
+    fun `a draft the list did not cache still marks its conversation`() = runTest {
+        seedMailboxes()
+        val thread = MailThread(ThreadId("t1"), (1..2).map { EmailId("m$it") })
+        val members = listOf(email("m1", "inbox"), draft("m2", "drafts"))
+
+        MailRepository(database)
+            .storeEmails(
+                testAccountKey,
+                listOf(members.first()),
+                listOf(thread),
+                fetchedAt = 0,
+                members = members,
+            )
+
+        assertTrue(database.threads().byUid(StoreKey.objectKey(testAccountKey, "t1"))!!.hasDraft)
+    }
+
+    /** A draft thrown away is no reply still being written. */
+    @Test
+    fun `a draft in the bin does not mark its conversation`() = runTest {
+        seedMailboxes()
+        val thread = MailThread(ThreadId("t1"), (1..2).map { EmailId("m$it") })
+        val members = listOf(email("m1", "inbox"), draft("m2", "trash"))
+
+        MailRepository(database)
+            .storeEmails(testAccountKey, members, listOf(thread), fetchedAt = 0, members = members)
+
+        assertFalse(database.threads().byUid(StoreKey.objectKey(testAccountKey, "t1"))!!.hasDraft)
+    }
+
+    /**
+     * A body download writes one message and no Thread: it knows nothing about the rest, and must
+     * not clear a mark the last full write set.
+     */
+    @Test
+    fun `a write without the conversation keeps the mark it had`() = runTest {
+        seedMailboxes()
+        val thread = MailThread(ThreadId("t1"), (1..2).map { EmailId("m$it") })
+        val members = listOf(email("m1", "inbox"), draft("m2", "drafts"))
+        val repository = MailRepository(database)
+
+        repository.storeEmails(
+            testAccountKey,
+            listOf(members.first()),
+            listOf(thread),
+            fetchedAt = 0,
+            members = members,
+        )
+        repository.storeEmails(testAccountKey, listOf(members.first()), fetchedAt = 1)
+
+        assertTrue(database.threads().byUid(StoreKey.objectKey(testAccountKey, "t1"))!!.hasDraft)
+    }
+
+    private fun draft(id: String, vararg mailboxes: String) =
+        email(id, *mailboxes).copy(keywords = mapOf("\$draft" to true))
 
     private fun email(id: String, vararg mailboxes: String, at: String = "2026-10-26T08:00:00Z") =
         Email(

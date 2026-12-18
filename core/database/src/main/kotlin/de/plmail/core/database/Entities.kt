@@ -219,6 +219,15 @@ data class ThreadEntity(
      * with the draft's time, or did not, depending on which sync had written its row last.
      */
     @ColumnInfo(defaultValue = "0") val binnedReceivedAt: Long = 0,
+    /**
+     * Whether the conversation holds a draft that is not in the bin (#248): the list ends its names
+     * in a red "Draft", as the web and Gmail do. The row's [snippet] is the newest message, the
+     * draft included, and without the mark an unsent reply read as one that had gone.
+     *
+     * Of the whole conversation, from the same per-message fetch [binnedCount] is worked out from,
+     * because a list page caches one message per conversation and the draft is rarely that one.
+     */
+    @ColumnInfo(defaultValue = "0") val hasDraft: Boolean = false,
     val isUnread: Boolean = false,
     val isFlagged: Boolean = false,
     /** Any of its emails carries `$pinned` (#105): drawn at the top of every list it is in. */

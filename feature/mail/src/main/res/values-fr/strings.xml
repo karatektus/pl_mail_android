@@ -171,6 +171,9 @@
     <string name="draft_edit">Modifier le brouillon</string>
     <string name="draft_discard">Supprimer le brouillon</string>
     <string name="draft_discard_failed">Le brouillon n’a pas pu être supprimé.</string>
+    <string name="draft_label">Brouillon</string>
+    <string name="draft_card_edit">Modifier</string>
+    <string name="draft_card_discard">Supprimer</string>
     <string name="source_empty">Le serveur n’a pas conservé de source pour ce message.</string>
     <string name="role_inbox">Boîte de réception</string>
     <string name="role_drafts">Brouillons</string>

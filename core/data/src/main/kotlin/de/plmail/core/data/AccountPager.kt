@@ -196,16 +196,17 @@ class AccountPager(
 data class PageStates(val email: String, val thread: String)
 
 /**
- * The mailboxes and dates of every message in a set of conversations, cached or not,
+ * The mailboxes, dates and keywords of every message in a set of conversations, cached or not,
  * back-referenced off the `Thread/get` that names them.
  *
  * A list page caches one message per conversation, so the cache cannot say how many of the rest are
  * in Trash, or when the newest one kept arrived — and a row's count and date depend on both
- * (`ThreadEntity.binnedCount`). Three properties per message, in a request going out anyway.
+ * (`ThreadEntity.binnedCount`). Nor whether one of them is a draft, which the row says
+ * (`ThreadEntity.hasDraft`, #248). Four properties per message, in a request going out anyway.
  */
 internal fun memberMailboxes(accountId: AccountId, threadEmailIds: ResultReference): EmailGet =
     EmailGet(
         accountId,
         idsReference = threadEmailIds,
-        properties = listOf("id", "mailboxIds", "receivedAt"),
+        properties = listOf("id", "mailboxIds", "receivedAt", "keywords"),
     )
