@@ -78,6 +78,7 @@ internal suspend fun PlMailDatabase.cachedOriginal(accountKey: String, emailId: 
         replyTo = body.replyToJson.toEmailAddresses(),
         receivedAt = row.receivedAt?.let { Instant.ofEpochMilli(it).toString() },
         sentAt = row.sentAt?.let { Instant.ofEpochMilli(it).toString() },
+        replyAllCc = body.replyAllCcJson?.toEmailAddresses(),
         messageId = body.messageId?.split(" ")?.filter { it.isNotBlank() },
         references = body.references?.split(" ")?.filter { it.isNotBlank() },
         htmlBody =
@@ -103,6 +104,7 @@ internal suspend fun PlMailDatabase.cachedOriginal(accountKey: String, emailId: 
                 name = sender.name,
                 email = sender.email,
                 htmlSignature = sender.htmlSignature,
+                replyHtmlSignature = sender.replyHtmlSignature,
             ),
     )
 }

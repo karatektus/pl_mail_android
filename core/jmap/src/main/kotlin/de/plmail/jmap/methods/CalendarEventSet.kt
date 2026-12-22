@@ -130,6 +130,8 @@ data class NewCalendarEvent(
      * that silently does not survive the save.
      */
     val location: String? = null,
+    /** A colour of the event's own; null leaves it in its calendar's. */
+    val color: String? = null,
     /** `confirmed`, `tentative` or `cancelled`. */
     val status: String = STATUS_CONFIRMED,
     /** At most one; the server refuses a second. */
@@ -158,6 +160,7 @@ data class NewCalendarEvent(
         // the two mean the same thing, and an omitted key cannot be mistaken for
         // a client trying to clear something.
         location?.let { put("locations", locationJson(it)) }
+        color?.let { put("color", it) }
         put("status", status)
         putRecurrence(recurrenceRule, recurrenceOverrides)
     }
@@ -209,6 +212,11 @@ class CalendarEventPatch private constructor(private val fields: Map<String, Jso
 
         /** Null takes the place off. */
         fun location(name: String?) = apply { fields["locations"] = locationJson(name) }
+
+        /** Null puts the event back in its calendar's colour. */
+        fun color(value: String?) = apply {
+            fields["color"] = value?.let(::JsonPrimitive) ?: JsonNull
+        }
 
         fun status(value: String) = apply { fields["status"] = JsonPrimitive(value) }
 

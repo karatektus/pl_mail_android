@@ -360,6 +360,10 @@ interface EmailDao {
 
     @Upsert suspend fun upsert(emails: List<EmailEntity>)
 
+    /** The server's Reply all answer for a body cached without one (#242). */
+    @Query("UPDATE email_bodies SET replyAllCcJson = :json WHERE uid = :uid")
+    suspend fun setReplyAllCc(uid: String, json: String)
+
     @Upsert suspend fun upsertBody(body: EmailBodyEntity)
 
     @Query("SELECT * FROM email_bodies WHERE uid = :uid")
@@ -783,7 +787,8 @@ interface CalendarEventDao {
                COALESCE(o.titleOverride, e.title) AS title,
                e.location AS location, e.description AS description, e.status AS status,
                e.isRecurring AS isRecurring, e.calendarKey AS calendarKey,
-               c.name AS calendarName, c.color AS calendarColor, c.isVisible AS calendarIsVisible
+               c.name AS calendarName, c.color AS calendarColor, c.isVisible AS calendarIsVisible,
+               e.color AS eventColor, e.onlineMeeting AS onlineMeeting
         FROM calendar_occurrences o
         JOIN calendar_events e ON e.uid = o.eventKey
         LEFT JOIN calendars c ON c.uid = o.calendarKey
@@ -803,7 +808,8 @@ interface CalendarEventDao {
                COALESCE(o.titleOverride, e.title) AS title,
                e.location AS location, e.description AS description, e.status AS status,
                e.isRecurring AS isRecurring, e.calendarKey AS calendarKey,
-               c.name AS calendarName, c.color AS calendarColor, c.isVisible AS calendarIsVisible
+               c.name AS calendarName, c.color AS calendarColor, c.isVisible AS calendarIsVisible,
+               e.color AS eventColor, e.onlineMeeting AS onlineMeeting
         FROM calendar_occurrences o
         JOIN calendar_events e ON e.uid = o.eventKey
         LEFT JOIN calendars c ON c.uid = o.calendarKey
@@ -992,6 +998,10 @@ data class AgendaRow(
      * servers.
      */
     val eventUid: String? = null,
+    /** The event's own colour, drawn instead of its calendar's (#223). */
+    val eventColor: String? = null,
+    /** `OnlineMeeting` JSON, or null for an event without a call (#214). */
+    val onlineMeeting: String? = null,
 )
 
 @Dao

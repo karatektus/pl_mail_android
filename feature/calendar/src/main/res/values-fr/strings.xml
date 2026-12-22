@@ -89,4 +89,45 @@
         <item quantity="many">%1$d de plus</item>
         <item quantity="other">%1$d de plus</item>
     </plurals>
+
+    <string name="calendar_more">Plus d’options</string>
+    <string name="calendar_day_and_time">%1$s · %2$s</string>
+    <string name="calendar_color">Couleur</string>
+    <string name="calendar_color_calendar">Couleur de l’agenda</string>
+    <string name="calendar_meeting">Réunion en ligne</string>
+    <string name="calendar_meeting_id">ID de réunion</string>
+    <string name="calendar_meeting_passcode">Code secret</string>
+    <string name="calendar_meeting_conference">ID de conférence</string>
+    <string name="calendar_meeting_phone">Par téléphone</string>
+    <string name="calendar_meeting_more_numbers">Autres numéros dans le texte complet : %1$d</string>
+    <string name="calendar_meeting_full_text">Texte complet de l’invitation</string>
+    <string name="calendar_meeting_copy">Copier : %1$s</string>
+    <string name="calendar_join_teams">Rejoindre la réunion Teams</string>
+    <string name="calendar_join_zoom">Rejoindre la réunion Zoom</string>
+    <string name="calendar_join_meet">Rejoindre Google Meet</string>
+    <string name="calendar_join_webex">Rejoindre la réunion Webex</string>
+    <string name="calendar_join_goto">Rejoindre la réunion GoTo</string>
+    <string name="calendar_join_jitsi">Rejoindre la réunion Jitsi</string>
+    <string name="calendar_join_nextcloud">Rejoindre l’appel Nextcloud Talk</string>
+    <string name="calendar_join_other">Rejoindre la réunion en ligne</string>
+    <string name="calendar_color_crimson">Cramoisi</string>
+    <string name="calendar_color_tomato">Tomate</string>
+    <string name="calendar_color_darkorange">Orange foncé</string>
+    <string name="calendar_color_goldenrod">Verge d’or</string>
+    <string name="calendar_color_gold">Or</string>
+    <string name="calendar_color_yellowgreen">Vert jaune</string>
+    <string name="calendar_color_olivedrab">Vert olive terne</string>
+    <string name="calendar_color_seagreen">Vert marin</string>
+    <string name="calendar_color_mediumseagreen">Vert marin moyen</string>
+    <string name="calendar_color_lightseagreen">Vert marin clair</string>
+    <string name="calendar_color_teal">Sarcelle</string>
+    <string name="calendar_color_darkturquoise">Turquoise foncé</string>
+    <string name="calendar_color_steelblue">Bleu acier</string>
+    <string name="calendar_color_royalblue">Bleu roi</string>
+    <string name="calendar_color_slateblue">Bleu ardoise</string>
+    <string name="calendar_color_mediumpurple">Violet moyen</string>
+    <string name="calendar_color_orchid">Orchidée</string>
+    <string name="calendar_color_mediumvioletred">Rouge violet moyen</string>
+    <string name="calendar_color_palevioletred">Rouge violet pâle</string>
+    <string name="calendar_color_sienna">Terre de Sienne</string>
 </resources>

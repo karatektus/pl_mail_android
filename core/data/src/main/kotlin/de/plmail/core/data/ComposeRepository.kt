@@ -81,6 +81,7 @@ constructor(
     @param:ApplicationContext private val context: Context,
     private val database: PlMailDatabase,
     private val clients: AccountClients,
+    private val serverPreferences: ServerPreferencesRepository,
     private val credentials: CredentialStore,
     private val mail: MailRepository,
     private val accounts: AccountsRepository,
@@ -118,6 +119,7 @@ constructor(
                         email = identity.email,
                         htmlSignature = identity.htmlSignature,
                         bcc = identity.bcc.split(',').filter { it.isNotBlank() },
+                        replyHtmlSignature = identity.replyHtmlSignature,
                     )
                 }
                 .sortedBy { ordered.indexOfFirst { account -> account.uid == it.accountKey } }
@@ -244,6 +246,7 @@ constructor(
                         name = it.name,
                         email = it.email,
                         htmlSignature = it.htmlSignature,
+                        replyHtmlSignature = it.replyHtmlSignature,
                     )
                 }
 
@@ -889,6 +892,30 @@ constructor(
             .getOrDefault(SubmissionCapability())
     }
 
+    override suspend fun undoWindow(): UndoWindow =
+        UndoWindow.of(serverPreferences.current().undoSendSeconds)
+
+    /**
+     * The domains each account may write from any address of (#246), by account key. Read from the
+     * session; an account without any, or a server that does not say, is left out.
+     */
+    suspend fun catchAllDomains(): Map<String, List<String>> {
+        val session =
+            try {
+                clients.current()?.session()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            } ?: return emptyMap()
+
+        return database
+            .accounts()
+            .all()
+            .associate { it.uid to session.catchAllDomains(AccountId(it.accountId)).orEmpty() }
+            .filterValues { it.isNotEmpty() }
+    }
+
     /**
      * Whether this account's undo window can be the server's hold.
      *
@@ -896,11 +923,10 @@ constructor(
      * batch it does by four orders of magnitude — but reading it is what makes the fallback real
      * rather than dead code, and an instance that switched delayed send off has to keep sending.
      */
-    override suspend fun submissionMode(accountKey: String): SubmissionMode {
+    override suspend fun submissionMode(accountKey: String, holdSeconds: Long): SubmissionMode {
         val capability = sendWindow(accountKey)
-        val window = SendQueue.UNDO_WINDOW_MS / 1_000
 
-        return if (capability.supportsHoldFor && capability.maxDelayedSend >= window) {
+        return if (capability.supportsHoldFor && capability.maxDelayedSend >= holdSeconds) {
             SubmissionMode.SERVER_HOLD
         } else {
             SubmissionMode.LOCAL_DELAY

@@ -130,7 +130,7 @@ private fun ChipShell(
     content: @Composable RowScope.() -> Unit,
 ) {
     val theme = PlMailTheme.values
-    val tint = calendarColor(cluster.primary.calendarColor) ?: theme.colors.accent
+    val tint = calendarColor(cluster.colors.first()) ?: theme.colors.accent
     val sentence = cluster.a11ySentence()
 
     Row(
@@ -278,7 +278,7 @@ internal fun MonthEventChip(
     val cancelled = row.status == STATUS_CANCELLED
     val allDay = stringResource(R.string.calendar_all_day)
     val time = startTimeOf(row)?.format(CLOCK) ?: allDay
-    val tint = calendarColor(row.calendarColor) ?: theme.colors.accent
+    val tint = calendarColor(cluster.colors.first()) ?: theme.colors.accent
 
     Row(
         modifier =
@@ -361,7 +361,7 @@ internal fun MonthEventChip(
  * division anybody would see.
  */
 @Composable
-private fun CalendarRail(colors: List<Color>, modifier: Modifier = Modifier) {
+internal fun CalendarRail(colors: List<Color>, modifier: Modifier = Modifier) {
     val slices = colors.ifEmpty { listOf(fallbackDotColor()) }
 
     Column(modifier = modifier) {

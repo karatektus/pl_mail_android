@@ -77,6 +77,7 @@ constructor(
      * mail that arrived while somebody was looking opens without waiting. On a network that costs
      * nothing per byte only.
      */
+    private val serverPreferences: ServerPreferencesRepository,
     private val bodies: BodyPrefetcher,
     private val connectivity: Connectivity,
     @param:ApplicationScope private val scope: CoroutineScope,
@@ -121,6 +122,9 @@ constructor(
 
             // And the senders whose images load (#57), likewise.
             remoteImages.refresh()
+
+            // And the undo send time and default reply (#251, #242), likewise.
+            serverPreferences.refresh()
 
             // Swallows its own failures, like the appearance above: the list
             // is already on screen, and this is work nobody is waiting for.

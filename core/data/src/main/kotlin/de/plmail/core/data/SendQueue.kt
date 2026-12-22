@@ -147,9 +147,18 @@ constructor(
                 return
             }
 
-            when (compose.submissionMode(current.accountKey)) {
-                SubmissionMode.SERVER_HOLD -> sendHeld(current)
-                SubmissionMode.LOCAL_DELAY -> sendAfterLocalDelay(current)
+            val window = compose.undoWindow()
+
+            // Undo is Off (#251): the mail leaves now, and nothing offers to call it back.
+            if (window.isOff) {
+                compose.submit(current, hold = null)
+                _state.value = SendState.Sent
+                return
+            }
+
+            when (compose.submissionMode(current.accountKey, window.holdSeconds)) {
+                SubmissionMode.SERVER_HOLD -> sendHeld(current, window)
+                SubmissionMode.LOCAL_DELAY -> sendAfterLocalDelay(current, window)
             }
         } catch (cancelled: CancellationException) {
             // Undo of a local-delay send. `runCatching` here would swallow this
@@ -173,19 +182,19 @@ constructor(
      *
      * The countdown here is presentation only — it decides how long the Undo button is offered, not
      * when the mail goes. If this process dies at second three the snackbar disappears and the mail
-     * still leaves at second six, which is the whole reason for the change.
+     * still leaves when the hold ends, which is the whole reason for the change.
      */
-    private suspend fun sendHeld(draft: ComposeDraft) {
-        val receipt = compose.submit(draft, SendHold.For(UNDO_WINDOW_MS / 1_000))
+    private suspend fun sendHeld(draft: ComposeDraft, window: UndoWindow) {
+        val receipt = compose.submit(draft, SendHold.For(window.holdSeconds))
 
         _state.value =
             SendState.Pending(
                 draft = draft,
-                endsAt = System.currentTimeMillis() + UNDO_WINDOW_MS,
+                endsAt = System.currentTimeMillis() + window.offeredMs,
                 submissionId = receipt.submissionId,
             )
 
-        delay(UNDO_WINDOW_MS)
+        delay(window.offeredMs)
 
         // Only if nothing else has happened in the meantime. An undo that
         // cancelled the send has already moved the state on, and overwriting it
@@ -194,11 +203,11 @@ constructor(
     }
 
     /** The old behaviour, for a server that offers no hold: wait here, then submit. */
-    private suspend fun sendAfterLocalDelay(draft: ComposeDraft) {
+    private suspend fun sendAfterLocalDelay(draft: ComposeDraft, window: UndoWindow) {
         _state.value =
-            SendState.Pending(draft = draft, endsAt = System.currentTimeMillis() + UNDO_WINDOW_MS)
+            SendState.Pending(draft = draft, endsAt = System.currentTimeMillis() + window.offeredMs)
 
-        delay(UNDO_WINDOW_MS)
+        delay(window.offeredMs)
         compose.submit(draft, hold = null)
 
         _state.value = SendState.Sent
@@ -340,11 +349,8 @@ constructor(
 
     companion object {
         /**
-         * Six seconds, matching the undo window the rest of the app uses for archive and trash.
-         *
-         * Long enough to read a snackbar and react, short enough that nobody wonders whether the
-         * mail went. Gmail offers 5–30s as a setting; that belongs with the rest of the settings in
-         * M10 rather than as a constant nobody can reach.
+         * Six seconds: the window on a server that keeps no undo send time (#251), matching the one
+         * the rest of the app uses for archive and trash.
          *
          * A whole number of seconds on purpose: it becomes `HOLDFOR`, which the RFC counts in them.
          */
@@ -352,6 +358,33 @@ constructor(
 
         /** How long past its release time a schedule is still believed. See [settle]. */
         const val SETTLE_GRACE_MS = 5 * 60_000L
+    }
+}
+
+/**
+ * How long a send can be called back (#251): [holdSeconds] is what the server is asked to hold it
+ * for, [offeredMs] how long Undo is on screen.
+ *
+ * The person's own choice, the same as on the web, and offered for two seconds less than the hold:
+ * a tap in the last moment must not race the server's worker.
+ */
+data class UndoWindow(val holdSeconds: Long, val offeredMs: Long) {
+
+    val isOff: Boolean
+        get() = holdSeconds <= 0
+
+    companion object {
+        /** From the server's `undoSendSeconds`: 0 is Off, null a server without the setting. */
+        fun of(seconds: Int?): UndoWindow =
+            when {
+                seconds == null ->
+                    UndoWindow(SendQueue.UNDO_WINDOW_MS / 1_000, SendQueue.UNDO_WINDOW_MS)
+                seconds <= 0 -> UndoWindow(0, 0)
+                else ->
+                    UndoWindow(seconds.toLong(), (seconds * 1_000L - MARGIN_MS).coerceAtLeast(0))
+            }
+
+        private const val MARGIN_MS = 2_000L
     }
 }
 
@@ -402,7 +435,10 @@ interface DraftSender {
     /** The completed send, or null — see [SendQueue.settle] for why null is three things. */
     suspend fun releasedAt(accountKey: String, submissionId: String): SubmissionRecord?
 
-    suspend fun submissionMode(accountKey: String): SubmissionMode
+    suspend fun submissionMode(accountKey: String, holdSeconds: Long): SubmissionMode
+
+    /** The person's undo send time, as last read. */
+    suspend fun undoWindow(): UndoWindow
 }
 
 /** Where a send has got to. */

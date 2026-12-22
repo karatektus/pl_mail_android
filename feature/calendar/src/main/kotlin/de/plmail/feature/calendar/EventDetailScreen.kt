@@ -1,17 +1,30 @@
 package de.plmail.feature.calendar
 
+import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -30,8 +43,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,8 +56,10 @@ import de.plmail.core.data.toEventClock
 import de.plmail.core.database.AgendaRow
 import de.plmail.core.database.CalendarEntity
 import de.plmail.core.designsystem.PaneTone
+import de.plmail.core.designsystem.PlMailDivider
 import de.plmail.core.designsystem.PlMailPane
 import de.plmail.core.designsystem.PlMailTheme
+import de.plmail.jmap.calendar.OnlineMeeting
 import java.time.Duration
 import java.time.ZoneId
 
@@ -176,52 +195,137 @@ internal fun EventDetailScreen(
                     ),
             verticalArrangement = Arrangement.spacedBy(PlMailTheme.spacing.large),
         ) {
-            Text(
-                text = row.title,
-                style = MaterialTheme.typography.headlineSmall,
-                color = PlMailTheme.colors.ink,
-            )
-
-            Times(row)
-
-            row.location
-                ?.takeIf { it.isNotBlank() }
-                ?.let {
-                    Field(label = stringResource(R.string.calendar_field_location), value = it)
-                }
-
-            CalendarLine(cluster)
-
-            if (row.isRecurring) {
-                Field(
-                    label = stringResource(R.string.calendar_repeat),
-                    value = stringResource(R.string.calendar_repeats),
-                )
-            }
-
-            // Only when it is *not* confirmed. Saying "Confirmed" on every event
-            // is a line that is always there and therefore never read, and it
-            // would take the emphasis off the two states that mean something.
-            row.status
-                ?.takeIf { it != STATUS_CONFIRMED }
-                ?.let {
-                    Field(
-                        label = stringResource(R.string.calendar_field_status),
-                        value = statusWord(it),
-                    )
-                }
-
-            row.description
-                ?.takeIf { it.isNotBlank() }
-                ?.let {
-                    Field(
-                        label = stringResource(R.string.calendar_field_description),
-                        value = it,
-                    )
-                }
+            EventDetails(cluster)
 
             WriteNote(state.outcome)
         }
+    }
+}
+
+/**
+ * Everything the screen says about the event, without the controls that change it.
+ *
+ * Title and time on top, how to join next, and then a row per fact with an icon standing in for the
+ * label it used to have (#207).
+ */
+@Composable
+internal fun EventDetails(cluster: EventCluster) {
+    val row = cluster.primary
+    val context = LocalContext.current
+    val meeting = remember(row.onlineMeeting) { OnlineMeeting.decode(row.onlineMeeting) }
+
+    Header(cluster)
+
+    meeting?.let { MeetingCard(it, fullText = row.description) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(PlMailTheme.spacing.small)) {
+        row.location
+            ?.takeIf { it.isNotBlank() }
+            ?.let { place ->
+                DetailRow(
+                    icon = Icons.Outlined.Place,
+                    label = stringResource(R.string.calendar_field_location),
+                    value = place,
+                    onClick = {
+                        context.follow(
+                            if (isWebAddress(place)) place else "geo:0,0?q=" + Uri.encode(place)
+                        )
+                    },
+                )
+            }
+
+        CalendarLine(cluster)
+
+        if (row.isRecurring) {
+            DetailRow(
+                icon = Icons.Outlined.Repeat,
+                label = stringResource(R.string.calendar_repeat),
+                value = stringResource(R.string.calendar_repeats),
+            )
+        }
+
+        // Only when it is *not* confirmed. Saying "Confirmed" on every event
+        // is a line that is always there and therefore never read, and it
+        // would take the emphasis off the two states that mean something.
+        row.status
+            ?.takeIf { it != STATUS_CONFIRMED }
+            ?.let {
+                DetailRow(
+                    icon = Icons.Outlined.Info,
+                    label = stringResource(R.string.calendar_field_status),
+                    value = statusWord(it),
+                )
+            }
+    }
+
+    // The organiser's own words where the server could tell them from the
+    // service's block, and otherwise everything there is.
+    val description = if (meeting == null) row.description else meeting.description
+
+    description
+        ?.takeIf { it.isNotBlank() }
+        ?.let {
+            PlMailDivider()
+            LinkedText(it)
+        }
+}
+
+@Composable
+private fun Header(cluster: EventCluster) {
+    val theme = PlMailTheme.values
+
+    Row(
+        modifier = Modifier.height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(theme.spacing.medium),
+    ) {
+        CalendarRail(
+            colors = cluster.dotColors(),
+            modifier =
+                Modifier.fillMaxHeight()
+                    .width(HEADER_RAIL)
+                    .clip(RoundedCornerShape(theme.radii.small)),
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(theme.spacing.tiny)) {
+            Text(
+                text = cluster.primary.title,
+                style = MaterialTheme.typography.headlineSmall,
+                color = theme.colors.ink,
+            )
+            Times(cluster.primary)
+        }
+    }
+}
+
+/** One fact about the event. A tap does what the fact is for, where it is for something. */
+@Composable
+private fun DetailRow(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    onClick: (() -> Unit)? = null,
+) {
+    val theme = PlMailTheme.values
+
+    Row(
+        modifier =
+            Modifier.fillMaxWidth()
+                .then(if (onClick == null) Modifier else Modifier.clickable(onClick = onClick))
+                .heightIn(min = ROW_HEIGHT),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(theme.spacing.medium),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = theme.colors.inkMuted,
+            modifier = Modifier.size(ICON),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (onClick == null) theme.colors.ink else theme.colors.accent,
+        )
     }
 }
 
@@ -251,55 +355,38 @@ private fun Times(row: AgendaRow) {
     val hours = stringResource(R.string.calendar_hours)
     val minutes = stringResource(R.string.calendar_minutes)
 
-    Column(verticalArrangement = Arrangement.spacedBy(PlMailTheme.spacing.tiny)) {
-        Text(
-            text = row.date.toLocalDateOrNull()?.format(DAY_HEADER) ?: row.date,
-            style = MaterialTheme.typography.bodyLarge,
-            color = PlMailTheme.colors.ink,
-        )
-
-        Text(
-            text =
-                when {
-                    row.isAllDay || start == null -> stringResource(R.string.calendar_all_day)
-                    end == null -> start.format(CLOCK)
-                    else ->
-                        stringResource(
-                            R.string.calendar_time_range,
-                            start.format(CLOCK),
-                            end.format(CLOCK),
-                        )
-                },
-            style = MaterialTheme.typography.bodyMedium,
-            color = PlMailTheme.colors.inkSoft,
-        )
-
-        if (!row.isAllDay && start != null && end != null) {
-            durationWords(
-                    minutes = Duration.between(start, end).toMinutes(),
-                    hourWord = hours,
-                    minuteWord = minutes,
-                )
-                ?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = PlMailTheme.colors.inkMuted,
-                    )
-                }
+    val day = row.date.toLocalDateOrNull()?.format(DAY_HEADER) ?: row.date
+    val clock =
+        when {
+            row.isAllDay || start == null -> stringResource(R.string.calendar_all_day)
+            end == null -> start.format(CLOCK)
+            else ->
+                stringResource(R.string.calendar_time_range, start.format(CLOCK), end.format(CLOCK))
         }
 
-        if (!row.isAllDay) {
-            val zone = row.zoneId
+    Text(
+        text = stringResource(R.string.calendar_day_and_time, day, clock),
+        style = MaterialTheme.typography.bodyLarge,
+        color = PlMailTheme.colors.inkSoft,
+    )
 
-            when {
-                zone == null -> Caption(stringResource(R.string.calendar_floating))
-                zone != ZoneId.systemDefault().id ->
-                    Caption(
-                        stringResource(R.string.calendar_zone, row.timesWhereWritten(zone), zone)
-                    )
-            }
-        }
+    if (row.isAllDay) return
+
+    if (start != null && end != null) {
+        durationWords(
+                minutes = Duration.between(start, end).toMinutes(),
+                hourWord = hours,
+                minuteWord = minutes,
+            )
+            ?.let { Caption(it) }
+    }
+
+    val zone = row.zoneId
+
+    when {
+        zone == null -> Caption(stringResource(R.string.calendar_floating))
+        zone != ZoneId.systemDefault().id ->
+            Caption(stringResource(R.string.calendar_zone, row.timesWhereWritten(zone), zone))
     }
 }
 
@@ -335,51 +422,33 @@ private fun AgendaRow.timesWhereWritten(zone: String): String {
 @Composable
 private fun CalendarLine(cluster: EventCluster) {
     val theme = PlMailTheme.values
-
-    Column(verticalArrangement = Arrangement.spacedBy(theme.spacing.tiny)) {
-        Label(
-            stringResource(
-                if (cluster.isMerged) R.string.calendar_field_calendars
-                else R.string.calendar_field_calendar
-            )
+    val label =
+        stringResource(
+            if (cluster.isMerged) R.string.calendar_field_calendars
+            else R.string.calendar_field_calendar
         )
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(theme.spacing.small),
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = ROW_HEIGHT),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(theme.spacing.medium),
+    ) {
+        Box(
+            modifier = Modifier.size(ICON).semantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
         ) {
-            CalendarDot(colors = cluster.dotColors(), size = DOT)
-
-            Text(
-                text = cluster.calendarNames.joinToString(", "),
-                style = MaterialTheme.typography.bodyLarge,
-                color = theme.colors.ink,
+            CalendarDot(
+                colors = cluster.calendarColors.map { calendarColor(it) ?: theme.colors.inkFaint },
+                size = DOT,
             )
         }
-    }
-}
-
-@Composable
-private fun Field(label: String, value: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(PlMailTheme.spacing.tiny)) {
-        Label(label)
 
         Text(
-            text = value,
+            text = cluster.calendarNames.joinToString(", "),
             style = MaterialTheme.typography.bodyLarge,
-            color = PlMailTheme.colors.ink,
+            color = theme.colors.ink,
         )
     }
-}
-
-@Composable
-private fun Label(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.Medium,
-        color = PlMailTheme.colors.inkMuted,
-    )
 }
 
 @Composable
@@ -493,4 +562,10 @@ private const val STATUS_TENTATIVE = "tentative"
 // STATUS_CANCELLED lives in EventCluster.kt: the clusterer needs the same word,
 // and two spellings of it would agree until one of them was corrected.
 
-private val DOT = 10.dp
+private val DOT = 12.dp
+
+private val ICON = 20.dp
+
+private val ROW_HEIGHT = 40.dp
+
+private val HEADER_RAIL = 4.dp

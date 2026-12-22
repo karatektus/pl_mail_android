@@ -62,7 +62,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             TaskEntity::class,
             CollectionStateEntity::class,
         ],
-    version = 26,
+    version = 27,
     exportSchema = true,
     autoMigrations =
         [
@@ -91,6 +91,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             AutoMigration(from = 24, to = 25, spec = PlMailDatabase.FromV24::class),
             // Conversations holding a draft (#248), and the lists paged again.
             AutoMigration(from = 25, to = 26, spec = PlMailDatabase.FromV25::class),
+            // Lists left stale by the clearings above, paged again (#236).
+            AutoMigration(from = 26, to = 27, spec = PlMailDatabase.FromV26::class),
         ],
 )
 abstract class PlMailDatabase : RoomDatabase() {
@@ -187,6 +189,19 @@ abstract class PlMailDatabase : RoomDatabase() {
     class FromV25 : AutoMigrationSpec {
         override fun onPostMigrate(db: SupportSQLiteDatabase) {
             db.execSQL("UPDATE accounts SET emailState = NULL, threadState = NULL")
+        }
+    }
+
+    /**
+     * From schema version 26: every list is paged again (#236).
+     *
+     * The clearings above reached only the list opened first after the update. The others — Sent
+     * and Spam, usually — took the cursor that list brought for their own and kept their old rows,
+     * so a list is now paged again when it has no cursor of its own, and this takes them all.
+     */
+    class FromV26 : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) {
+            db.execSQL("DELETE FROM feed_cursors")
         }
     }
 }

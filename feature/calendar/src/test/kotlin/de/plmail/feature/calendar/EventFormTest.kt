@@ -276,6 +276,22 @@ class EventFormTest {
         assertEquals(LocalTime.of(10, 30), form.endTime)
     }
 
+    /** A server from before event colours would refuse the whole save over the property (#223). */
+    @Test
+    fun `sends a colour only when it was changed`() {
+        val saved =
+            EventFormState.of(
+                event(start = "2026-08-06T08:00:00", duration = "PT30M").copy(color = "tomato"),
+                Clock.fixed(Instant.parse("2026-08-06T14:07:00Z"), ZoneId.of("UTC")),
+            )
+
+        assertFalse(saved.toDraft(UNTITLED, isCreating = false).isColorChanged)
+
+        val cleared = saved.copy(color = null).toDraft(UNTITLED, isCreating = false)
+        assertTrue(cleared.isColorChanged)
+        assertNull(cleared.color)
+    }
+
     private fun event(
         start: String,
         duration: String,

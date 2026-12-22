@@ -433,6 +433,11 @@ data class EmailBodyEntity(
     /** Every Message-ID the header carries, space-separated as [references] is. */
     val messageId: String? = null,
     val references: String? = null,
+    /**
+     * Whom Reply all copies in, by the server (#242): `[]` for nobody, null where the server has
+     * not said, because it is older or because the body was fetched before the app asked.
+     */
+    val replyAllCcJson: String? = null,
 )
 
 @Entity(tableName = "attachments", indices = [Index("emailUid")])
@@ -615,6 +620,10 @@ data class CalendarEventEntity(
      * recurrence.
      */
     val recurrenceOverrides: String? = null,
+    /** The event's own colour as the server spells it: a CSS name or `#rrggbb` (#223). */
+    val color: String? = null,
+    /** The call it is held in, as `OnlineMeeting` JSON (#214). */
+    val onlineMeeting: String? = null,
 )
 
 /**
@@ -691,6 +700,8 @@ data class IdentityEntity(
      * answers, so what arrives here is already the final value for this address.
      */
     val htmlSignature: String = "",
+    /** What a reply signs with (#247), empty for nothing; null where it signs as new mail does. */
+    val replyHtmlSignature: String? = null,
     val sortIndex: Int = 0,
     /** Whether the server lets this address be removed (#119): never the account's own. */
     @ColumnInfo(defaultValue = "0") val mayDelete: Boolean = false,

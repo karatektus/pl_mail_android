@@ -26,6 +26,11 @@ data class Identity(
     val bcc: List<EmailAddress>? = null,
     val textSignature: String = "",
     val htmlSignature: String = "",
+    /**
+     * plMail's (pl_mail#695): what a reply from this identity signs with, empty for nothing. Null
+     * from a server without reply signatures, where a reply signs with [htmlSignature].
+     */
+    val replyHtmlSignature: String? = null,
     val mayDelete: Boolean = false,
     /**
      * plMail's (#931): true when [bcc] is the account's Always Bcc rather than this address's own.

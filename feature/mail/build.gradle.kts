@@ -17,6 +17,7 @@ android {
 dependencies {
     implementation(projects.core.data)
     implementation(projects.core.database)
+    implementation(projects.core.datastore)
     implementation(projects.core.designsystem)
     implementation(projects.core.ui)
 

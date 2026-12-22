@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 
 /**
  * The Session object (RFC 8620 §2), and the root of everything.
@@ -163,6 +164,19 @@ data class Session(
         (account(id)?.accountCapabilities?.get(Capability.MAIL)?.get("draftIdentity")
                 as? JsonPrimitive)
             ?.booleanOrNull == true
+
+    /**
+     * The domains this account may write from any address of (#246, pl_mail#1173), or null from a
+     * server that does not say. Such a server does not answer `Email.replyAllCc` either.
+     */
+    fun catchAllDomains(id: AccountId): List<String>? =
+        (account(id)?.accountCapabilities?.get(Capability.MAIL)?.get("catchAllDomains")
+                as? JsonArray)
+            ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+
+    /** Whether the server keeps the person's preferences: see [Capability.PREFERENCES]. */
+    val hasPreferences: Boolean
+        get() = Capability.PREFERENCES in capabilities
 
     /**
      * Whether this account serves the reader's own inbox tabs — see [Capability.INBOX_TABS].

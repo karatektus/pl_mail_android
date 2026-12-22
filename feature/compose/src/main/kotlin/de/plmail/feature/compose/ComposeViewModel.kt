@@ -18,6 +18,7 @@ import de.plmail.core.data.EncryptionMode
 import de.plmail.core.data.EncryptionPlan
 import de.plmail.core.data.ImageSize
 import de.plmail.core.data.IntegrationsRepository
+import de.plmail.core.data.MailKind
 import de.plmail.core.data.RecipientKeys
 import de.plmail.core.data.ReopenedEncryption
 import de.plmail.core.data.ScheduledSend
@@ -31,6 +32,7 @@ import de.plmail.core.data.TemplateWrite
 import de.plmail.core.data.including
 import de.plmail.core.data.replySender
 import de.plmail.core.data.switchingBcc
+import de.plmail.core.data.typedSender
 import de.plmail.core.data.withDecrypted
 import de.plmail.feature.compose.templates.TemplateMarkup
 import de.plmail.jmap.mail.DraftComposer
@@ -175,6 +177,7 @@ constructor(
             _state.update { it.copy(bodyLoads = it.bodyLoads + 1) }
 
             readSendWindow()
+            readCatchAllDomains()
             readTemplates()
             readAttachSources()
             readWritingHelp()
@@ -198,6 +201,24 @@ constructor(
 
             _state.update { it.copy(identities = fresh.including(it.identity)) }
         }
+    }
+
+    /** The domains the From menu offers a typed address at (#246): for a new message only. */
+    private suspend fun readCatchAllDomains() {
+        if (_state.value.kind != MailKind.NEW) return
+
+        val domains = compose.catchAllDomains()
+
+        _state.update { it.copy(catchAllDomains = domains) }
+    }
+
+    /** Writes from [typed] at [domain], one of the account's catch-all domains (#246). */
+    fun setTypedSender(accountKey: String, typed: String, domain: String) {
+        val default = _state.value.identities.firstOrNull { it.accountKey == accountKey } ?: return
+        val sender = typedSender(typed, domain, default) ?: return
+
+        _state.update { it.copy(identities = it.identities.including(sender)) }
+        setIdentity(sender)
     }
 
     // ------------------------------------------------------------------ editing
@@ -271,7 +292,8 @@ constructor(
                 draft = draft.movingTo(identity.accountKey, identity.identityId),
                 // A signature a template named stays; see isSignaturePinned.
                 signatureHtml =
-                    if (state.isSignaturePinned) state.signatureHtml else identity.htmlSignature,
+                    if (state.isSignaturePinned) state.signatureHtml
+                    else identity.signatureFor(state.kind),
                 isSaved = false,
             )
         }
@@ -1332,7 +1354,8 @@ constructor(
                         .switchingBcc(null, identity),
                 // Above the quote, which is where [outgoing] puts it. A sign-off
                 // under somebody else's message is a sign-off nobody reads.
-                signatureHtml = identity.htmlSignature,
+                kind = MailKind.REPLY,
+                signatureHtml = identity.signatureFor(MailKind.REPLY),
                 quotedHtml = composed.quotedHtml,
                 isShowingCopyFields = composed.cc.isNotEmpty() || identity.bcc.isNotEmpty(),
                 isLoading = false,
@@ -1390,7 +1413,8 @@ constructor(
                                     original.attachments.inlineImagesIn(composed.quotedHtml),
                         )
                         .switchingBcc(null, identity),
-                signatureHtml = identity.htmlSignature,
+                kind = MailKind.FORWARD,
+                signatureHtml = identity.signatureFor(MailKind.FORWARD),
                 quotedHtml = composed.quotedHtml,
                 isShowingCopyFields = identity.bcc.isNotEmpty(),
                 isLoading = false,
@@ -1512,6 +1536,9 @@ constructor(
         _state.update {
             it.copy(
                 draft = draft,
+                // A forward reopened cannot be told from new mail; a reply names what it answers.
+                kind =
+                    if (reopened.draft.inReplyTo.isNullOrEmpty()) MailKind.NEW else MailKind.REPLY,
                 signatureHtml = signature.orEmpty(),
                 quotedHtml = quoted,
                 encryptionMode =

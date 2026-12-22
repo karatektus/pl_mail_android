@@ -85,6 +85,12 @@ data class Email(
      */
     val replyFrom: Identity? = null,
     /**
+     * Whom a reply-all to this mail copies in, as the server works it out (#242, pl_mail#1251):
+     * empty where Reply all would reach nobody a plain reply does not. Asked for by name; null from
+     * a server that predates it.
+     */
+    val replyAllCc: List<EmailAddress>? = null,
+    /**
      * The picture the web shows beside the sender (pl_mail#639), as a path on this server, or null
      * for initials. A plMail extension the server sends only when asked for by name.
      *

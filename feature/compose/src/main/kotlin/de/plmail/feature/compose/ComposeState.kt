@@ -4,6 +4,7 @@ import de.plmail.core.data.ComposeDraft
 import de.plmail.core.data.EncryptionBlock
 import de.plmail.core.data.EncryptionMode
 import de.plmail.core.data.EncryptionPlan
+import de.plmail.core.data.MailKind
 import de.plmail.core.data.RecipientKeys
 import de.plmail.core.data.ScheduledSend
 import de.plmail.core.data.SendIdentity
@@ -24,6 +25,10 @@ import java.time.format.FormatStyle
 data class ComposeUiState(
     val draft: ComposeDraft = ComposeDraft(accountKey = "", identityId = ""),
     val identities: List<SendIdentity> = emptyList(),
+    /** New mail, a reply or a forward: how it is signed, whoever it is from (#247). */
+    val kind: MailKind = MailKind.NEW,
+    /** The domains any address may be typed at, by account key (#246). Empty for a reply. */
+    val catchAllDomains: Map<String, List<String>> = emptyMap(),
     /**
      * What the sending account will accept, read from the session.
      *

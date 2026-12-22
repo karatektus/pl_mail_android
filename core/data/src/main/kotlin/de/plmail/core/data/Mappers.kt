@@ -122,6 +122,7 @@ fun Identity.toEntity(accountKey: String, sortIndex: Int = 0): IdentityEntity =
         // taking the derived value would mean rebuilding markup the server had
         // already flattened -- and losing whatever the user actually wrote.
         htmlSignature = htmlSignature,
+        replyHtmlSignature = replyHtmlSignature,
         sortIndex = sortIndex,
         mayDelete = mayDelete,
         bccInherited = bccInherited,
@@ -229,6 +230,7 @@ fun Email.toBodyEntity(accountKey: String, fetchedAt: Long): EmailBodyEntity? {
         ccJson = cc.encode(),
         messageId = messageId?.takeIf { it.isNotEmpty() }?.joinToString(" "),
         references = references?.takeIf { it.isNotEmpty() }?.joinToString(" "),
+        replyAllCcJson = replyAllCc?.encodeAnswer(),
     )
 }
 
@@ -397,6 +399,9 @@ private fun List<EmailAddress>.encode(): String? = takeIf {
     it.isNotEmpty()
 }
     ?.let { Wire.json.encodeToString(Wire.addresses, it) }
+
+/** [encode] for a list whose being empty is an answer: `[]`, never null. */
+internal fun List<EmailAddress>.encodeAnswer(): String = encode() ?: "[]"
 
 /** Decodes what [encode] wrote. Empty on anything unreadable — the row is a cache entry. */
 fun String?.toEmailAddresses(): List<EmailAddress> {

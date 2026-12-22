@@ -12,13 +12,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
@@ -30,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -49,8 +48,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -62,6 +61,7 @@ import de.plmail.core.database.CalendarEntity
 import de.plmail.core.designsystem.PaneTone
 import de.plmail.core.designsystem.PlMailPane
 import de.plmail.core.designsystem.PlMailTheme
+import de.plmail.jmap.calendar.EventColor
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -148,8 +148,8 @@ internal fun EventEditorScreen(
                 title = {
                     Text(
                         stringResource(
-                            if (request == EditorRequest.New) R.string.calendar_new_title
-                            else R.string.calendar_edit_title
+                            if (request is EditorRequest.Edit) R.string.calendar_edit_title
+                            else R.string.calendar_new_title
                         )
                     )
                 },
@@ -158,6 +158,40 @@ internal fun EventEditorScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.calendar_back_agenda),
+                        )
+                    }
+                },
+                actions = {
+                    if (state.isSaving) {
+                        CircularProgressIndicator(
+                            color = PlMailTheme.colors.accent,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+
+                    // Up here, where a long description cannot push it off
+                    // the screen (#208).
+                    val canSave =
+                        form != null &&
+                            !state.isSaving &&
+                            !form.endsBeforeStart &&
+                            form.calendarKey != null
+
+                    TextButton(onClick = { viewModel.save(untitled) }, enabled = canSave) {
+                        Text(
+                            text = stringResource(R.string.calendar_save),
+                            fontWeight = FontWeight.SemiBold,
+                            color =
+                                if (canSave) PlMailTheme.colors.accent
+                                else PlMailTheme.colors.inkFaint,
+                        )
+                    }
+
+                    if (request is EditorRequest.Edit) {
+                        DeleteMenu(
+                            isEnabled = !state.isSaving,
+                            onDelete = { confirmingDelete = true },
                         )
                     }
                 },
@@ -218,18 +252,38 @@ internal fun EventEditorScreen(
                 )
             }
 
-            CalendarPicker(
-                calendars = writable,
-                selected = form.calendarKey,
-                onSelect = { key -> viewModel.edit { it.copy(calendarKey = key) } },
-            )
+            Column {
+                CalendarField(
+                    // An event moves only within its own account: the others
+                    // are different servers' calendars, or another person's.
+                    calendars =
+                        if (request is EditorRequest.Edit) {
+                            val account =
+                                calendars
+                                    .firstOrNull { it.uid == form.savedCalendarKey }
+                                    ?.accountKey
 
-            RepeatField(
-                isEditingRecurring = request != EditorRequest.New && state.isRecurring,
-                repeat = form.repeat,
-                isCreating = request == EditorRequest.New,
-                onSelect = { value -> viewModel.edit { it.copy(repeat = value) } },
-            )
+                            writable.filter { it.accountKey == account }
+                        } else {
+                            writable
+                        },
+                    selected = calendars.firstOrNull { it.uid == form.calendarKey },
+                    onSelect = { key -> viewModel.edit { it.copy(calendarKey = key) } },
+                )
+
+                ColorField(
+                    color = form.color,
+                    calendar = calendars.firstOrNull { it.uid == form.calendarKey },
+                    onSelect = { value -> viewModel.edit { it.copy(color = value) } },
+                )
+
+                RepeatField(
+                    isEditingRecurring = request is EditorRequest.Edit && state.isRecurring,
+                    repeat = form.repeat,
+                    isCreating = request !is EditorRequest.Edit,
+                    onSelect = { value -> viewModel.edit { it.copy(repeat = value) } },
+                )
+            }
 
             OutlinedTextField(
                 value = form.location,
@@ -248,39 +302,6 @@ internal fun EventEditorScreen(
             )
 
             WriteNote(state.outcome)
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(PlMailTheme.spacing.small),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(
-                    onClick = { viewModel.save(untitled) },
-                    enabled = !state.isSaving && !form.endsBeforeStart && form.calendarKey != null,
-                ) {
-                    Text(stringResource(R.string.calendar_save))
-                }
-
-                // Beside Save and in the same form, as the web has it: an event
-                // is deleted from the place where it is being looked at rather
-                // than from a menu somewhere else.
-                if (request != EditorRequest.New) {
-                    TextButton(onClick = { confirmingDelete = true }, enabled = !state.isSaving) {
-                        Text(
-                            text = stringResource(R.string.calendar_delete),
-                            color = PlMailTheme.colors.danger,
-                        )
-                    }
-                }
-
-                if (state.isSaving) {
-                    CircularProgressIndicator(
-                        color = PlMailTheme.colors.accent,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-            }
 
             if (writable.isEmpty()) {
                 Note(text = stringResource(R.string.calendar_none_writable), tone = PaneTone.INFO)
@@ -506,64 +527,98 @@ private fun TimeDialog(time: LocalTime, onDismiss: () -> Unit, onPicked: (LocalT
     )
 }
 
-/**
- * Which calendar the event lands on.
- *
- * Radio rows rather than the web's checkbox list, and that is a scope cut recorded where it
- * happens: plMail can keep one meeting on several calendars at once, with rules about what
- * unticking one means that take two paragraphs of the product documentation to state. One calendar
- * per event is the honest subset — it never produces a state this editor cannot describe.
- */
+/** Delete behind the overflow: a step away from Save, not a hair beside it. */
 @Composable
-private fun CalendarPicker(
-    calendars: List<CalendarEntity>,
-    selected: String?,
-    onSelect: (String) -> Unit,
-) {
-    val theme = PlMailTheme.values
+private fun DeleteMenu(isEnabled: Boolean, onDelete: () -> Unit) {
+    var isOpen by remember { mutableStateOf(false) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(theme.spacing.tiny)) {
-        Text(
-            text = stringResource(R.string.calendar_field_calendar),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Medium,
-            color = theme.colors.inkMuted,
-        )
+    Box {
+        IconButton(onClick = { isOpen = true }, enabled = isEnabled) {
+            Icon(
+                imageVector = Icons.Filled.MoreVert,
+                contentDescription = stringResource(R.string.calendar_more),
+            )
+        }
 
-        calendars.forEach { calendar ->
-            val color = calendarColor(calendar.color) ?: theme.colors.inkFaint
-
-            Row(
-                modifier =
-                    Modifier.fillMaxWidth()
-                        .heightIn(min = theme.spacing.touchTarget)
-                        .selectable(
-                            selected = calendar.uid == selected,
-                            onClick = { onSelect(calendar.uid) },
-                            role = Role.RadioButton,
-                        )
-                        .padding(vertical = theme.spacing.tiny),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(theme.spacing.small),
-            ) {
-                RadioButton(selected = calendar.uid == selected, onClick = null)
-
-                Box(modifier = Modifier.size(DOT).background(color = color, shape = CircleShape))
-
-                Text(
-                    text = calendar.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = theme.colors.ink,
-                )
-            }
+        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        text = stringResource(R.string.calendar_delete),
+                        color = PlMailTheme.colors.danger,
+                    )
+                },
+                onClick = {
+                    isOpen = false
+                    onDelete()
+                },
+            )
         }
     }
 }
 
+@Composable
+private fun CalendarField(
+    calendars: List<CalendarEntity>,
+    selected: CalendarEntity?,
+    onSelect: (String) -> Unit,
+) {
+    var isOpen by remember { mutableStateOf(false) }
+
+    if (isOpen) {
+        CalendarSheet(
+            calendars = calendars,
+            selected = selected?.uid,
+            onSelect = onSelect,
+            onDismiss = { isOpen = false },
+        )
+    }
+
+    EditorRow(
+        label = stringResource(R.string.calendar_field_calendar),
+        value = selected?.name.orEmpty(),
+        onClick = { isOpen = true }.takeIf { calendars.size > 1 },
+        leading = { ColorDot(selected.tint()) },
+    )
+}
+
+@Composable
+private fun ColorField(
+    color: String?,
+    calendar: CalendarEntity?,
+    onSelect: (String?) -> Unit,
+) {
+    var isOpen by remember { mutableStateOf(false) }
+
+    if (isOpen) {
+        ColorSheet(
+            selected = color,
+            calendarColor = calendar.tint(),
+            onSelect = onSelect,
+            onDismiss = { isOpen = false },
+        )
+    }
+
+    EditorRow(
+        label = stringResource(R.string.calendar_color),
+        value = color?.let { colorName(it) } ?: stringResource(R.string.calendar_color_calendar),
+        onClick = { isOpen = true },
+        leading = {
+            val own = calendarColor(EventColor.hexOf(color))
+
+            if (own == null) RowIcon(Icons.Outlined.Palette) else ColorDot(own)
+        },
+    )
+}
+
+@Composable
+private fun CalendarEntity?.tint(): Color =
+    calendarColor(this?.color) ?: PlMailTheme.colors.inkFaint
+
 /**
  * Repeat, or the fact that it already does.
  *
- * The dropdown is a create-only control. See this file's own note for why an edit shows a sentence
+ * The menu is a create-only control. See this file's own note for why an edit shows a sentence
  * instead — it is what keeps an imported "every second Tuesday" from being flattened by somebody
  * fixing a typo.
  */
@@ -576,65 +631,30 @@ private fun RepeatField(
 ) {
     var isOpen by remember { mutableStateOf(false) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(PlMailTheme.spacing.tiny)) {
-        Text(
-            text = stringResource(R.string.calendar_repeat),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Medium,
-            color = PlMailTheme.colors.inkMuted,
+    Box {
+        EditorRow(
+            label = stringResource(R.string.calendar_repeat),
+            value =
+                stringResource(
+                    when {
+                        isEditingRecurring -> R.string.calendar_repeat_kept
+                        !isCreating -> R.string.calendar_repeat_never
+                        else -> repeat.label()
+                    }
+                ),
+            onClick = { isOpen = true }.takeIf { isCreating },
+            leading = { RowIcon(Icons.Outlined.Repeat) },
         )
 
-        when {
-            isEditingRecurring ->
-                Text(
-                    text = stringResource(R.string.calendar_repeat_kept),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = PlMailTheme.colors.inkSoft,
+        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+            Repeat.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(option.label())) },
+                    onClick = {
+                        isOpen = false
+                        onSelect(option)
+                    },
                 )
-            !isCreating ->
-                Text(
-                    text = stringResource(R.string.calendar_repeat_never),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = PlMailTheme.colors.inkSoft,
-                )
-            else -> {
-                val chosen = stringResource(repeat.label())
-
-                Row(
-                    modifier =
-                        Modifier.fillMaxWidth()
-                            .heightIn(min = PlMailTheme.spacing.touchTarget)
-                            .clickable(
-                                onClick = { isOpen = true },
-                                onClickLabel = stringResource(R.string.calendar_repeat),
-                            ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = chosen,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = PlMailTheme.colors.ink,
-                        modifier = Modifier.weight(1f),
-                    )
-
-                    Icon(
-                        imageVector = Icons.Filled.ArrowDropDown,
-                        contentDescription = null,
-                        tint = PlMailTheme.colors.inkMuted,
-                    )
-                }
-
-                DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
-                    Repeat.entries.forEach { option ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(option.label())) },
-                            onClick = {
-                                isOpen = false
-                                onSelect(option)
-                            },
-                        )
-                    }
-                }
             }
         }
     }
@@ -660,5 +680,3 @@ private fun Repeat.label(): Int =
         Repeat.MONTHLY -> R.string.calendar_repeat_monthly
         Repeat.YEARLY -> R.string.calendar_repeat_yearly
     }
-
-private val DOT = 10.dp

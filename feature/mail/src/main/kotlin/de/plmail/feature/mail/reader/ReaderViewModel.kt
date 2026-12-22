@@ -32,6 +32,7 @@ import de.plmail.core.data.ReactOutcome
 import de.plmail.core.data.ReactionChips
 import de.plmail.core.data.Reactions
 import de.plmail.core.data.RemoteImagesRepository
+import de.plmail.core.data.ServerPreferencesRepository
 import de.plmail.core.data.UnreactOutcome
 import de.plmail.core.data.messagesShown
 import de.plmail.core.data.toEmailAddresses
@@ -56,6 +57,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -140,6 +142,8 @@ data class ReaderMessage(
     val recipients: Recipients = Recipients(),
     /** The emoji under this message (#237), drawn as chips; empty without any. */
     val reactions: List<ReactionChip> = emptyList(),
+    /** Whom Reply all copies in, by the server; null where it has not said. */
+    val replyAllCc: List<EmailAddress>? = null,
 ) {
     /** Whether to offer reacting: the server's answer, with no rule of the app's added (#237). */
     val canReact: Boolean
@@ -204,16 +208,17 @@ data class ReaderMessage(
         get() = html != null || text != null
 
     /**
-     * Whether a reply-all would reach anyone a plain reply would not.
+     * Whether a reply-all would reach anyone a plain reply would not: the server's answer (#242),
+     * which knows which of these addresses are the user's own.
      *
-     * Counted from the stored recipient blobs rather than from a parsed address list, because the
-     * only question is "is there more than one line's worth of people here" and parsing three
-     * hundred bytes of JSON per row to answer it would be waste. The user's own address is in
-     * there, which is why one recipient is not enough to justify the button.
+     * Without one — an older server, or a message not downloaded yet — counted from the stored
+     * recipients. The user's own address is among them, which is why one is not enough.
      */
-    val hasOtherRecipients: Boolean
+    val canReplyAll: Boolean
         get() =
-            (email.toJson?.count { it == '@' } ?: 0) + (email.ccJson?.count { it == '@' } ?: 0) > 1
+            replyAllCc?.isNotEmpty()
+                ?: ((email.toJson?.count { it == '@' } ?: 0) +
+                    (email.ccJson?.count { it == '@' } ?: 0) > 1)
 }
 
 data class ReaderUiState(
@@ -224,6 +229,11 @@ data class ReaderUiState(
      * a list of single emails; 0 when the whole conversation is shown.
      */
     val hiddenCount: Int = 0,
+    /**
+     * How many messages of the conversation a summary would read (#250): all of them but drafts and
+     * reactions, which the server leaves out of the transcript and of its minimum.
+     */
+    val summarisableCount: Int = 0,
     /** The folds of a long conversation the user has opened, by [foldKey] (#138). */
     val openFolds: Set<String> = emptySet(),
     val isLoading: Boolean = true,
@@ -345,6 +355,7 @@ constructor(
     private val remoteImageChoices: RemoteImagesRepository,
     private val integrations: IntegrationsRepository,
     private val reactions: Reactions,
+    serverPreferences: ServerPreferencesRepository,
     conversationOrder: ConversationOrderRepository,
     ai: AiService,
     labels: LabelRepository,
@@ -369,6 +380,12 @@ constructor(
     /** Summaries and translations (#184), kept apart from [state], which rebuilds. */
     private val readerAi = ReaderAi(ai, viewModelScope)
     val ai: StateFlow<ReaderAiState> = readerAi.state
+
+    /** The person's default reply, set on the web or under Settings (#242). */
+    val replyAllFirst: StateFlow<Boolean> =
+        serverPreferences.prefs
+            .map { it.replyAllByDefault }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), false)
 
     init {
         viewModelScope.launch {
@@ -469,7 +486,7 @@ constructor(
             readerAi.open(
                 accountKey,
                 threadId,
-                _state.value.messages.size + _state.value.hiddenCount,
+                _state.value.summarisableCount,
             )
 
             // A failure here is not fatal -- the cached half is still readable
@@ -564,6 +581,7 @@ constructor(
                                 bcc = email.bccJson.toEmailAddresses(),
                             ),
                         reactions = ReactionChips.decode(email.reactionsJson),
+                        replyAllCc = body?.replyAllCcJson?.toEmailAddresses(),
                     )
                 }
 
@@ -590,6 +608,7 @@ constructor(
                         ?: messages.firstOrNull()?.email?.subject,
                 messages = messages,
                 hiddenCount = all.size - emails.size,
+                summarisableCount = summarisable(all),
                 isLoading = false,
                 snoozedUntil = thread?.snoozedUntil,
                 // Carried across the rebuild for the same reason expansion is.
@@ -1153,3 +1172,6 @@ private const val OPAQUE_SIGNED_TYPE = "smime_signed"
 /** Whether the server holds [attachment] as it reads: not a part of a decrypted message (#9). */
 internal fun canSaveTo(attachment: AttachmentEntity): Boolean =
     DecryptedParts.parse(attachment.uid) == null
+
+/** How many of a conversation's mails a summary would read: a draft is not one of them (#250). */
+internal fun summarisable(messages: List<EmailEntity>): Int = messages.count { !it.isDraft }

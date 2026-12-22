@@ -11,6 +11,7 @@ import de.plmail.core.datastore.AccountPrefsStore
 import de.plmail.core.datastore.CredentialStore
 import de.plmail.core.datastore.KeyVault
 import de.plmail.core.datastore.ServerConnection
+import de.plmail.core.datastore.ServerPreferencesStore
 import de.plmail.crypto.AddressKeys
 import de.plmail.crypto.EncryptedMessages
 import de.plmail.crypto.UserKey
@@ -415,6 +416,10 @@ class SealedDraftsTest {
             context = context,
             database = database,
             clients = clients,
+            ServerPreferencesRepository(
+                clients = clients,
+                ServerPreferencesStore(InMemoryPreferences()),
+            ),
             credentials = credentials,
             mail = MailRepository(database),
             accounts =

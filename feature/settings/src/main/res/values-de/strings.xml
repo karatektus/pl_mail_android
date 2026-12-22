@@ -19,31 +19,31 @@
     <string name="diagnostics_distributor">Verteiler</string>
     <string name="diagnostics_none">Keiner</string>
     <string name="diagnostics_no_distributor">Es ist kein Push-Verteiler installiert. E-Mails kommen weiterhin an, aber nur wenn die App nachsieht – alle 15 Minuten oder beim Öffnen. Mit ntfy gibt es wieder sofortige Zustellung.</string>
-    <string name="diagnostics_several_distributors">Mehrere Verteiler sind installiert (%1$s), aber keiner ist ausgewählt. Wählen Sie einen in dessen eigener App aus und aktivieren Sie Push hier erneut.</string>
+    <string name="diagnostics_several_distributors">Mehrere Verteiler sind installiert (%1$s), aber keiner ist ausgewählt. Wähle einen in dessen eigener App aus und aktiviere Push hier erneut.</string>
     <string name="diagnostics_registered">Beim Server registriert</string>
     <string name="diagnostics_not_registered">Nicht registriert</string>
     <string name="diagnostics_last_push">Letzte Push-Nachricht</string>
     <string name="diagnostics_verified">Der Server bestätigt: Diese Registrierung ist verifiziert und wird beliefert.</string>
-    <string name="diagnostics_unverified">Diese Registrierung wurde nie verifiziert, deshalb liefert der Server nichts aus. Aktivieren Sie Push erneut, um die Bestätigung zu wiederholen.</string>
+    <string name="diagnostics_unverified">Diese Registrierung wurde nie verifiziert, deshalb liefert der Server nichts aus. Aktiviere Push erneut, um die Bestätigung zu wiederholen.</string>
     <string name="diagnostics_push_error">Letztes Push-Problem: %1$s</string>
     <string name="diagnostics_enable_push">Push aktivieren</string>
     <string name="diagnostics_transport">Übertragungsweg</string>
     <string name="diagnostics_last_push_via">%1$s (%2$s)</string>
     <string name="diagnostics_subscription_present">Der Server hat die Registrierung dieses Geräts weiterhin gespeichert.</string>
-    <string name="diagnostics_subscription_gone">Der Server hat für dieses Gerät keine Registrierung mehr. Sie wurde höchstwahrscheinlich entfernt, nachdem eine Zustellung fehlgeschlagen ist. Wählen Sie unter „Push“ erneut einen Übertragungsweg, um sich neu zu registrieren.</string>
+    <string name="diagnostics_subscription_gone">Der Server hat für dieses Gerät keine Registrierung mehr. Sie wurde höchstwahrscheinlich entfernt, nachdem eine Zustellung fehlgeschlagen ist. Wähle unter „Push“ erneut einen Übertragungsweg, um dich neu zu registrieren.</string>
 
     <string name="push_title">Push</string>
     <string name="push_transport">Wie neue E-Mails auf dieses Gerät kommen</string>
     <string name="push_transport_explains">Angeboten wird nur, was dieses Telefon und dieser Server tatsächlich zustellen können. Bei allem anderen steht, woran es liegt.</string>
 
     <string name="push_transport_webpush">Web Push (UnifiedPush)</string>
-    <string name="push_transport_webpush_explains">Eine Verteiler-App, die Sie installieren, hält die Verbindung. plMail verschlüsselt jede Nachricht für dieses Gerät; der Verteiler erfährt also, wann eine E-Mail ankommt, aber nie, was darin steht. Ohne Google.</string>
+    <string name="push_transport_webpush_explains">Eine Verteiler-App, die du installierst, hält die Verbindung. plMail verschlüsselt jede Nachricht für dieses Gerät; der Verteiler erfährt also, wann eine E-Mail ankommt, aber nie, was darin steht. Ohne Google.</string>
 
     <string name="push_transport_fcm">Firebase (Google)</string>
-    <string name="push_transport_fcm_explains">Nichts zu installieren. Ihr Server braucht ein Firebase-Projekt, und Google erfährt, dass und wann eine Nachricht angekommen ist – nie, was darin steht.</string>
+    <string name="push_transport_fcm_explains">Nichts zu installieren. Dein Server braucht ein Firebase-Projekt, und Google erfährt, dass und wann eine Nachricht angekommen ist – nie, was darin steht.</string>
 
     <string name="push_transport_pull">Nur abrufen</string>
-    <string name="push_transport_pull_explains">Nirgends registriert. plMail sieht alle 15 Minuten nach und immer, wenn Sie die App öffnen, und bleibt aktuell, solange die App geöffnet ist. Außer Ihrem Server erfährt niemand, wann E-Mails ankommen.</string>
+    <string name="push_transport_pull_explains">Nirgends registriert. plMail sieht alle 15 Minuten nach und immer, wenn du die App öffnest, und bleibt aktuell, solange die App geöffnet ist. Außer deinem Server erfährt niemand, wann E-Mails ankommen.</string>
 
     <string name="push_reason_server_too_old">Dieser Server kennt Firebase noch nicht. Nach einem Update von plMail auf dem Server steht die Option zur Verfügung.</string>
     <string name="push_reason_server_disabled">Firebase ist auf diesem Server ausgeschaltet. In den Administrationseinstellungen des Servers lässt es sich unter „Push“ einschalten.</string>
@@ -70,16 +70,16 @@
     <string name="push_fell_back">Dieses Gerät ist auf Firebase eingestellt, der Server bietet es aber nicht mehr an: %1$s E-Mails kommen bis zur Wahl eines anderen Übertragungswegs über den 15-Minuten-Abruf.</string>
 
     <string name="push_log_open">Empfangene Pushes</string>
-    <string name="push_log_explains">Jede Zustellung, die dieses Gerät empfangen hat, mit dem Weg, über den sie kam. Vergleichen Sie sie mit dem Zustellprotokoll Ihres Servers, um zu sehen, wo eine Nachricht steckengeblieben ist.</string>
+    <string name="push_log_explains">Jede Zustellung, die dieses Gerät empfangen hat, mit dem Weg, über den sie kam. Vergleiche sie mit dem Zustellprotokoll deines Servers, um zu sehen, wo eine Nachricht steckengeblieben ist.</string>
     <string name="push_log_title">Empfangene Pushes</string>
     <string name="push_log_clear">Leeren</string>
-    <string name="push_log_empty">Noch nichts empfangen. Schicken Sie sich selbst eine Nachricht, um zu sehen, ob sie hier ankommt.</string>
+    <string name="push_log_empty">Noch nichts empfangen. Schick dir selbst eine Nachricht, um zu sehen, ob sie hier ankommt.</string>
     <string name="push_log_verified">Bestätigt</string>
     <string name="push_log_not_applicable">Nicht zutreffend</string>
     <string name="push_log_changed">Konto %1$s: %2$s</string>
 
     <string name="diagnostics_check">Jetzt prüfen</string>
-    <string name="diagnostics_check_explains">Synchronisiert alle Konten und fragt den Server, ob Push verifiziert ist. Nur das kontaktiert von dieser Seite aus Ihren Server.</string>
+    <string name="diagnostics_check_explains">Synchronisiert alle Konten und fragt den Server, ob Push verifiziert ist. Nur das kontaktiert von dieser Seite aus deinen Server.</string>
     <string name="diagnostics_check_failed">Prüfung fehlgeschlagen: %1$s</string>
     <string name="appearance_title">Darstellung</string>
 
@@ -89,11 +89,11 @@
     <string name="language_english">English</string>
     <string name="language_german">Deutsch</string>
     <string name="language_french">Français</string>
-    <string name="appearance_language_body">Die Sprache, in der plMail auf diesem Telefon geschrieben ist. Die Einstellung gilt nur für dieses Gerät — sie wird nie an Ihr Konto gesendet und erreicht weder Ihren Browser noch Ihre anderen Geräte.</string>
+    <string name="appearance_language_body">Die Sprache, in der plMail auf diesem Telefon geschrieben ist. Die Einstellung gilt nur für dieses Gerät — sie wird nie an dein Konto gesendet und erreicht weder deinen Browser noch deine anderen Geräte.</string>
     <string name="appearance_language_system">Das ist dieselbe Einstellung wie die von Android unter Einstellungen → Apps → plMail → Sprache. Eine Änderung an einer der beiden Stellen ändert beide.</string>
 
     <string name="appearance_sync">Wie im Web</string>
-    <string name="appearance_sync_body">Was Sie hier nicht selbst einstellen, folgt plMail in Ihrem Browser. Ausgeschaltet bleibt dieses Telefon bei dem, was es gerade zeigt. Was Sie auf diesem Bildschirm ändern, erreicht Ihren Browser so oder so nicht – außer „Tabs im Posteingang“ unten, derselbe Schalter wie im Web. Beim Wiedereinschalten gelten wieder die Einstellungen des Browsers; die des Telefons werden verworfen.</string>
+    <string name="appearance_sync_body">Was du hier nicht selbst einstellst, folgt plMail in deinem Browser. Ausgeschaltet bleibt dieses Telefon bei dem, was es gerade zeigt. Was du auf diesem Bildschirm änderst, erreicht deinen Browser so oder so nicht – außer „Tabs im Posteingang“ unten, derselbe Schalter wie im Web. Beim Wiedereinschalten gelten wieder die Einstellungen des Browsers; die des Telefons werden verworfen.</string>
 
     <string name="appearance_theme">Farbschema</string>
     <string name="theme_system">Wie das System</string>
@@ -104,13 +104,13 @@
     <string name="theme_solar">Solar</string>
 
     <string name="appearance_dynamic">Farben meines Hintergrundbilds</string>
-    <string name="appearance_dynamic_body">Nimmt die Farben vom Hintergrundbild statt vom Schema oben. Hell oder dunkel richtet sich weiterhin nach Ihrer Wahl.</string>
+    <string name="appearance_dynamic_body">Nimmt die Farben vom Hintergrundbild statt vom Schema oben. Hell oder dunkel richtet sich weiterhin nach deiner Wahl.</string>
 
     <string name="appearance_layout">Layout</string>
     <string name="layout_flat">Flach</string>
     <string name="layout_boxed">Flächen</string>
     <string name="appearance_layout_body">Flach trennt mit Haarlinien auf der Seite. Flächen hebt Inhalte auf abgerundete Karten.</string>
-    <string name="appearance_blur_unsupported">Im Web eingestellte Milchglas-Flächen werden hier nicht gezeichnet — Android kann nicht unscharf zeichnen, was hinter einer Fläche liegt. Ihre Einstellung bleibt unverändert.</string>
+    <string name="appearance_blur_unsupported">Im Web eingestellte Milchglas-Flächen werden hier nicht gezeichnet — Android kann nicht unscharf zeichnen, was hinter einer Fläche liegt. Deine Einstellung bleibt unverändert.</string>
 
     <string name="appearance_density">Dichte</string>
     <string name="density_comfortable">Bequem</string>
@@ -131,7 +131,7 @@
     <string name="font_monospace">Mono</string>
     <string name="appearance_font_family_body">Die Schrift, in der die App gezeichnet wird. Die Schrift geschriebener Mails ändert sie nicht.</string>
     <string name="appearance_font_scale">Textgröße</string>
-    <string name="appearance_font_scale_body">Wirkt zusätzlich zur Textgröße Ihres Geräts, beide multiplizieren sich also. Für wirklich große Schrift ist die Geräteeinstellung die richtige.</string>
+    <string name="appearance_font_scale_body">Wirkt zusätzlich zur Textgröße deines Geräts, beide multiplizieren sich also. Für wirklich große Schrift ist die Geräteeinstellung die richtige.</string>
 
     <string name="appearance_list">Mailliste</string>
     <string name="appearance_reading">Lesen</string>
@@ -186,10 +186,10 @@
     <string name="accounts_muted_explains">Dieses Konto wird weiterhin synchronisiert und zeigt weiterhin ungelesene Nachrichten an. Es meldet sich nur nicht mehr.</string>
 
     <string name="notifications_title">Benachrichtigungen</string>
-    <string name="notifications_explains">Zunächst meldet sich nur Post aus „Allgemein“. Schalten Sie alles weitere ein, worüber Sie Bescheid wissen möchten. Eine Nachricht, die auf mehrere davon zutrifft, kommt trotzdem als eine einzige Benachrichtigung an.</string>
+    <string name="notifications_explains">Zunächst meldet sich nur Post aus „Allgemein“. Schalte alles Weitere ein, worüber du Bescheid wissen möchtest. Eine Nachricht, die auf mehrere davon zutrifft, kommt trotzdem als eine einzige Benachrichtigung an.</string>
 
     <string name="notifications_categories">Posteingangs-Kategorien</string>
-    <string name="notifications_categories_explains">Die Tabs, in die Ihr Server eingehende Post einsortiert.</string>
+    <string name="notifications_categories_explains">Die Tabs, in die dein Server eingehende Post einsortiert.</string>
 
     <!-- Identisch zur Tab-Leiste in :feature:mail — sonst lässt sich ein Schalter keiner Liste zuordnen. -->
     <string name="notifications_category_primary">Allgemein</string>
@@ -197,10 +197,10 @@
     <string name="notifications_category_promotions">Werbung</string>
     <string name="notifications_category_updates">Benachrichtigungen</string>
     <string name="notifications_category_forums">Foren</string>
-    <string name="notifications_category_primary_explains">Umfasst auch Post im Posteingang, die Ihr Server noch keiner Kategorie zugeordnet hat.</string>
+    <string name="notifications_category_primary_explains">Umfasst auch Post im Posteingang, die dein Server noch keiner Kategorie zugeordnet hat.</string>
 
     <string name="notifications_labels">Labels</string>
-    <string name="notifications_labels_explains">Schalten Sie ein Label ein, um über Post dort informiert zu werden — auch dann, wenn eine Regel auf Ihrem Server sie am Posteingang vorbeigeleitet hat.</string>
+    <string name="notifications_labels_explains">Schalte ein Label ein, um über Post dort informiert zu werden — auch dann, wenn eine Regel auf deinem Server sie am Posteingang vorbeigeleitet hat.</string>
     <string name="notifications_no_labels">Auf dieses Gerät wurden noch keine Labels synchronisiert.</string>
     <string name="notifications_buttons">Schaltflächen</string>
     <string name="notifications_buttons_explains">Die zwei Schaltflächen, die eine Mail-Benachrichtigung neben „Antworten“ zeigt. Nur auf diesem Telefon.</string>
@@ -273,7 +273,7 @@
     <string name="appearance_inbox">Posteingang</string>
     <string name="appearance_inbox_tabs">Tabs im Posteingang</string>
     <string name="appearance_inbox_tabs_body">Allgemein, Soziale Netzwerke, Werbung und die übrigen. Aus zeigt den Posteingang als eine Liste. Derselbe Schalter wie im Web, er ändert den Posteingang also auch dort.</string>
-    <string name="appearance_inbox_tabs_failed">Der Schalter konnte nicht geändert werden. Der Server ist vielleicht nicht erreichbar oder älter als plMail 0.4.2; schalten Sie ihn stattdessen im Web um.</string>
+    <string name="appearance_inbox_tabs_failed">Der Schalter konnte nicht geändert werden. Der Server ist vielleicht nicht erreichbar oder älter als plMail 0.4.2; schalte ihn stattdessen im Web um.</string>
     <string name="addresses_open">Absenderadressen</string>
     <string name="addresses_title">Absenderadressen</string>
     <string name="addresses_add">Adresse hinzufügen</string>

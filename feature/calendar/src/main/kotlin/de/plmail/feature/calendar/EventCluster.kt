@@ -1,6 +1,7 @@
 package de.plmail.feature.calendar
 
 import de.plmail.core.database.AgendaRow
+import de.plmail.jmap.calendar.EventColor
 import java.time.LocalDateTime
 
 /**
@@ -55,7 +56,8 @@ data class EventCluster(
         get() = members.size > 1
 
     /**
-     * The member calendars' colours, in [members] order, as the server spells them.
+     * Every member's colour, in [members] order: the event's own where it has one (#223), else its
+     * calendar's.
      *
      * A list rather than a set or a map: it is read positionally, because a merged row's dot hands
      * out one equal slice per member and the calendar names in the description are joined in the
@@ -66,6 +68,10 @@ data class EventCluster(
      * something untrue.
      */
     val colors: List<String?>
+        get() = members.map { EventColor.hexOf(it.eventColor) ?: it.calendarColor }
+
+    /** The colours of the calendars themselves, for the line that names them. */
+    val calendarColors: List<String?>
         get() = members.map { it.calendarColor }
 
     /** The member calendars' names, in [members] order. See [colors]. */
