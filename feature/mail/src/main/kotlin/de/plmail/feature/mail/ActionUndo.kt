@@ -102,7 +102,9 @@ fun UndoSnackbar(
             withTimeoutOrNull(window) {
                 snackbars.showSnackbar(
                     message = message,
-                    actionLabel = undoLabel,
+                    // Nothing was done, so there is nothing to take back.
+                    actionLabel =
+                        undoLabel.takeUnless { shown.outcome is ActionOutcome.NotAllowed },
                     duration = SnackbarDuration.Indefinite,
                 )
             }
@@ -173,6 +175,12 @@ private fun describe(outcome: ActionOutcome, tabs: List<MailTab>): String {
         // Said out loud: the row already moved, so a rejection nobody mentions
         // leaves the user believing something happened that did not.
         is ActionOutcome.Rejected -> stringResource(R.string.action_rejected, done)
+        is ActionOutcome.NotAllowed ->
+            stringResource(
+                if (outcome.undoable.action.needsOnlyFlags) R.string.action_not_allowed_read
+                else R.string.action_not_allowed,
+                outcome.mailbox,
+            )
         // A different sentence from both, because it is a different promise.
         // The change is real on this phone and the server has not been told —
         // saying "archived" would claim it reached a machine that is switched
@@ -184,6 +192,10 @@ private fun describe(outcome: ActionOutcome, tabs: List<MailTab>): String {
                 ?: stringResource(R.string.action_queued, done)
     }
 }
+
+/** Whether only reading is allowed there, rather than reading and marking. */
+private val MailAction?.needsOnlyFlags: Boolean
+    get() = this is MailAction.Star || this is MailAction.Pin || this is MailAction.MarkRead
 
 /** A tab's name from its key, or null for one of the reader's own the strip no longer lists. */
 @Composable

@@ -944,6 +944,7 @@ private fun composeStrings(): ComposeStrings =
 private fun ComposeError.text(): String =
     when (this) {
         ComposeError.NoRecipients -> stringResource(R.string.compose_error_no_recipients)
+        is ComposeError.DraftOnly -> stringResource(R.string.compose_error_draft_only, mailbox)
         is ComposeError.NotAnAddress -> stringResource(R.string.compose_error_not_an_address, text)
         ComposeError.NoIdentity -> stringResource(R.string.compose_error_no_identity)
         ComposeError.OriginalUnavailable -> stringResource(R.string.compose_error_no_original)

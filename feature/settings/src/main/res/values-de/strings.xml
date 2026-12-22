@@ -376,4 +376,5 @@
     <!-- Sharing one's own mailbox, on the web (#226). -->
     <string name="accounts_share">Postfach teilen</string>
     <string name="accounts_share_summary">Wähle im Web, wer es noch nutzen darf</string>
+    <string name="addresses_signature_managed">Diese Signatur legt deine Organisation fest.</string>
 </resources>

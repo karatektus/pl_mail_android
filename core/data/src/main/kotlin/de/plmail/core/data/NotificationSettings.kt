@@ -91,11 +91,12 @@ constructor(
 ) {
 
     val scopes: Flow<NotifiableScopes> =
-        combine(labels.observeLabels(), labels.observeHasCategories(), tabs.strip, store.prefs) {
-            all,
-            hasCategories,
-            strip,
-            prefs ->
+        combine(
+            labels.observeOwnLabels(),
+            labels.observeHasCategories(),
+            tabs.strip,
+            store.prefs,
+        ) { all, hasCategories, strip, prefs ->
             NotifiableScopes(
                 // `hasCategories` is false on one list as well as on a server
                 // that classifies nothing, and both get the Inbox switch instead.

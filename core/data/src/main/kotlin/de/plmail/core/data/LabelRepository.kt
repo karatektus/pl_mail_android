@@ -46,8 +46,41 @@ constructor(
             }
             .distinctUntilChanged()
 
-    /** [observeLabels] with Starred among them (#224): the places mail can be browsed. */
+    /** [observeLabels] with Starred among them (#224): every place mail can be browsed. */
     fun observePlaces(): Flow<List<Label>> = observeLabels().map { it.withStarred() }
+
+    /**
+     * The person's own labels. Those of a mailbox shared with them (#193) are listed under it, by
+     * [observeLabelsByAccount]: its Sent and its labels are somebody else's.
+     */
+    fun observeOwnLabels(): Flow<List<Label>> =
+        combine(database.mailboxes().observeAll(), database.accounts().observeAll()) {
+                mailboxes,
+                accounts ->
+                val shared = accounts.filter { it.isShared }.map { it.uid }.toSet()
+
+                mailboxes
+                    .filterNot { it.accountKey in shared }
+                    .asLabels(inEmails = accounts.inEmails())
+            }
+            .distinctUntilChanged()
+
+    /** The places [targets] can be moved between: a shared mailbox's mail stays in it. */
+    suspend fun placesFor(targets: List<ActionTarget>): List<Label> {
+        val within = targets.map { it.accountKey }.toSet()
+        val isShared = database.accounts().all().any { it.isShared && it.uid in within }
+
+        return if (!isShared) observeOwnLabels().first()
+        else database.mailboxes().observeAll().first().filter { it.accountKey in within }.asLabels()
+    }
+
+    /** Whether the person may make labels at all, by policy (#193). */
+    fun observeMayCreate(): Flow<Boolean> =
+        database
+            .accounts()
+            .observeAll()
+            .map { accounts -> accounts.isEmpty() || accounts.any { it.mayCreateLabels } }
+            .distinctUntilChanged()
 
     /**
      * The labels the user made that [targets] can wear, for the label sheet (#211).
@@ -72,13 +105,19 @@ constructor(
         combine(database.mailboxes().observeAll(), database.accounts().observeAll()) {
                 mailboxes,
                 accounts ->
-                if (accounts.none { it.labelsByAccount }) {
+                val (shared, own) = accounts.sortedBy { it.sortIndex }.partition { it.isShared }
+                val listed = own.filter { it.labelsByAccount }
+
+                if (listed.isEmpty() && shared.isEmpty()) {
                     null
                 } else {
                     mailboxes.asLabelsByAccount(
-                        accounts.sortedBy { it.sortIndex }.map { it.uid to it.name },
+                        listed.map { it.uid to it.name },
                         inEmails = accounts.inEmails(),
-                    )
+                    ) +
+                        shared.map {
+                            mailboxes.foldersOf(it.uid, it.name, inEmails = accounts.inEmails())
+                        }
                 }
             }
             .distinctUntilChanged()

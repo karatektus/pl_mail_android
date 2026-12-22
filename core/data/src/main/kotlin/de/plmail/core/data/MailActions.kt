@@ -59,6 +59,22 @@ constructor(
      * confusing than the failure — the undo the caller was given is the honest way back.
      */
     suspend fun apply(action: MailAction, targets: List<ActionTarget>): ActionOutcome {
+        // Asked before anything moves on screen: a shared mailbox may be one this person only
+        // reads (#193). In a mixed selection, the mail they may touch is still acted on.
+        val accounts = database.accounts().all().associateBy { it.uid }
+        val refused = targets.filter { accounts[it.accountKey]?.allows(action) == false }
+
+        if (refused.isNotEmpty()) {
+            val rest = targets - refused.toSet()
+
+            return if (rest.isNotEmpty()) apply(action, rest)
+            else
+                ActionOutcome.NotAllowed(
+                    UndoableAction(action, targets, emptyList()),
+                    accounts.getValue(refused.first().accountKey).name,
+                )
+        }
+
         // Before the local write, not after. The way back from a snooze is the
         // time the conversation was sleeping until beforehand, and the next line
         // overwrites it -- so reading it when undo is tapped finds the value the

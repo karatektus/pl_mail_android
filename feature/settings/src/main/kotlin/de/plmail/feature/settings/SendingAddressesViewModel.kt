@@ -46,6 +46,13 @@ class SendingAddressesViewModel @Inject constructor(private val addresses: Sendi
             .flatMapLatest { key -> key?.let(addresses::of) ?: emptyFlow() }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Whether the signature is the person's to write, or their organisation's (#193). */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val maySign: StateFlow<Boolean> =
+        accountKey
+            .flatMapLatest { key -> key?.let(addresses::maySign) ?: emptyFlow() }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
     private val _write = MutableStateFlow<AddressWrite>(AddressWrite.Idle)
     val write: StateFlow<AddressWrite> = _write.asStateFlow()
 

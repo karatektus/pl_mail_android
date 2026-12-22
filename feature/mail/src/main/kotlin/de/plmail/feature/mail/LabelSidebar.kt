@@ -179,6 +179,8 @@ fun LabelSidebar(
     inboxes: List<SidebarInbox> = emptyList(),
     /** Each account's own labels where the user lists them so (#108); null for one list. */
     accountLabels: List<AccountLabels>? = null,
+    /** False where a policy keeps the person from making labels (#193). */
+    mayCreateLabels: Boolean = true,
 ) {
     // The user's sidebar density, where they have chosen one that differs from the
     // overall setting. Wrapping the whole drawer rather than its rows: the group
@@ -205,6 +207,7 @@ fun LabelSidebar(
             onTasks = onTasks,
             modifier = modifier,
             accountLabels = accountLabels,
+            mayCreateLabels = mayCreateLabels,
         )
     }
 }
@@ -229,6 +232,7 @@ private fun SidebarContent(
     modifier: Modifier,
     inboxes: List<SidebarInbox>,
     accountLabels: List<AccountLabels>?,
+    mayCreateLabels: Boolean,
 ) {
     val theme = PlMailTheme.values
 
@@ -240,7 +244,7 @@ private fun SidebarContent(
     // Before the first sync there is no list to draw, and an empty drawer with a
     // "New label" button under it reads as an account with no mailboxes rather
     // than as one that has not been read yet.
-    if (sections.isEmpty) {
+    if (sections.isEmpty && inboxes.isEmpty()) {
         EmptySidebar(modifier)
         return
     }
@@ -367,7 +371,7 @@ private fun SidebarContent(
                             tint = PlMailLabelColor.fromWire(label.color),
                             // Nested as on the account: the leaf, indented by
                             // its depth, under the parent drawn above it.
-                            text = label.name,
+                            text = if (label.isSystem) label.displayName() else label.name,
                             indent = theme.spacing.large * label.path.count { it == '/' },
                             badge = label.unreadThreads,
                             sharedMark =
@@ -380,30 +384,31 @@ private fun SidebarContent(
             }
         }
 
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = theme.spacing.small),
-                horizontalArrangement = Arrangement.Start,
-            ) {
-                // 48dp, and no density exception. The rows above take one --
-                // see `PlMailDensity.sidebarRowHeight` -- because each is the
-                // full width of the drawer and reached in a list that is
-                // scrolled rather than aimed at. This is a button: small,
-                // isolated, and exactly the kind of control `touchTarget`
-                // exists to protect. Material's own TextButton is 40dp high,
-                // which an audit of the semantics tree flagged at every density.
-                TextButton(
-                    onClick = onCreate,
-                    modifier = Modifier.heightIn(min = theme.spacing.touchTarget),
+        if (mayCreateLabels)
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = theme.spacing.small),
+                    horizontalArrangement = Arrangement.Start,
                 ) {
-                    Icon(imageVector = Icons.Filled.Add, contentDescription = null)
-                    Text(
-                        text = stringResource(R.string.label_new),
-                        modifier = Modifier.padding(start = theme.spacing.small),
-                    )
+                    // 48dp, and no density exception. The rows above take one --
+                    // see `PlMailDensity.sidebarRowHeight` -- because each is the
+                    // full width of the drawer and reached in a list that is
+                    // scrolled rather than aimed at. This is a button: small,
+                    // isolated, and exactly the kind of control `touchTarget`
+                    // exists to protect. Material's own TextButton is 40dp high,
+                    // which an audit of the semantics tree flagged at every density.
+                    TextButton(
+                        onClick = onCreate,
+                        modifier = Modifier.heightIn(min = theme.spacing.touchTarget),
+                    ) {
+                        Icon(imageVector = Icons.Filled.Add, contentDescription = null)
+                        Text(
+                            text = stringResource(R.string.label_new),
+                            modifier = Modifier.padding(start = theme.spacing.small),
+                        )
+                    }
                 }
             }
-        }
 
         item {
             // Below the labels and below the rule, because none of these is one.
@@ -480,8 +485,17 @@ private fun LazyListScope.inboxRows(
     selected: MailView,
     onSelect: (MailView) -> Unit,
 ) {
+    val firstShared = inboxes.firstOrNull { it.inbox.isShared }
+
     inboxes.forEach { entry ->
         val id = entry.inbox.id
+
+        if (entry === firstShared) {
+            item(key = "inbox:shared") {
+                GroupHeading(stringResource(R.string.sidebar_shared_mailboxes))
+            }
+        }
+
         val home = MailView.Category(MailCategory.PRIMARY, id)
         val isOpen = selected.inbox == id
 

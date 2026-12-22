@@ -86,6 +86,7 @@ import de.plmail.core.data.ImageTrust
 import de.plmail.core.data.Label
 import de.plmail.core.data.MailAction
 import de.plmail.core.data.UnreactOutcome
+import de.plmail.core.database.AccountEntity
 import de.plmail.core.database.AttachmentEntity
 import de.plmail.core.designsystem.PlMailDivider
 import de.plmail.core.designsystem.PlMailSurface
@@ -132,6 +133,8 @@ fun ReaderScreen(
     fromBin: Boolean = false,
     /** Whether the server offers pins (#105); the pin button is hidden without them. */
     canPin: Boolean = false,
+    /** The conversation's account, for what may be done in it (#193). */
+    account: AccountEntity? = null,
     /**
      * Opened from a list of single emails (#106): this email alone, with a way to the whole
      * conversation. Null shows the conversation.
@@ -352,6 +355,7 @@ fun ReaderScreen(
             modifier = Modifier.fillMaxSize(),
             topBar = {
                 ReaderBar(
+                    account = account,
                     isSnoozed = state.snoozedUntil != null,
                     isStarred = header.isStarred,
                     isPinned = header.isPinned.takeIf { canPin },
@@ -369,6 +373,7 @@ fun ReaderScreen(
                 // reply sitting unsent at the end of the thread is nobody to answer,
                 // and answering it addressed the next reply to nobody.
                 (state.messages.lastOrNull { !it.email.isDraft } ?: state.messages.lastOrNull())
+                    ?.takeIf { account?.mayDraft != false }
                     ?.let { newest ->
                         ReaderActionBar(
                             canReplyAll = newest.canReplyAll,
@@ -401,7 +406,7 @@ fun ReaderScreen(
                         state = header,
                         onOpenLabel = onOpenLabel,
                         onRemoveLabel = { onAction(MailAction.SetLabel(it, applied = false)) },
-                        onAddLabel = onLabel,
+                        onAddLabel = onLabel.takeIf { account?.mayOrganize != false },
                         onSnooze = { onAction(MailAction.Snooze(it?.toEpochMilli())) },
                     )
                 }
@@ -695,6 +700,8 @@ private fun CompactAction(icon: ImageVector, label: String, onClick: () -> Unit)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReaderBar(
+    /** What may be done here (#193); null, and everything, until it is known. */
+    account: AccountEntity?,
     isSnoozed: Boolean,
     isStarred: Boolean,
     /** Null where the server offers no pins (#105). */
@@ -747,53 +754,70 @@ private fun ReaderBar(
         actions = {
             // The conversation's own state first, then what to do with it:
             // star and pin show whether they are on, the rest are verbs.
-            IconButton(onClick = { onAction(MailAction.Star(flagged = !isStarred)) }) {
-                Icon(
-                    imageVector = if (isStarred) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                    contentDescription =
-                        stringResource(
-                            if (isStarred) R.string.action_unstar else R.string.action_star
-                        ),
-                    tint = if (isStarred) PlMailTheme.colors.accent else PlMailTheme.colors.inkSoft,
-                )
-            }
-            isPinned?.let { pinned ->
-                IconButton(onClick = { onAction(MailAction.Pin(pinned = !pinned)) }) {
+            val mayFlag = account?.mayFlag != false
+            val mayOrganize = account?.mayOrganize != false
+
+            if (mayFlag)
+                IconButton(onClick = { onAction(MailAction.Star(flagged = !isStarred)) }) {
                     Icon(
-                        imageVector = if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                        imageVector =
+                            if (isStarred) Icons.Filled.Star else Icons.Outlined.StarOutline,
                         contentDescription =
                             stringResource(
-                                if (pinned) R.string.action_unpin else R.string.action_pin
+                                if (isStarred) R.string.action_unstar else R.string.action_star
                             ),
                         tint =
-                            if (pinned) PlMailTheme.colors.accent else PlMailTheme.colors.inkSoft,
+                            if (isStarred) PlMailTheme.colors.accent
+                            else PlMailTheme.colors.inkSoft,
                     )
                 }
-            }
-            IconButton(onClick = { onAction(MailAction.Archive) }) {
-                Icon(
-                    imageVector = Icons.Outlined.Archive,
-                    contentDescription = stringResource(R.string.action_archive),
-                )
-            }
-            IconButton(onClick = { onAction(MailAction.Trash) }) {
-                Icon(
-                    imageVector = Icons.Outlined.Delete,
-                    contentDescription = stringResource(R.string.action_trash),
-                )
-            }
-            IconButton(onClick = onMove) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.DriveFileMove,
-                    contentDescription = stringResource(R.string.move_to),
-                )
-            }
-            IconButton(onClick = { isMenuOpen = true }) {
-                Icon(
-                    imageVector = Icons.Default.MoreVert,
-                    contentDescription = stringResource(R.string.more),
-                )
-            }
+            isPinned
+                ?.takeIf { mayFlag }
+                ?.let { pinned ->
+                    IconButton(onClick = { onAction(MailAction.Pin(pinned = !pinned)) }) {
+                        Icon(
+                            imageVector =
+                                if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                            contentDescription =
+                                stringResource(
+                                    if (pinned) R.string.action_unpin else R.string.action_pin
+                                ),
+                            tint =
+                                if (pinned) PlMailTheme.colors.accent
+                                else PlMailTheme.colors.inkSoft,
+                        )
+                    }
+                }
+            if (mayOrganize)
+                IconButton(onClick = { onAction(MailAction.Archive) }) {
+                    Icon(
+                        imageVector = Icons.Outlined.Archive,
+                        contentDescription = stringResource(R.string.action_archive),
+                    )
+                }
+            if (mayOrganize)
+                IconButton(onClick = { onAction(MailAction.Trash) }) {
+                    Icon(
+                        imageVector = Icons.Outlined.Delete,
+                        contentDescription = stringResource(R.string.action_trash),
+                    )
+                }
+            if (mayOrganize)
+                IconButton(onClick = onMove) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.DriveFileMove,
+                        contentDescription = stringResource(R.string.move_to),
+                    )
+                }
+            // Marking unread is the one entry a mailbox that is only sorted by
+            // others leaves; one that is only read leaves none.
+            if (mayFlag || mayOrganize)
+                IconButton(onClick = { isMenuOpen = true }) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = stringResource(R.string.more),
+                    )
+                }
 
             DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
                 // No "Star" here: it is the bar's first button, where it can show
@@ -801,28 +825,33 @@ private fun ReaderBar(
                 // Marking unread rather than read: the reader has just marked
                 // every message it showed as read, so "mark read" here is a
                 // control that never does anything.
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.action_unread)) },
-                    onClick = {
-                        isMenuOpen = false
-                        onAction(MailAction.MarkRead(seen = false))
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.action_spam)) },
-                    onClick = {
-                        isMenuOpen = false
-                        onAction(MailAction.MarkSpam)
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.labels_apply)) },
-                    onClick = {
-                        isMenuOpen = false
-                        onLabel()
-                    },
-                )
-                if (isSnoozed) {
+                if (mayFlag)
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_unread)) },
+                        onClick = {
+                            isMenuOpen = false
+                            onAction(MailAction.MarkRead(seen = false))
+                        },
+                    )
+                if (mayOrganize)
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_spam)) },
+                        onClick = {
+                            isMenuOpen = false
+                            onAction(MailAction.MarkSpam)
+                        },
+                    )
+                if (mayOrganize)
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.labels_apply)) },
+                        onClick = {
+                            isMenuOpen = false
+                            onLabel()
+                        },
+                    )
+                if (!mayOrganize) {
+                    // Snoozing moves mail, so it goes with the rest.
+                } else if (isSnoozed) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.unsnooze)) },
                         onClick = {

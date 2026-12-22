@@ -1,5 +1,6 @@
 package de.plmail.core.data
 
+import de.plmail.core.database.AccountEntity
 import de.plmail.jmap.mail.Email
 import de.plmail.jmap.mail.EmailAddress
 import de.plmail.jmap.mail.Signatures
@@ -210,6 +211,26 @@ data class StagedAttachment(
             sizedFor != size.maxSide
 }
 
+/** What a shared mailbox lets the person do with its address. */
+enum class SharedAs {
+    /** As the mailbox: a recipient sees only its name. */
+    SEND_AS,
+    /** From the mailbox, with the person named as the one who wrote. */
+    ON_BEHALF,
+    /** Write only; somebody else sends it. */
+    DRAFT_ONLY;
+
+    companion object {
+        fun of(account: AccountEntity): SharedAs? =
+            when {
+                !account.isShared -> null
+                !account.maySend -> DRAFT_ONLY
+                account.sendMode == "as" -> SEND_AS
+                else -> ON_BEHALF
+            }
+    }
+}
+
 /** One address the user may send as. */
 data class SendIdentity(
     val accountKey: String,
@@ -233,6 +254,8 @@ data class SendIdentity(
     val bcc: List<String> = emptyList(),
     /** What a reply from it signs with (#247), empty for nothing; null for [htmlSignature]. */
     val replyHtmlSignature: String? = null,
+    /** How mail from a mailbox shared with the person goes out (#193); null from their own. */
+    val sharedAs: SharedAs? = null,
 ) {
     /** What mail from this address opens signed with: a forward never is, as on the web (#247). */
     fun signatureFor(kind: MailKind): String =

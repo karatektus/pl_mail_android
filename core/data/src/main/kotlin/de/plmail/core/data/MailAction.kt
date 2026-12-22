@@ -280,4 +280,11 @@ sealed interface ActionOutcome {
      * which does not carry one.
      */
     data class Queued(override val undoable: UndoableAction, val host: String?) : ActionOutcome
+
+    /**
+     * Not done, here or there: the person may not do this in [mailbox], a mailbox shared with them
+     * (#193). The one case with nothing to undo.
+     */
+    data class NotAllowed(override val undoable: UndoableAction, val mailbox: String) :
+        ActionOutcome
 }

@@ -222,6 +222,8 @@ object Capability {
 
     val USING_PREFERENCES = listOf(CORE, PREFERENCES)
 
+    val USING_SHARED_MAILBOXES = listOf(CORE, SHARED_MAILBOX)
+
     /** For `UnifiedInbox/get`. Only ever sent to an account that advertises [UNIFIED_INBOXES]. */
     val USING_UNIFIED_INBOXES = listOf(CORE, MAIL, UNIFIED_INBOXES)
 }

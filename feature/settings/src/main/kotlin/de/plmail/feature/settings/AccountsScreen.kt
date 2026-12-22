@@ -366,12 +366,15 @@ internal fun AccountPage(
 
         Group {
             NotifyRow(account, onNotifying)
-            Hairline()
-            SettingsRow(
-                icon = Icons.Outlined.AlternateEmail,
-                title = stringResource(R.string.addresses_open),
-                onClick = onAddresses,
-            )
+            // A shared mailbox's addresses are its managers' to edit (#193).
+            if (account.shared?.manage != false) {
+                Hairline()
+                SettingsRow(
+                    icon = Icons.Outlined.AlternateEmail,
+                    title = stringResource(R.string.addresses_open),
+                    onClick = onAddresses,
+                )
+            }
         }
 
         if (!account.isNotifying) {

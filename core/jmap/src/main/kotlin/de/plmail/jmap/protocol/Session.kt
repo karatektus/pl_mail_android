@@ -69,12 +69,26 @@ data class Session(
      */
     val mailAccountIds: List<AccountId>
         get() {
-            val declaring = accountIds.filter {
+            val shown = accountIds.filterNot(::isHidden)
+            val declaring = shown.filter {
                 Capability.MAIL in accounts.getValue(it.value).accountCapabilities
             }
 
-            return declaring.ifEmpty { accountIds }
+            return declaring.ifEmpty { shown }
         }
+
+    /** Whether the person put this shared mailbox away on the web (#193): shown nowhere. */
+    private fun isHidden(id: AccountId): Boolean =
+        account(id)?.accountCapabilities?.get(Capability.ACCOUNT)?.get("hidden")?.flag() == true
+
+    /**
+     * Whether an administrator lets this person use a feature (#193): `ai`, `templates`, `labels`,
+     * `encryption`, `integrations`, `groupware`, `signature`. The server refuses its methods
+     * otherwise, so what is off is not shown. Everything is on where the server names no policies.
+     */
+    fun allows(feature: String): Boolean =
+        (capabilities[Capability.POLICIES]?.get("features") as? JsonObject)?.get(feature)?.flag() !=
+            false
 
     fun account(id: AccountId): Account? = accounts[id.value]
 
@@ -100,11 +114,12 @@ data class Session(
      * assumption go unnoticed until an instance disagreed.
      */
     val primaryCalendarAccount: AccountId?
-        get() = primaryAccounts[Capability.CALENDARS]?.let(::AccountId)
+        get() =
+            primaryAccounts[Capability.CALENDARS]?.takeIf { allows("groupware") }?.let(::AccountId)
 
     /** The account tasks are served from (#130), the calendars' on plMail. */
     val primaryTasksAccount: AccountId?
-        get() = primaryAccounts[Capability.TASKS]?.let(::AccountId)
+        get() = primaryAccounts[Capability.TASKS]?.takeIf { allows("groupware") }?.let(::AccountId)
 
     /**
      * Every account that serves calendars, the primary first (#158).
@@ -134,11 +149,14 @@ data class Session(
             }
 
     private fun accountsWith(capability: String): List<AccountId> {
+        // Calendars, tasks and address books are one feature to an administrator.
+        if (!allows("groupware")) return emptyList()
+
         val declaring =
             accounts.filterValues { capability in it.accountCapabilities }.keys.map(::AccountId)
         val primary = primaryAccounts[capability]?.let(::AccountId)
 
-        return (listOfNotNull(primary) + declaring).distinct()
+        return (listOfNotNull(primary) + declaring).distinct().filterNot(::isHidden)
     }
 
     /**
@@ -198,7 +216,7 @@ data class Session(
 
     /** Whether this server exposes calendars at all. */
     val supportsCalendars: Boolean
-        get() = Capability.CALENDARS in capabilities
+        get() = Capability.CALENDARS in capabilities && allows("groupware")
 
     /**
      * What this account will accept on an `EmailSubmission/set`, scheduling included.
@@ -236,7 +254,9 @@ data class Session(
     val primaryContactCardsAccount: AccountId?
         get() =
             primaryAccounts[Capability.IETF_CONTACTS]
-                ?.takeIf { capabilities.containsKey(Capability.IETF_CONTACTS) }
+                ?.takeIf {
+                    capabilities.containsKey(Capability.IETF_CONTACTS) && allows("groupware")
+                }
                 ?.let(::AccountId)
 
     /** The advertised autocomplete limits, or null on an instance without the extension. */
@@ -255,7 +275,10 @@ data class Session(
      * composer offers none and Settings has no Templates screen.
      */
     val templates: TemplatesCapability?
-        get() = capabilities[Capability.TEMPLATES]?.let(TemplatesCapability::from)
+        get() =
+            capabilities[Capability.TEMPLATES]
+                ?.takeIf { allows("templates") }
+                ?.let(TemplatesCapability::from)
 
     /**
      * What the server already knows about how this user wants the app to look.
@@ -283,7 +306,10 @@ data class Session(
      * mail it cannot open as such.
      */
     val keys: KeysCapability?
-        get() = capabilities[Capability.KEYS]?.let(KeysCapability::from)
+        get() =
+            capabilities[Capability.KEYS]
+                ?.takeIf { allows("encryption") }
+                ?.let(KeysCapability::from)
 
     /**
      * The user's pins and their choices about them (#105), or null where pinning is not offered.
@@ -302,7 +328,7 @@ data class Session(
 
     /** Whether the server can save an attachment to the user's connections (#24, pl_mail#936). */
     val hasIntegrations: Boolean
-        get() = Capability.INTEGRATIONS in capabilities
+        get() = Capability.INTEGRATIONS in capabilities && allows("integrations")
 
     /**
      * Where a connection's file previews are (#182, pl_mail#943): a template with `{integrationId}`
@@ -318,7 +344,7 @@ data class Session(
      * feature switched off is absent from it, so an empty one offers nothing.
      */
     val ai: AiCapability?
-        get() = capabilities[Capability.AI]?.let(AiCapability::from)
+        get() = capabilities[Capability.AI]?.takeIf { allows("ai") }?.let(AiCapability::from)
 
     /** Whether the server keeps the list of senders whose images load (#57, pl_mail#934). */
     val hasTrustedImageSenders: Boolean

@@ -346,4 +346,8 @@
     <string name="reaction_too_late">Trop tard : la réaction est déjà partie.</string>
     <string name="reaction_undo_failed">Impossible d’annuler la réaction.</string>
     <string name="reaction_failed">La réaction n’a pas été envoyée.</string>
+    <string name="sidebar_shared_mailboxes">Boîtes partagées</string>
+    <string name="shared_mailbox_revoked">Vous n’avez plus accès à %1$s.</string>
+    <string name="action_not_allowed">Vous pouvez lire les messages de %1$s, mais pas les ranger.</string>
+    <string name="action_not_allowed_read">Vous pouvez seulement lire les messages de %1$s.</string>
 </resources>

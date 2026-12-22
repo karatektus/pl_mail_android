@@ -1,12 +1,14 @@
 package de.plmail.core.data
 
 import androidx.room.withTransaction
+import de.plmail.core.database.AccountEntity
 import de.plmail.core.database.PlMailDatabase
 import de.plmail.core.database.StoreKey
 import de.plmail.core.database.UnifiedInboxEntity
 import de.plmail.core.datastore.CredentialStore
 import de.plmail.jmap.client.JmapClient
 import de.plmail.jmap.mail.UnifiedInbox
+import de.plmail.jmap.methods.SharedMailboxGet
 import de.plmail.jmap.methods.UnifiedInboxGet
 import de.plmail.jmap.protocol.Capability
 import de.plmail.jmap.protocol.RequestBuilder
@@ -33,6 +35,8 @@ data class MailInbox(
     val icon: String,
     val isOther: Boolean,
     val accountKeys: Set<String>,
+    /** A mailbox shared with the person, an inbox of its own (#193). */
+    val isShared: Boolean = false,
 )
 
 /**
@@ -97,12 +101,14 @@ constructor(
         combine(database.unifiedInboxes().observeAll(), database.accounts().observeAll()) {
                 rows,
                 accounts ->
-                val known = accounts.groupBy({ it.serverId }, { it.uid })
+                val known = accounts.groupBy { it.serverId }
 
                 rows
                     .filter { it.serverId in known }
-                    .map { it.toMailInbox(known.getValue(it.serverId).toSet()) }
+                    .map { it.toMailInbox(known.getValue(it.serverId)) }
                     .filterNot { it.isOther && it.accountKeys.isEmpty() }
+                    // After the person's own, one per shared mailbox.
+                    .plus(accounts.filter { it.isShared }.map { it.asInbox() })
             }
             .distinctUntilChanged()
 
@@ -134,10 +140,17 @@ constructor(
 
     /** The accounts one inbox lists, or null when no such inbox is cached. */
     suspend fun accountsOf(server: String, inboxId: String): Set<String>? {
-        val known = database.accounts().all().filter { it.serverId == server }.map { it.uid }
+        val known = database.accounts().all().filter { it.serverId == server }
+
+        known
+            .firstOrNull { it.isShared && it.sharedInboxId == inboxId }
+            ?.let {
+                return setOf(it.uid)
+            }
+
         val row = database.unifiedInboxes().byId(server, inboxId) ?: return null
 
-        return row.toMailInbox(known.toSet()).accountKeys
+        return row.toMailInbox(known).accountKeys
     }
 
     /** Reads the inboxes again, as a push naming `UnifiedInbox` asks. */
@@ -170,6 +183,33 @@ constructor(
         val answer = runCatching { client.send(request).resultOrNull(get) }.getOrNull() ?: return
 
         store(server, answer.list)
+        fetchPlaces(client, server, session)
+    }
+
+    /** Which of the person's inboxes also lists each shared mailbox (#193). */
+    private suspend fun fetchPlaces(client: JmapClient, server: String, session: Session) {
+        if (session.mailAccountIds.none { session.sharedMailbox(it) != null }) return
+
+        val request = RequestBuilder(using = Capability.USING_SHARED_MAILBOXES)
+        val get = request.add(SharedMailboxGet())
+        val answer = runCatching { client.send(request).resultOrNull(get) }.getOrNull() ?: return
+        val places = answer.list.associate { StoreKey.account(server, it.id) to it.unifiedInboxId }
+
+        database.withTransaction {
+            database
+                .accounts()
+                .all()
+                .filter { it.isShared && it.uid in places }
+                .filter { it.combinedInboxId != places[it.uid] }
+                .forEach { account ->
+                    database.accounts().setCombinedInbox(account.uid, places[account.uid])
+
+                    // Paged over other accounts than they now list, as in [store].
+                    listOfNotNull(account.combinedInboxId, places[account.uid]).forEach {
+                        database.feed().clearFeedsStartingWith("$INBOX_SCOPE_PREFIX$it/")
+                    }
+                }
+        }
     }
 
     /**
@@ -210,7 +250,21 @@ private fun UnifiedInbox.toEntity(server: String): UnifiedInboxEntity =
         accountKeys = accountIds.joinToString(",") { StoreKey.account(server, it) },
     )
 
-private fun UnifiedInboxEntity.toMailInbox(known: Set<String>): MailInbox =
+/** A shared mailbox's own inbox. Not the account's uid, which holds the slashes of its server. */
+private val AccountEntity.sharedInboxId: String
+    get() = "shared-$accountId"
+
+private fun AccountEntity.asInbox(): MailInbox =
+    MailInbox(
+        id = sharedInboxId,
+        name = name,
+        icon = "users",
+        isOther = false,
+        accountKeys = setOf(uid),
+        isShared = true,
+    )
+
+private fun UnifiedInboxEntity.toMailInbox(known: List<AccountEntity>): MailInbox =
     MailInbox(
         id = inboxId,
         name = name,
@@ -219,6 +273,7 @@ private fun UnifiedInboxEntity.toMailInbox(known: Set<String>): MailInbox =
         accountKeys =
             accountKeys
                 .split(",")
-                .filter { it.isNotBlank() && it in known }
+                .filter { key -> known.any { it.uid == key } }
+                .plus(known.filter { it.isShared && it.combinedInboxId == inboxId }.map { it.uid })
                 .toCollection(LinkedHashSet()),
     )

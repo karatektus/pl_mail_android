@@ -15,11 +15,16 @@ import de.plmail.jmap.mail.Identity
 import de.plmail.jmap.mail.MailThread
 import de.plmail.jmap.mail.Mailbox
 import de.plmail.jmap.mail.isShownInBody
+import de.plmail.jmap.protocol.AccountId
 import de.plmail.jmap.protocol.Session
 import de.plmail.jmap.protocol.ThreadId
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * The cache, written to and read from.
@@ -31,6 +36,15 @@ import kotlinx.coroutines.flow.Flow
  */
 @Singleton
 class MailRepository @Inject constructor(private val database: PlMailDatabase) {
+
+    private val _revoked = MutableStateFlow<List<String>>(emptyList())
+
+    /**
+     * Shared mailboxes this person can no longer open, by name, until they have been told (#193).
+     */
+    val revoked: StateFlow<List<String>> = _revoked.asStateFlow()
+
+    fun revocationSeen(name: String) = _revoked.update { it - name }
 
     fun observeAccounts(): Flow<List<AccountEntity>> = database.accounts().observeAll()
 
@@ -60,8 +74,12 @@ class MailRepository @Inject constructor(private val database: PlMailDatabase) {
                     ?.toEntity(server, id.value, sortIndex = index)
                     // A user-level answer, written onto every account so each path
                     // that has an account in hand has it too.
+                    ?.withRights(session.sharedMailbox(id), session)
                     ?.copy(
-                        wantsInboxTabs = session.wantsInboxTabs,
+                        // The tabs are the person's own mail, divided. A shared mailbox has none
+                        // and is read as one list.
+                        wantsInboxTabs =
+                            session.wantsInboxTabs && session.sharedMailbox(id) == null,
                         conversationView = session.conversationView,
                         labelsByAccount = session.labelsByAccount,
                     )
@@ -83,12 +101,19 @@ class MailRepository @Inject constructor(private val database: PlMailDatabase) {
                                 threadState = it.threadState,
                                 mailboxState = it.mailboxState,
                                 inboxTabState = it.inboxTabState,
+                                combinedInboxId = it.combinedInboxId,
                                 lastSyncedAt = it.lastSyncedAt,
                                 lastSyncError = it.lastSyncError,
                             )
                         } ?: fresh
                     }
                 )
+
+            // Gone from the Session, not merely put away: somebody took the share back.
+            existing.values
+                .filter { it.isShared && it.serverId == server }
+                .filter { session.account(AccountId(it.accountId)) == null }
+                .forEach { gone -> _revoked.update { it + gone.name } }
 
             database.accounts().deleteMissing(accounts.map { it.uid })
 

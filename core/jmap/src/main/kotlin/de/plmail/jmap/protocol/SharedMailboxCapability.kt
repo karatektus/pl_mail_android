@@ -26,7 +26,17 @@ data class SharedMailboxCapability(
     val mail: String? = null,
     /** Manage: everything, including signing the mailbox in again (pl_mail#1093). */
     val manage: Boolean = false,
+    /** Mark read and star. */
+    val mayFlag: Boolean = false,
+    val mayDraft: Boolean = false,
+    val maySend: Boolean = false,
+    /** `none`, `draft`, `on_behalf` or `as`. */
+    val send: String? = null,
 ) {
+    /** Archive, delete, move, label. */
+    val mayOrganize: Boolean
+        get() = manage || mail == "organize"
+
     /** The mailbox's owner, as the server names them. [name] is never blank. */
     data class Owner(val id: String, val name: String, val email: String)
 
@@ -55,6 +65,10 @@ data class SharedMailboxCapability(
                 owner = (json["owner"] as? JsonObject)?.let(::owner),
                 mail = json["mail"]?.text(),
                 manage = json["manage"]?.flag() ?: false,
+                mayFlag = json["mayFlag"]?.flag() ?: false,
+                mayDraft = json["mayDraft"]?.flag() ?: false,
+                maySend = json["maySend"]?.flag() ?: false,
+                send = json["send"]?.text(),
             )
 
         /** An owner with neither a name nor an address is no owner to show. */

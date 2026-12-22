@@ -5,6 +5,8 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
+import de.plmail.core.database.AccountEntity
+import de.plmail.core.database.IdentityEntity
 import de.plmail.core.database.PlMailDatabase
 import de.plmail.core.database.StoreKey
 import de.plmail.core.datastore.CredentialStore
@@ -98,32 +100,7 @@ constructor(
      * filled in. [refreshIdentities] keeps it current.
      */
     fun identities(): Flow<List<SendIdentity>> =
-        combine(database.identities().observeAll(), accounts.ordered) { identities, ordered ->
-            val byKey = ordered.associateBy { it.uid }
-
-            // Grouped by account in the user's own order rather than left in
-            // the identity table's, which is the *server's*. The composer opens
-            // on the first entry, so this is what decides which mailbox a new
-            // message is written from — and somebody who has put their personal
-            // account at the top of the settings screen has already answered
-            // that question.
-            identities
-                .mapNotNull { identity ->
-                    val account = byKey[identity.accountKey] ?: return@mapNotNull null
-
-                    SendIdentity(
-                        accountKey = identity.accountKey,
-                        accountName = account.name,
-                        identityId = identity.identityId,
-                        name = identity.name,
-                        email = identity.email,
-                        htmlSignature = identity.htmlSignature,
-                        bcc = identity.bcc.split(',').filter { it.isNotBlank() },
-                        replyHtmlSignature = identity.replyHtmlSignature,
-                    )
-                }
-                .sortedBy { ordered.indexOfFirst { account -> account.uid == it.accountKey } }
-        }
+        combine(database.identities().observeAll(), accounts.ordered, ::senders)
 
     /**
      * The same list, resolved once, for a caller with no screen to keep up to date.
@@ -1510,3 +1487,42 @@ internal fun List<EmailAddress>.addressesOnly(): Set<String> = mapNotNull {
     it.email?.trim()?.lowercase()?.takeIf(String::isNotEmpty)
 }
     .toSet()
+
+/** The addresses the person may write from, the one a new message opens with first. */
+internal fun senders(
+    identities: List<IdentityEntity>,
+    ordered: List<AccountEntity>,
+): List<SendIdentity> {
+    val byKey = ordered.associateBy { it.uid }
+
+    // Grouped by account in the user's own order rather than left in
+    // the identity table's, which is the *server's*. The composer opens
+    // on the first entry, so this is what decides which mailbox a new
+    // message is written from — and somebody who has put their personal
+    // account at the top of the settings screen has already answered
+    // that question.
+    return identities
+        .mapNotNull { identity ->
+            val account =
+                byKey[identity.accountKey]?.takeIf { it.mayDraft } ?: return@mapNotNull null
+
+            SendIdentity(
+                accountKey = identity.accountKey,
+                accountName = account.name,
+                identityId = identity.identityId,
+                name = identity.name,
+                email = identity.email,
+                htmlSignature = identity.htmlSignature,
+                bcc = identity.bcc.split(',').filter { it.isNotBlank() },
+                replyHtmlSignature = identity.replyHtmlSignature,
+                sharedAs = SharedAs.of(account),
+            )
+        }
+        // One's own first: a new message is never started from a shared mailbox by itself.
+        .sortedWith(
+            compareBy(
+                { it.sharedAs != null },
+                { ordered.indexOfFirst { account -> account.uid == it.accountKey } },
+            )
+        )
+}

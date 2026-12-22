@@ -313,4 +313,9 @@
     <string name="compose_other_address">Another address</string>
     <string name="compose_other_address_at">Another address at %1$s</string>
     <string name="compose_other_address_use">Use</string>
+    <string name="compose_shared_mailboxes">Shared mailboxes</string>
+    <string name="compose_shared_send_as">Sent as the mailbox</string>
+    <string name="compose_shared_on_behalf">Sent on its behalf, with your name</string>
+    <string name="compose_shared_draft_only">Drafts only</string>
+    <string name="compose_error_draft_only">You can write drafts in %1$s, but not send them. The draft stays there for somebody who can.</string>
 </resources>

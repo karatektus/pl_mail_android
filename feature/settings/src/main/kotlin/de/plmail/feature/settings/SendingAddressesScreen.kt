@@ -122,6 +122,7 @@ fun SendingAddressesScreen(
 
     val addresses by viewModel.list.collectAsStateWithLifecycle()
     val write by viewModel.write.collectAsStateWithLifecycle()
+    val maySign by viewModel.maySign.collectAsStateWithLifecycle()
     var page by remember { mutableStateOf<AddressPage>(AddressPage.List) }
     val snackbars = remember { SnackbarHostState() }
 
@@ -157,6 +158,7 @@ fun SendingAddressesScreen(
                 accountName = accountName,
                 suggestedName = addresses.firstOrNull { it.name.isNotBlank() }?.name.orEmpty(),
                 isSaving = isSaving,
+                maySign = maySign,
                 snackbars = snackbars,
                 onSave = { email, name, signature -> viewModel.add(email, name, signature) },
                 onClose = close,
@@ -168,6 +170,7 @@ fun SendingAddressesScreen(
                     address = editing,
                     accountColor = accountColor,
                     isSaving = isSaving,
+                    maySign = maySign,
                     snackbars = snackbars,
                     onSave = { name, signature, bcc ->
                         viewModel.save(editing, name, signature, bcc)
@@ -474,6 +477,8 @@ internal fun AddressEditPage(
     onSave: (name: String, htmlSignature: String?, bcc: BccEdit?) -> Unit,
     onRemove: () -> Unit,
     onBack: () -> Unit,
+    /** False where the organisation sets the signature (#193). */
+    maySign: Boolean = true,
 ) {
     var name by rememberSaveable { mutableStateOf(address.name) }
     var choice by rememberSaveable { mutableStateOf(BccChoice.of(address)) }
@@ -560,7 +565,15 @@ internal fun AddressEditPage(
             )
         }
 
-        Field(stringResource(R.string.addresses_signature)) { SignatureEditor(signature, it) }
+        if (maySign) {
+            Field(stringResource(R.string.addresses_signature)) { SignatureEditor(signature, it) }
+        } else {
+            Text(
+                text = stringResource(R.string.addresses_signature_managed),
+                style = MaterialTheme.typography.bodyMedium,
+                color = PlMailTheme.colors.inkMuted,
+            )
+        }
 
         // Editable where the server says whether it is the account's (#931); shown only
         // elsewhere.
@@ -828,6 +841,7 @@ internal fun AddressAddPage(
     onSave: (email: String, name: String, htmlSignature: String) -> Unit,
     onClose: () -> Unit,
     startWithSignature: Boolean = false,
+    maySign: Boolean = true,
 ) {
     var email by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf(suggestedName) }
@@ -881,7 +895,9 @@ internal fun AddressAddPage(
             )
         }
 
-        if (isSigning) {
+        if (!maySign) {
+            // The organisation's, which every address of the person's gets.
+        } else if (isSigning) {
             Field(stringResource(R.string.addresses_signature)) { SignatureEditor(signature, it) }
         } else {
             Row(
