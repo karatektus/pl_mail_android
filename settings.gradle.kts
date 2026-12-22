@@ -76,3 +76,5 @@ include(":feature:calendar")
 include(":feature:contacts")
 
 include(":feature:tasks")
+
+include(":feature:widget")

@@ -302,6 +302,19 @@
           would be a second copy that can be wrong.
         -->
         <!--
+          The list a mail widget shows. Exported, because the launcher is who
+          opens it; it reads nothing but the widget's id from the intent.
+        -->
+        <activity
+            android:name=".WidgetSettingsActivity"
+            android:exported="true"
+            android:theme="@style/Theme.PlMail">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <!--
           adjustResize here too, for the reason MainActivity's note gives. The
           calendar app has an event editor with text fields in it, so it is the
           same window that would otherwise be panned — and two activities onto

@@ -3,6 +3,7 @@ package de.plmail.notifications
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import androidx.core.net.toUri
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -12,6 +13,7 @@ import de.plmail.CalendarActivity
 import de.plmail.MainActivity
 import de.plmail.TasksActivity
 import de.plmail.core.notifications.MailDestinations
+import de.plmail.feature.widget.WidgetDestinations
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -25,7 +27,8 @@ import javax.inject.Singleton
 @Singleton
 class AppMailDestinations
 @Inject
-constructor(@param:ApplicationContext private val context: Context) : MailDestinations {
+constructor(@param:ApplicationContext private val context: Context) :
+    MailDestinations, WidgetDestinations {
 
     override fun openConversation(accountKey: String, threadId: String): PendingIntent =
         activity(ACTION_OPEN_CONVERSATION, accountKey, threadId, "open#$accountKey#$threadId")
@@ -75,6 +78,20 @@ constructor(@param:ApplicationContext private val context: Context) : MailDestin
     fun conversationIntent(accountKey: String, threadId: String): Intent =
         intent(ACTION_OPEN_CONVERSATION, accountKey, threadId)
 
+    override fun conversation(accountKey: String, threadId: String): Intent =
+        conversationIntent(accountKey, threadId)
+
+    override fun mail(): Intent =
+        Intent(context, MainActivity::class.java).apply {
+            action = Intent.ACTION_MAIN
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+    /** An empty `mailto:`, which the activity already answers with the composer. */
+    override fun compose(): Intent =
+        Intent(Intent.ACTION_SENDTO, "mailto:".toUri(), context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+
     private fun intent(action: String, accountKey: String, objectId: String): Intent =
         Intent(context, MainActivity::class.java).apply {
             this.action = action
@@ -113,6 +130,8 @@ constructor(@param:ApplicationContext private val context: Context) : MailDestin
 abstract class NotificationDestinationsModule {
 
     @Binds @Singleton abstract fun destinations(real: AppMailDestinations): MailDestinations
+
+    @Binds @Singleton abstract fun widgetDestinations(real: AppMailDestinations): WidgetDestinations
 }
 
 /** What a notification asked for, once the activity has read its intent. */
