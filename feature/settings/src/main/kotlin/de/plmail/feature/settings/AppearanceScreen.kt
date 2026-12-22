@@ -7,9 +7,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -39,6 +42,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -245,6 +249,7 @@ internal fun LanguageSection(
             chosen = chosen,
             label = { stringResource(it.label()) },
             onChoose = onChoose,
+            perRow = 3,
         )
 
         Text(
@@ -372,41 +377,56 @@ internal fun <T> Choices(
     chosen: T?,
     label: @Composable (T) -> String,
     onChoose: (T) -> Unit,
+    /** Where the options are too many for one line, how many stand on each. */
+    perRow: Int = options.size,
 ) {
     val theme = PlMailTheme.values
 
-    Row(
+    Column(
         modifier = Modifier.fillMaxWidth().selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(theme.spacing.tiny),
+        verticalArrangement = Arrangement.spacedBy(theme.spacing.tiny),
     ) {
-        options.forEach { option ->
-            val isChosen = option == chosen
-            val text = label(option)
-
-            Box(
-                modifier =
-                    Modifier.weight(1f)
-                        .clip(RoundedCornerShape(theme.radii.control))
-                        .clickable(role = Role.RadioButton, onClick = { onChoose(option) })
-                        .background(if (isChosen) theme.colors.accentSoft else theme.colors.surface)
-                        .border(
-                            width = theme.spacing.hair,
-                            color = if (isChosen) theme.colors.accent else theme.colors.line,
-                            shape = RoundedCornerShape(theme.radii.control),
-                        )
-                        // A control the user taps, so it clears the touch
-                        // target whatever the density scale did to the padding
-                        // around it.
-                        .heightIn(min = theme.spacing.touchTarget)
-                        .padding(theme.spacing.small),
-                contentAlignment = Alignment.Center,
+        options.chunked(perRow).forEach { row ->
+            Row(
+                // As tall as the one that wraps, all of them.
+                modifier = Modifier.height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(theme.spacing.tiny),
             ) {
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (isChosen) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (isChosen) theme.colors.accent else theme.colors.inkSoft,
-                )
+                row.forEach { option ->
+                    val isChosen = option == chosen
+                    val text = label(option)
+
+                    Box(
+                        modifier =
+                            Modifier.weight(1f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(theme.radii.control))
+                                .clickable(role = Role.RadioButton, onClick = { onChoose(option) })
+                                .background(
+                                    if (isChosen) theme.colors.accentSoft else theme.colors.surface
+                                )
+                                .border(
+                                    width = theme.spacing.hair,
+                                    color =
+                                        if (isChosen) theme.colors.accent else theme.colors.line,
+                                    shape = RoundedCornerShape(theme.radii.control),
+                                )
+                                // A control the user taps, so it clears the touch
+                                // target whatever the density scale did to the padding
+                                // around it.
+                                .heightIn(min = theme.spacing.touchTarget)
+                                .padding(theme.spacing.small),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = text,
+                            textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (isChosen) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (isChosen) theme.colors.accent else theme.colors.inkSoft,
+                        )
+                    }
+                }
             }
         }
     }
@@ -469,10 +489,10 @@ internal fun Toggle(
 }
 
 /**
- * The language names, and why two of the three are the same word in both translations.
+ * The language names, and why they are the same word in every translation.
  *
  * "English" and "Deutsch" are endonyms — each language's name for itself — so they are identical in
- * `values/` and `values-de/` on purpose rather than by omission. Somebody hunting for their own
+ * every `values` directory on purpose rather than by omission. Somebody hunting for their own
  * language in a list they cannot currently read is looking for the word *they* use for it, which is
  * exactly the case a language picker has to serve; translating them would put "Německy" in front of
  * the one person who most needs to recognise "Deutsch".
@@ -483,6 +503,8 @@ private fun AppLanguage.label(): Int =
         AppLanguage.ENGLISH -> R.string.language_english
         AppLanguage.GERMAN -> R.string.language_german
         AppLanguage.FRENCH -> R.string.language_french
+        AppLanguage.DUTCH -> R.string.language_dutch
+        AppLanguage.KOREAN -> R.string.language_korean
     }
 
 private fun PlMailLayout.label(): Int =

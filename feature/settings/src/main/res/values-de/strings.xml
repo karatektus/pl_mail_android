@@ -89,6 +89,8 @@
     <string name="language_english">English</string>
     <string name="language_german">Deutsch</string>
     <string name="language_french">Français</string>
+    <string name="language_dutch">Nederlands</string>
+    <string name="language_korean">한국어</string>
     <string name="appearance_language_body">Die Sprache, in der plMail auf diesem Telefon geschrieben ist. Die Einstellung gilt nur für dieses Gerät — sie wird nie an dein Konto gesendet und erreicht weder deinen Browser noch deine anderen Geräte.</string>
     <string name="appearance_language_system">Das ist dieselbe Einstellung wie die von Android unter Einstellungen → Apps → plMail → Sprache. Eine Änderung an einer der beiden Stellen ändert beide.</string>
 

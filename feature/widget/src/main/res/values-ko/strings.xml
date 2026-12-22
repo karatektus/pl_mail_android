@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">메일</string>
+    <string name="widget_description">선택한 받은편지함이나 라벨의 최신 메일</string>
+    <string name="widget_title_unread">%1$s · %2$d</string>
+    <string name="widget_compose">메일 쓰기</string>
+    <string name="widget_choose">표시할 항목</string>
+    <string name="widget_empty">항목이 없습니다</string>
+    <string name="widget_not_connected">탭하여 plMail을 서버에 연결하세요</string>
+    <string name="widget_unread">읽지 않음</string>
+    <string name="widget_inbox">받은편지함</string>
+    <string name="widget_drafts">임시보관함</string>
+    <string name="widget_sent">보낸편지함</string>
+    <string name="widget_trash">휴지통</string>
+    <string name="widget_junk">스팸함</string>
+    <string name="widget_archive">보관</string>
+    <string name="widget_snoozed">다시 알림</string>
+    <string name="widget_flagged">별표편지함</string>
+    <string name="widget_other">기타</string>
+</resources>

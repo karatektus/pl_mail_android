@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="no_subject">(geen onderwerp)</string>
+    <string name="no_sender">(onbekende afzender)</string>
+    <string name="a11y_unread">Ongelezen</string>
+    <string name="thread_new_badge">Nieuw</string>
+    <string name="a11y_new">Net binnen</string>
+    <string name="row_draft">Concept</string>
+    <string name="a11y_has_draft">Bevat een concept dat je nog niet hebt verzonden</string>
+    <string name="a11y_encrypted">end-to-end versleuteld</string>
+    <string name="a11y_has_attachment">heeft bijlage</string>
+    <string name="a11y_starred">met ster</string>
+    <plurals name="a11y_message_count">
+        <item quantity="one">%1$d bericht</item>
+        <item quantity="other">%1$d berichten</item>
+    </plurals>
+    <string name="a11y_labelled">met label %1$s</string>
+    <plurals name="a11y_more_labels">
+        <item quantity="one">en nog %1$d</item>
+        <item quantity="other">en nog %1$d</item>
+    </plurals>
+    <string name="a11y_separator">,</string>
+    <string name="a11y_pinned">vastgezet</string>
+</resources>

@@ -22,10 +22,12 @@ class AppLanguageTest {
     }
 
     @Test
-    fun `the three languages the app ships`() {
+    fun `the languages the app ships`() {
         assertEquals(AppLanguage.ENGLISH, AppLanguage.of("en"))
         assertEquals(AppLanguage.GERMAN, AppLanguage.of("de"))
         assertEquals(AppLanguage.FRENCH, AppLanguage.of("fr"))
+        assertEquals(AppLanguage.DUTCH, AppLanguage.of("nl"))
+        assertEquals(AppLanguage.KOREAN, AppLanguage.of("ko"))
     }
 
     /**
@@ -41,6 +43,8 @@ class AppLanguageTest {
         assertEquals(AppLanguage.GERMAN, AppLanguage.of("de-AT"))
         assertEquals(AppLanguage.ENGLISH, AppLanguage.of("en-GB"))
         assertEquals(AppLanguage.FRENCH, AppLanguage.of("fr-CA"))
+        assertEquals(AppLanguage.DUTCH, AppLanguage.of("nl-BE"))
+        assertEquals(AppLanguage.KOREAN, AppLanguage.of("ko-KR"))
     }
 
     /**
@@ -88,5 +92,7 @@ class AppLanguageTest {
         assertEquals("en", AppLanguage.ENGLISH.tag)
         assertEquals("de", AppLanguage.GERMAN.tag)
         assertEquals("fr", AppLanguage.FRENCH.tag)
+        assertEquals("nl", AppLanguage.DUTCH.tag)
+        assertEquals("ko", AppLanguage.KOREAN.tag)
     }
 }

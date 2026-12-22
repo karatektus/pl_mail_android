@@ -72,7 +72,7 @@ class LanguageScreenshotTest {
      */
     @Test
     fun withoutASystemEntry() {
-        capture("language-no-system-entry", height = 190.dp) {
+        capture("language-no-system-entry", height = 245.dp) {
             LanguageSection(chosen = AppLanguage.ENGLISH, hasSystemEntry = false, onChoose = {})
         }
     }
@@ -100,7 +100,7 @@ class LanguageScreenshotTest {
     private fun capture(
         name: String,
         width: Dp = 411.dp,
-        height: Dp = 270.dp,
+        height: Dp = 325.dp,
         content: @Composable () -> Unit,
     ) {
         val scheme = mutableStateOf(PlMailThemeChoice.LIGHT)
@@ -110,7 +110,7 @@ class LanguageScreenshotTest {
                 Surface(modifier = Modifier.width(width).height(height)) {
                     // The screen's own gutter, so the row is measured against
                     // the width it actually gets rather than the full display.
-                    // A three-option row is exactly where a label first wraps.
+                    // A row of three is exactly where a label first wraps.
                     Box(modifier = Modifier.padding(PlMailTheme.spacing.gutter)) { content() }
                 }
             }

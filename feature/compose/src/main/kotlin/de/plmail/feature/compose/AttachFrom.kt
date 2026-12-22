@@ -889,8 +889,14 @@ internal fun byDay(
     locale: Locale,
     today: LocalDate = LocalDate.now(),
 ): List<Pair<String?, List<IntegrationEntry>>> {
-    val thisYear = DateTimeFormatter.ofPattern("EEE, d MMM", locale)
-    val otherYear = DateTimeFormatter.ofPattern("EEE, d MMM yyyy", locale)
+    val isKorean = locale.language == "ko"
+    val thisYear =
+        DateTimeFormatter.ofPattern(if (isKorean) "M월 d일 (EEE)" else "EEE, d MMM", locale)
+    val otherYear =
+        DateTimeFormatter.ofPattern(
+            if (isKorean) "yyyy년 M월 d일 (EEE)" else "EEE, d MMM yyyy",
+            locale,
+        )
     val groups = mutableListOf<Pair<String?, MutableList<IntegrationEntry>>>()
 
     photos.forEach { photo ->
@@ -916,8 +922,10 @@ private const val PEOPLE = "people"
 internal fun monthName(bucket: TimelineBucket, locale: Locale): String =
     bucket.month
         ?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
-        ?.let { DateTimeFormatter.ofPattern("LLLL yyyy", locale).format(it) }
-        ?: bucket.title.ifBlank { bucket.label }
+        ?.let {
+            val pattern = if (locale.language == "ko") "yyyy년 M월" else "LLLL yyyy"
+            DateTimeFormatter.ofPattern(pattern, locale).format(it)
+        } ?: bucket.title.ifBlank { bucket.label }
 
 /** "820 KB", "1.4 MB": the size as the attachment list shows it. */
 internal fun humanSize(bytes: Long): String =

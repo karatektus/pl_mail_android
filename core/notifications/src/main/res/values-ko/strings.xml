@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_group_accounts">계정</string>
+    <string name="channel_description">이 계정으로 온 새 메일 중 알림을 켠 라벨의 메일입니다.</string>
+    <string name="notification_you">나</string>
+    <string name="no_subject">(제목 없음)</string>
+    <string name="encrypted_message">암호화된 메일</string>
+    <string name="action_archive">보관</string>
+    <string name="action_mark_read">읽음으로 표시</string>
+    <string name="action_trash">삭제</string>
+    <string name="action_star">별표 표시</string>
+    <string name="action_reply">답장</string>
+    <string name="action_try_again">다시 시도</string>
+    <string name="reply_hint">답장 내용</string>
+    <string name="reply_sending">보내는 중…</string>
+    <string name="reply_not_sent">답장을 보내지 못했습니다</string>
+    <string name="reply_failed_offline">서버에 연결할 수 없었습니다. 답장은 여기에 그대로 있습니다.</string>
+    <string name="reply_failed_unanswerable">알림에서 이 메일에 답장할 수 없습니다. plMail을 열어 답장하세요.</string>
+    <string name="reply_failed_refused">서버가 답장을 받아들이지 않았습니다. plMail을 열어 보내세요.</string>
+    <plurals name="new_messages">
+        <item quantity="other">새 메일 %1$d개</item>
+    </plurals>
+    <plurals name="and_more">
+        <item quantity="other">외 %1$d개</item>
+    </plurals>
+    <string name="channel_reminders">알림</string>
+    <string name="channel_reminders_description">일정에 설정한 시각에 표시되는 캘린더 알림입니다.</string>
+    <string name="channel_server_updates">서버 업데이트</string>
+    <string name="channel_server_updates_description">관리 중인 서버에 설치할 수 있는 새 plMail 버전이 있습니다.</string>
+</resources>

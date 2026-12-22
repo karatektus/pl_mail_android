@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_group_accounts">Accounts</string>
+    <string name="channel_description">Nieuwe mail van dit account, voor de labels die je hebt ingeschakeld.</string>
+    <string name="notification_you">Jij</string>
+    <string name="no_subject">(geen onderwerp)</string>
+    <string name="encrypted_message">Versleuteld bericht</string>
+    <string name="action_archive">Archiveren</string>
+    <string name="action_mark_read">Markeren als gelezen</string>
+    <string name="action_trash">Verwijderen</string>
+    <string name="action_star">Ster toevoegen</string>
+    <string name="action_reply">Beantwoorden</string>
+    <string name="action_try_again">Opnieuw proberen</string>
+    <string name="reply_hint">Je antwoord</string>
+    <string name="reply_sending">Verzenden…</string>
+    <string name="reply_not_sent">Antwoord niet verzonden</string>
+    <string name="reply_failed_offline">Er was geen verbinding met je server. Je antwoord staat hier nog.</string>
+    <string name="reply_failed_unanswerable">Dit bericht kon niet vanuit de melding worden beantwoord. Open plMail om te antwoorden.</string>
+    <string name="reply_failed_refused">Je server heeft het antwoord niet geaccepteerd. Open plMail om het te verzenden.</string>
+    <plurals name="new_messages">
+        <item quantity="one">1 nieuw bericht</item>
+        <item quantity="other">%1$d nieuwe berichten</item>
+    </plurals>
+    <plurals name="and_more">
+        <item quantity="one">en nog 1</item>
+        <item quantity="other">en nog %1$d</item>
+    </plurals>
+    <string name="channel_reminders">Herinneringen</string>
+    <string name="channel_reminders_description">Agendaherinneringen, op het tijdstip dat je bij de afspraak hebt ingesteld.</string>
+    <string name="channel_server_updates">Serverupdates</string>
+    <string name="channel_server_updates_description">Er is een nieuwere plMail beschikbaar voor de server die jij beheert.</string>
+</resources>
