@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">E-mails</string>
+    <string name="widget_description">Vos derniers e-mails, d’une boîte de réception ou d’un libellé de votre choix</string>
+    <string name="widget_title_unread">%1$s · %2$d</string>
+    <string name="widget_compose">Écrire</string>
+    <string name="widget_choose">Que faut-il afficher ?</string>
+    <string name="widget_empty">Rien ici</string>
+    <string name="widget_not_connected">Touchez pour connecter plMail à votre serveur</string>
+    <string name="widget_unread">Non lu</string>
+    <string name="widget_inbox">Boîte de réception</string>
+    <string name="widget_drafts">Brouillons</string>
+    <string name="widget_sent">Envoyés</string>
+    <string name="widget_trash">Corbeille</string>
+    <string name="widget_junk">Spam</string>
+    <string name="widget_archive">Archives</string>
+    <string name="widget_snoozed">En attente</string>
+    <string name="widget_flagged">Suivis</string>
+    <string name="widget_other">Autres</string>
+</resources>

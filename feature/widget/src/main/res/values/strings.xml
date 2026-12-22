@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Mail</string>
+    <string name="widget_description">Your newest mail, from an inbox or label you pick</string>
+    <string name="widget_title_unread">%1$s · %2$d</string>
+    <string name="widget_compose">Compose</string>
+    <string name="widget_choose">What to show</string>
+    <string name="widget_empty">Nothing here</string>
+    <string name="widget_not_connected">Tap to connect plMail to your server</string>
+    <string name="widget_unread">Unread</string>
+    <string name="widget_inbox">Inbox</string>
+    <string name="widget_drafts">Drafts</string>
+    <string name="widget_sent">Sent</string>
+    <string name="widget_trash">Trash</string>
+    <string name="widget_junk">Spam</string>
+    <string name="widget_archive">Archive</string>
+    <string name="widget_snoozed">Snoozed</string>
+    <string name="widget_flagged">Starred</string>
+    <string name="widget_other">Other</string>
+</resources>
