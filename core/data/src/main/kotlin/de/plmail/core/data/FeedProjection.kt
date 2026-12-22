@@ -149,11 +149,20 @@ constructor(
         }
 
         if (emailBindings != null) {
-            projectEmails(thread, live, inboxKey, classifies, tabs, wantsTabs, emailBindings)
+            projectEmails(
+                thread,
+                live,
+                inboxKey,
+                binFeed,
+                classifies,
+                tabs,
+                wantsTabs,
+                emailBindings,
+            )
             return
         }
 
-        val targets = targetFeeds(thread, inboxKey, classifies, tabs, wantsTabs)
+        val targets = targetFeeds(thread, inboxKey, binFeed, classifies, tabs, wantsTabs)
 
         live.forEach { (feedId, cursor) ->
             // A unified inbox's own list holds what the list it is a part of
@@ -187,6 +196,7 @@ constructor(
         thread: ThreadEntity,
         live: List<Pair<String, FeedCursorEntity?>>,
         inboxKey: String?,
+        binFeed: String?,
         classifies: Boolean,
         tabs: Set<String>?,
         wantsTabs: Boolean,
@@ -196,9 +206,13 @@ constructor(
             val keys =
                 email.mailboxIds.splitIds().mapNotNull { bindings[it] }.distinct().joinToString(",")
             val alone =
-                thread.copy(labelKeys = keys, isInInbox = inboxKey != null && inboxKey in keys)
+                thread.copy(
+                    labelKeys = keys,
+                    isInInbox = inboxKey != null && inboxKey in keys,
+                    isFlagged = email.isFlagged,
+                )
 
-            val targets = targetFeeds(alone, inboxKey, classifies, tabs, wantsTabs)
+            val targets = targetFeeds(alone, inboxKey, binFeed, classifies, tabs, wantsTabs)
             val sortDate = email.receivedAt ?: thread.latestReceivedAt
 
             live.forEach { (feedId, cursor) ->
@@ -225,11 +239,8 @@ constructor(
      * Exhausted is the exception that proves it: a list that has reached the end of its account has
      * no tail left to fall below.
      */
-    private fun isWithinWindow(sortDate: Long, cursor: FeedCursorEntity?): Boolean {
-        val tail = cursor?.lastSortDate ?: return true
-
-        return cursor.isExhausted || sortDate >= tail
-    }
+    private fun isWithinWindow(sortDate: Long, cursor: FeedCursorEntity?): Boolean =
+        cursor.reaches(sortDate)
 
     /**
      * Which lists this conversation belongs in, from what the server said about it.
@@ -263,6 +274,7 @@ constructor(
     private fun targetFeeds(
         thread: ThreadEntity,
         inboxKey: String?,
+        binFeed: String?,
         classifies: Boolean,
         tabs: Set<String>?,
         wantsTabs: Boolean,
@@ -270,6 +282,11 @@ constructor(
         val carried = thread.labelKeys.split(",").filter { it.isNotBlank() }
         // The merged list and the account's own (#108), for each label it carries.
         val feeds = carried.flatMapTo(mutableSetOf()) { labelFeedIds(it, thread.accountKey) }
+
+        // Starred is a flag rather than a label, so nothing it carries says so (#224).
+        if (thread.isListedAsStarred(binFeed?.removePrefix(LABEL_FEED_PREFIX))) {
+            feeds += STARRED.feedId
+        }
 
         if (inboxKey != null && inboxKey in carried) {
             feeds += Feed.UNIFIED_INBOX.id
@@ -304,8 +321,14 @@ constructor(
 
     private companion object {
         const val INBOX_ROLE = "inbox"
-        const val TRASH_ROLE = "trash"
     }
+}
+
+/** Whether a list has been paged down as far as [sortDate]. See `isWithinWindow` above. */
+internal fun FeedCursorEntity?.reaches(sortDate: Long): Boolean {
+    val tail = this?.lastSortDate ?: return true
+
+    return isExhausted || sortDate >= tail
 }
 
 /** One email's row (#106), keyed as [FeedMediator] writes it. */

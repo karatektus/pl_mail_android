@@ -154,7 +154,8 @@
     <string name="templates_duplicate">Duplizieren</string>
     <string name="templates_copy_of">Kopie von %1$s</string>
     <string name="templates_more">Mehr</string>
-    <string name="templates_empty">Noch keine Vorlagen. Eine Vorlage ist eine Nachricht, die du einmal schreibst und einfügst, wann immer du sie brauchst – mit dem Namen des Empfängers, deiner Signatur oder einem Datum ausgefüllt.</string>
+    <string name="templates_empty_title">Noch keine Vorlagen</string>
+    <string name="templates_empty">Eine Vorlage ist eine Nachricht, die du einmal schreibst und einfügst, wann immer du sie brauchst – mit dem Namen des Empfängers, deiner Signatur oder einem Datum ausgefüllt.</string>
     <string name="templates_retry">Erneut versuchen</string>
     <string name="templates_top_level">Oberste Ebene</string>
     <string name="templates_name">Name</string>

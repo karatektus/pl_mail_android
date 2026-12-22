@@ -10,9 +10,13 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -21,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import de.plmail.core.data.ActionTarget
 import de.plmail.core.data.Label
 import de.plmail.core.data.LabelSelection
+import de.plmail.core.designsystem.PlMailLabelColor
 import de.plmail.core.designsystem.PlMailTheme
 
 /**
@@ -58,7 +64,27 @@ fun LabelSheet(
 ) {
     val sheet = rememberModalBottomSheetState()
     val theme = PlMailTheme.values
-    val custom = remember(labels) { labels.filterNot { it.isSystem } }
+    var query by rememberSaveable { mutableStateOf("") }
+
+    // The ones already on lead, so taking one off needs no looking for. By
+    // what was on when the sheet opened: a row that jumped as it was ticked
+    // would leave the finger on another label.
+    val custom =
+        remember(labels, selection) {
+            labels
+                .filterNot { it.isSystem }
+                .sortedBy {
+                    when (it.key) {
+                        in selection.onAll -> 0
+                        in selection.onSome -> 1
+                        else -> 2
+                    }
+                }
+        }
+    val shown =
+        remember(custom, query) {
+            custom.filter { it.path.contains(query.trim(), ignoreCase = true) }
+        }
 
     // Held locally as well as read from the repository. The tick has to move
     // under the thumb; the reread that confirms it comes back a frame or two
@@ -92,8 +118,31 @@ fun LabelSheet(
                 )
             }
 
+            // As in the move sheet: only once there are enough to lose one in.
+            if (custom.size > FILTER_FROM) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    placeholder = { Text(stringResource(R.string.move_filter)) },
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .padding(horizontal = theme.spacing.gutter)
+                            .padding(bottom = theme.spacing.small),
+                )
+            }
+
+            if (custom.isNotEmpty() && shown.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.move_no_match),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = theme.colors.inkMuted,
+                    modifier = Modifier.padding(horizontal = theme.spacing.gutter),
+                )
+            }
+
             LazyColumn(modifier = Modifier.heightIn(max = SHEET_LIST_MAX)) {
-                items(items = custom, key = { it.key }) { label ->
+                items(items = shown, key = { it.key }) { label ->
                     val state =
                         when {
                             label.key in applied -> ToggleableState.On
@@ -121,6 +170,15 @@ fun LabelSheet(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         TriStateCheckbox(state = state, onClick = null)
+
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.Label,
+                            contentDescription = null,
+                            tint =
+                                PlMailLabelColor.fromWire(label.color)?.let {
+                                    theme.colors.labelColor(it)
+                                } ?: theme.colors.inkMuted,
+                        )
 
                         Text(
                             text = label.displayName(),

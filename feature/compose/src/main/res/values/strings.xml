@@ -221,7 +221,8 @@
     <string name="templates_duplicate">Duplicate</string>
     <string name="templates_copy_of">Copy of %1$s</string>
     <string name="templates_more">More</string>
-    <string name="templates_empty">No templates yet. A template is a message you write once and insert whenever you need it, with the recipient’s name, your signature or a date filled in.</string>
+    <string name="templates_empty_title">No templates yet</string>
+    <string name="templates_empty">A template is a message you write once and insert whenever you need it, with the recipient’s name, your signature or a date filled in.</string>
     <string name="templates_retry">Try again</string>
     <string name="templates_top_level">Top level</string>
     <string name="templates_name">Name</string>

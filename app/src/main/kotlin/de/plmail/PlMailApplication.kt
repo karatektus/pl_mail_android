@@ -17,6 +17,7 @@ import de.plmail.core.data.IntegrationThumbnailFetcher
 import de.plmail.core.data.IntegrationsRepository
 import de.plmail.core.data.SenderPictureFetcher
 import de.plmail.core.data.SenderPictures
+import de.plmail.core.notifications.NotificationTidier
 import javax.inject.Inject
 
 /**
@@ -52,6 +53,8 @@ class PlMailApplication : Application(), SingletonImageLoader.Factory {
     @Inject lateinit var icons: LauncherIconSync
 
     @Inject lateinit var shortcuts: SeparateAppShortcuts
+
+    @Inject lateinit var notifications: NotificationTidier
 
     @Inject lateinit var senderPictures: SenderPictures
 
@@ -105,5 +108,6 @@ class PlMailApplication : Application(), SingletonImageLoader.Factory {
 
         icons.start()
         shortcuts.start()
+        notifications.start()
     }
 }

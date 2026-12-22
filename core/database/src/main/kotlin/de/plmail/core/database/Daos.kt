@@ -8,6 +8,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 @Dao
 interface AccountDao {
@@ -180,6 +181,11 @@ interface ThreadDao {
     @Query("SELECT * FROM threads WHERE uid = :uid") fun observe(uid: String): Flow<ThreadEntity?>
 
     @Upsert suspend fun upsert(threads: List<ThreadEntity>)
+
+    /** Emits whenever any conversation changes. The count is only there to have a query. */
+    @Query("SELECT COUNT(*) FROM threads") fun observeRows(): Flow<Int>
+
+    fun observeChanges(): Flow<Unit> = observeRows().map {}
 
     @Query("UPDATE threads SET isUnread = :unread WHERE uid = :uid")
     suspend fun setUnread(uid: String, unread: Boolean)

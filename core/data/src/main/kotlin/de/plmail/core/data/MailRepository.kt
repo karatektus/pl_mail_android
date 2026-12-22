@@ -539,6 +539,4 @@ private fun isBinned(mailboxIds: Collection<String>, bin: String?, inbox: String
 internal suspend fun MailboxDao.bindingKeys(accountKey: String): Map<String, String> =
     bindingKeyRows(accountKey).associate { it.mailboxId to it.labelKey }
 
-private const val TRASH_ROLE = "trash"
-
 private const val INBOX_ROLE = "inbox"

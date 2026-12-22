@@ -135,7 +135,8 @@
     <string name="templates_duplicate">Dupliquer</string>
     <string name="templates_copy_of">Copie de %1$s</string>
     <string name="templates_more">Plus</string>
-    <string name="templates_empty">Aucun modèle pour l’instant. Un modèle est un message que vous écrivez une fois et insérez chaque fois que vous en avez besoin, avec le nom du destinataire, votre signature ou une date remplis.</string>
+    <string name="templates_empty_title">Aucun modèle pour l’instant</string>
+    <string name="templates_empty">Un modèle est un message que vous écrivez une fois et insérez chaque fois que vous en avez besoin, avec le nom du destinataire, votre signature ou une date remplis.</string>
     <string name="templates_retry">Réessayer</string>
     <string name="templates_top_level">Niveau supérieur</string>
     <string name="templates_name">Nom</string>

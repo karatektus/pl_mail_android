@@ -82,6 +82,43 @@ data class Label(
         get() = account?.let { accountLabelFeedId(key, it) } ?: labelFeedId(key)
 }
 
+/**
+ * Starred as a row of the sidebar (#224).
+ *
+ * A label with no mailbox behind it: starred is a flag on the mail, so there is nothing to bind,
+ * rename or count, and its list is a keyword query. It wears the `flagged` role, which gives it the
+ * star and the app's own word for it.
+ */
+internal val STARRED: Label =
+    Label(
+        key = "starred",
+        name = "Starred",
+        path = "Starred",
+        role = "flagged",
+        color = null,
+        unreadThreads = 0,
+        totalThreads = 0,
+        mayRename = false,
+        mayDelete = false,
+        bindings = emptyList(),
+    )
+
+/**
+ * With [STARRED] under the inbox, where the web has it. A server that keeps a mailbox of its own
+ * for starred mail has the row already, and one read nothing from yet has no rows at all.
+ */
+internal fun List<Label>.withStarred(): List<Label> =
+    if (isEmpty() || any { it.role == STARRED.role }) this
+    else {
+        val (inbox, rest) = partition { it.isInbox }
+
+        inbox + STARRED + rest
+    }
+
+/** Whether a conversation belongs in Starred: outside the bin, as the web's list is. */
+internal fun ThreadEntity.isListedAsStarred(binKey: String?): Boolean =
+    isFlagged && (binKey == null || labelKeys.split(",").none { it == binKey })
+
 /** One label's binding in one account. */
 data class LabelBinding(val accountKey: String, val mailboxId: String)
 
@@ -99,7 +136,11 @@ internal fun MailboxEntity.labelKey(): String = labelId ?: uid
  * conversation out of it, and a second copy of this expression is how a row gets written into one
  * list and removed from another that only looks like it.
  */
-internal fun labelFeedId(key: String): String = "label.$key"
+internal fun labelFeedId(key: String): String = LABEL_FEED_PREFIX + key
+
+internal const val TRASH_ROLE = "trash"
+
+internal const val LABEL_FEED_PREFIX = "label."
 
 /** The list of a label under one account (#108). */
 internal fun accountLabelFeedId(key: String, accountKey: String): String = "label.$key@$accountKey"
@@ -155,12 +196,16 @@ fun List<MailboxEntity>.asLabelsByAccount(
  * the user expressed on the web rather than an oddity to work around — showing it anyway would mean
  * the phone and the web disagree about a list they curated themselves.
  */
-fun List<MailboxEntity>.asLabels(inEmails: Boolean = false): List<Label> {
+fun List<MailboxEntity>.asLabels(
+    inEmails: Boolean = false,
+    /** Labels hidden on the web too: the label sheet lists them, the sidebar does not (#211). */
+    includeHidden: Boolean = false,
+): List<Label> {
     // Built once over *every* row, including the unsubscribed ones, because a
     // visible label may hang under a hidden parent and still needs its path.
     val byUid = associateBy { it.uid }
 
-    return filter { it.isSubscribed && it.role !in HIDDEN_ROLES }
+    return filter { (includeHidden || it.isSubscribed) && it.role !in HIDDEN_ROLES }
         .groupBy { it.labelKey() }
         .map { (key, bindings) ->
             // The first binding by account decides the name and the rights.
