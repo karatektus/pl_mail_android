@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.GlanceId
 import androidx.glance.GlanceTheme
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
@@ -29,6 +30,12 @@ interface WidgetDestinations {
     fun mail(): Intent
 
     fun compose(): Intent
+
+    /** The mail, on the list a [de.plmail.core.data.WidgetPlace.key] names. */
+    fun list(key: String): Intent
+
+    /** The page that picks what this one widget shows. */
+    fun choose(appWidgetId: Int): Intent
 
     fun conversation(accountKey: String, threadId: String): Intent
 }
@@ -64,6 +71,7 @@ class MailWidget : GlanceAppWidget() {
         val repository = entry.mail()
         val stored = getAppWidgetState(context, stateDefinition, id)[PLACE]
         val first = repository.read(stored)
+        val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
 
         provideContent {
             val place = currentState(PLACE)
@@ -71,7 +79,7 @@ class MailWidget : GlanceAppWidget() {
                 remember(place) { repository.changes.map { repository.read(place) } }
                     .collectAsState(first)
 
-            GlanceTheme { WidgetContent(mail, entry.destinations()) }
+            GlanceTheme { WidgetContent(mail, entry.destinations(), appWidgetId) }
         }
     }
 

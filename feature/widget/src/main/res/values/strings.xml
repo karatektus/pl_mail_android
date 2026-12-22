@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_name">Mail</string>
-    <string name="widget_description">Your newest mail, from an inbox or label you pick</string>
-    <string name="widget_title_unread">%1$s · %2$d</string>
+    <string name="widget_description">Your newest mail, from an inbox tab, folder or label you pick</string>
     <string name="widget_compose">Compose</string>
     <string name="widget_choose">What to show</string>
     <string name="widget_empty">Nothing here</string>
@@ -17,4 +16,11 @@
     <string name="widget_snoozed">Snoozed</string>
     <string name="widget_flagged">Starred</string>
     <string name="widget_other">Other</string>
+    <string name="widget_whole_inbox">Whole inbox</string>
+    <string name="widget_labels">Folders and labels</string>
+    <string name="widget_primary">Primary</string>
+    <string name="widget_social">Social</string>
+    <string name="widget_promotions">Promotions</string>
+    <string name="widget_updates">Updates</string>
+    <string name="widget_forums">Forums</string>
 </resources>

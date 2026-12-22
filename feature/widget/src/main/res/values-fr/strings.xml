@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_name">E-mails</string>
-    <string name="widget_description">Vos derniers e-mails, d’une boîte de réception ou d’un libellé de votre choix</string>
-    <string name="widget_title_unread">%1$s · %2$d</string>
+    <string name="widget_description">Vos derniers e-mails, d’un onglet, d’un dossier ou d’un libellé de votre choix</string>
     <string name="widget_compose">Écrire</string>
     <string name="widget_choose">Que faut-il afficher ?</string>
     <string name="widget_empty">Rien ici</string>
@@ -17,4 +16,11 @@
     <string name="widget_snoozed">En attente</string>
     <string name="widget_flagged">Suivis</string>
     <string name="widget_other">Autres</string>
+    <string name="widget_whole_inbox">Boîte de réception entière</string>
+    <string name="widget_labels">Dossiers et libellés</string>
+    <string name="widget_primary">Principal</string>
+    <string name="widget_social">Réseaux sociaux</string>
+    <string name="widget_promotions">Promotions</string>
+    <string name="widget_updates">Mises à jour</string>
+    <string name="widget_forums">Forums</string>
 </resources>

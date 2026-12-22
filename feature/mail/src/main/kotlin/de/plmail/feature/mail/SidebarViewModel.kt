@@ -126,6 +126,16 @@ constructor(
                 initialValue = null,
             )
 
+    /** Each account's own inbox: no row in the drawer, but a list the widget can open. */
+    val accountInboxes: StateFlow<List<Label>> =
+        labels
+            .observeAccountInboxes()
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+                initialValue = emptyList(),
+            )
+
     val sections: StateFlow<SidebarSections> =
         combine(sidebar.sections(this.labels), labels.observeLabelsByAccount()) {
                 sections,

@@ -85,6 +85,9 @@ fun MailPane(
     /** A message's sender in the contacts (#117); null where the server has none. */
     onSenderContact: ((name: String?, address: String) -> Unit)? = null,
     onThreadOpened: () -> Unit = {},
+    /** A list asked for from outside: [view] is it already, and an open reader is in its way. */
+    openList: String? = null,
+    onListOpened: () -> Unit = {},
     viewModel: MailViewModel = hiltViewModel(),
 ) {
     val navigator = rememberListDetailPaneScaffoldNavigator<Nothing>()
@@ -189,6 +192,13 @@ fun MailPane(
             selectedEmail = null
             selectedSubject = null
             selectedUid = null
+        }
+    }
+
+    LaunchedEffect(openList) {
+        if (openList != null) {
+            closeReader()
+            onListOpened()
         }
     }
 

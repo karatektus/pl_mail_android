@@ -25,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidgetManager
@@ -125,37 +127,64 @@ fun WidgetSettingsScreen(
         },
     ) { insets ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(insets)) {
-            items(places, key = { it.key }) { place ->
-                Row(
-                    modifier =
-                        Modifier.fillMaxWidth()
-                            .clickable(role = Role.RadioButton) {
-                                viewModel.choose(appWidgetId, place, onStored)
-                            }
-                            .heightIn(min = 56.dp)
-                            .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(
-                        selected = place.key == (chosen ?: places.first().key),
-                        onClick = null,
-                    )
-                    Column(modifier = Modifier.padding(start = 16.dp)) {
+            places
+                .groupBy { it.heading(context) }
+                .forEach { (heading, group) ->
+                    item(key = "#$heading") {
                         Text(
-                            text = place.title(context),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = PlMailTheme.colors.ink,
+                            text = heading,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = PlMailTheme.colors.inkMuted,
+                            modifier =
+                                Modifier.semantics { heading() }
+                                    .padding(
+                                        start = 16.dp,
+                                        top = 16.dp,
+                                        end = 16.dp,
+                                        bottom = 4.dp,
+                                    ),
                         )
-                        place.account?.let {
-                            Text(
-                                text = it,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = PlMailTheme.colors.inkMuted,
+                    }
+                    items(group, key = { it.key }) { place ->
+                        Row(
+                            modifier =
+                                Modifier.fillMaxWidth()
+                                    .clickable(role = Role.RadioButton) {
+                                        viewModel.choose(appWidgetId, place, onStored)
+                                    }
+                                    .heightIn(min = 56.dp)
+                                    .padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = place.key == (chosen ?: places.first().key),
+                                onClick = null,
                             )
+                            Column(modifier = Modifier.padding(start = 16.dp)) {
+                                Text(
+                                    text = place.tabName(context) ?: place.listName(context),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = PlMailTheme.colors.ink,
+                                )
+                                place.account?.let {
+                                    Text(
+                                        text = it,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = PlMailTheme.colors.inkMuted,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            }
         }
     }
 }
+
+/** What a list is grouped under: the inbox whose tab it is, all of an inbox, or the labels. */
+private fun WidgetPlace.heading(context: Context): String =
+    when {
+        tab != null -> listName(context)
+        role == "inbox" -> context.getString(R.string.widget_whole_inbox)
+        else -> context.getString(R.string.widget_labels)
+    }

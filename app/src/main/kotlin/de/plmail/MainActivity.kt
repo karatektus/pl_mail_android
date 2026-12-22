@@ -277,6 +277,29 @@ private fun PlMailApp(
             ThreadTarget(accountKey = it.accountKey, threadId = it.threadId)
         } ?: searchPick
 
+    val openList = (notification as? NotificationRequest.OpenList)?.key
+
+    // Left for good, whatever screen was open: the flags outlive the request, and settings
+    // came back over the list as soon as the shell had taken it.
+    LaunchedEffect(notification) {
+        if (notification == null || notification is NotificationRequest.Reply) return@LaunchedEffect
+
+        isManagingAccounts = false
+        isManagingEncryption = false
+        isManagingTemplates = false
+        isCalendaring = false
+        isInContacts = false
+        isInTasks = false
+        isAdjustingAppearance = false
+        isSettingGestures = false
+        isReadingPushLog = false
+        isChoosingPush = false
+        isChoosingNotifications = false
+        isDiagnosing = false
+        isInSettings = false
+        isSearching = false
+    }
+
     LaunchedEffect(notification) {
         val reply = notification as? NotificationRequest.Reply ?: return@LaunchedEffect
 
@@ -382,7 +405,7 @@ private fun PlMailApp(
                         // what stops back closing a screen nobody can see.
                         val screen =
                             when {
-                                openThread != null -> Screen.MAIL
+                                openThread != null || openList != null -> Screen.MAIL
                                 isManagingAccounts -> Screen.ACCOUNTS
                                 isManagingEncryption -> Screen.ENCRYPTION
                                 isManagingTemplates -> Screen.TEMPLATES
@@ -566,6 +589,8 @@ private fun PlMailApp(
                                     composing = ComposeRequest.Edit(accountKey, emailId)
                                 },
                                 openThread = openThread,
+                                openList = openList,
+                                onListOpened = onNotificationHandled,
                                 // Both cleared, not just whichever produced this
                                 // target: acknowledging is what stops back-then-
                                 // rotate from reopening the conversation, and a

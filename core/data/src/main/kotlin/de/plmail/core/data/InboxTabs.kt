@@ -330,13 +330,14 @@ constructor(
         mail.replaceInboxTabs(accountKey, result.list, result.state)
         database.probeInboxTabs(client, accountKey, accountId)
     }
-
-    private fun List<InboxTabEntity>.toStrip(): List<MailTab> = filter {
-        it.isEnabled
-    }
-        .sortedBy { it.sortOrder }
-        .map { it.toMailTab() }
 }
+
+/** The enabled tabs, in the reader's order. */
+internal fun List<InboxTabEntity>.toStrip(): List<MailTab> = filter {
+    it.isEnabled
+}
+    .sortedBy { it.sortOrder }
+    .map { it.toMailTab() }
 
 /**
  * Asks whether each of an account's enabled tabs holds inbox mail (#52): one `Email/query` per tab,
