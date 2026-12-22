@@ -14,6 +14,7 @@ import de.plmail.core.database.ThreadEntity
 import de.plmail.core.datastore.CredentialStore
 import de.plmail.jmap.client.JmapClient
 import de.plmail.jmap.mail.EmailFilter
+import de.plmail.jmap.mail.Keyword
 import de.plmail.jmap.methods.IdentityGet
 import de.plmail.jmap.methods.InboxTabGet
 import de.plmail.jmap.methods.MailboxGet
@@ -254,7 +255,24 @@ constructor(
     fun labelled(label: Label, pageSize: Int = PAGE_SIZE): Flow<PagingData<ThreadEntity>> =
         feed(labelSpec(label), pageSize)
 
+    /** Starred mail outside the bin, the web's own rule (#224). */
+    private val starredSpec =
+        FeedSpec(STARRED.feedId, skipAccountsWithoutFilter = false) { accountKey, _ ->
+            val starred = EmailFilter.HasKeyword(Keyword.FLAGGED)
+
+            database.mailboxes().byRole(accountKey, TRASH_ROLE)?.let {
+                EmailFilter.And(
+                    listOf(
+                        starred,
+                        EmailFilter.Not(listOf(EmailFilter.InMailbox(MailboxId(it.mailboxId)))),
+                    )
+                )
+            } ?: starred
+        }
+
     private fun labelSpec(label: Label): FeedSpec {
+        if (label.key == STARRED.key) return starredSpec
+
         val byAccount = label.bindings.associate { it.accountKey to it.mailboxId }
 
         return FeedSpec(label.feedId, skipAccountsWithoutFilter = true) { accountKey, _ ->

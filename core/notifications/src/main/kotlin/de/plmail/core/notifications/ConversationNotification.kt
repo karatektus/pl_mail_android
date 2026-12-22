@@ -65,6 +65,7 @@ internal fun conversationNotification(
             .setShowWhen(true)
             .setCategory(NotificationCompat.CATEGORY_EMAIL)
             .setGroup(group)
+            .addExtras(conversationExtras(message))
             .setAutoCancel(true)
             .setContentIntent(destinations.openConversation(message.accountKey, message.threadId))
             // Dismissing one conversation must not leave the account's summary

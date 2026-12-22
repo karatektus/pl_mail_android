@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.DataObject
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -83,6 +85,7 @@ import com.mohamedrejeb.richeditor.ui.material3.RichTextEditorDefaults
 import de.plmail.core.data.TemplateLibrary
 import de.plmail.core.data.TemplateNode
 import de.plmail.core.data.TemplatePlace
+import de.plmail.core.designsystem.PlMailEmptyState
 import de.plmail.core.designsystem.PlMailTheme
 import de.plmail.feature.compose.R
 import de.plmail.jmap.methods.Template
@@ -153,7 +156,7 @@ private sealed interface TreeDialog {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TemplateTree(
+internal fun TemplateTree(
     state: TemplatesUiState,
     snackbars: SnackbarHostState,
     onBack: () -> Unit,
@@ -171,6 +174,9 @@ private fun TemplateTree(
     var dialog by remember { mutableStateOf<TreeDialog?>(null) }
     val topLevel = TemplatePlace(accountId = null, folderId = null, depth = 0)
     val copyOf = stringResource(R.string.templates_copy_of, "%s")
+    // A folder the user made keeps the list, empty or not: it would otherwise
+    // vanish the moment it was created.
+    val isEmpty = state.library?.let { it.templates.isEmpty() && it.folders.isEmpty() } == true
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -201,7 +207,7 @@ private fun TemplateTree(
             )
         },
         floatingActionButton = {
-            if (state.library != null) {
+            if (state.library != null && !isEmpty) {
                 val label = stringResource(R.string.templates_new)
 
                 // Labelled on the button itself: its text did not reach the
@@ -235,24 +241,23 @@ private fun TemplateTree(
                             Text(stringResource(R.string.templates_retry))
                         }
                     }
+                isEmpty ->
+                    PlMailEmptyState(
+                        icon = Icons.AutoMirrored.Outlined.Article,
+                        title = stringResource(R.string.templates_empty_title),
+                        body = stringResource(R.string.templates_empty),
+                        action = {
+                            Button(onClick = { onCreate(topLevel) }) {
+                                Text(stringResource(R.string.templates_new))
+                            }
+                        },
+                    )
                 else ->
                     LazyColumn(modifier = Modifier.fillMaxSize()) {
-                        if (library.templates.isEmpty()) {
-                            item {
-                                Text(
-                                    text = stringResource(R.string.templates_empty),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = theme.colors.inkMuted,
-                                    modifier =
-                                        Modifier.padding(
-                                            horizontal = theme.spacing.gutter,
-                                            vertical = theme.spacing.medium,
-                                        ),
-                                )
-                            }
-                        }
-
-                        items(items = flatten(library.tree()), key = { it.key }) { row ->
+                        items(
+                            items = flatten(library.tree()).filter { it.isWorthARow },
+                            key = { it.key },
+                        ) { row ->
                             TreeRow(
                                 row = row,
                                 labels = labels,
@@ -327,6 +332,10 @@ private data class TreeLine(val node: TemplateNode, val depth: Int) {
                 is TemplateNode.Folder -> "f:${node.folder.id}"
                 is TemplateNode.Leaf -> "t:${node.template.id}"
             }
+
+    /** An account nothing is filed under is not a folder anybody made (#209). */
+    val isWorthARow: Boolean
+        get() = (node as? TemplateNode.Account)?.children?.isNotEmpty() != false
 }
 
 private fun flatten(nodes: List<TemplateNode>, depth: Int = 0): List<TreeLine> =
@@ -385,7 +394,8 @@ private fun TreeRow(
                     is TemplateNode.Leaf -> Icons.AutoMirrored.Outlined.Article
                 },
             contentDescription = null,
-            tint = theme.colors.inkSoft,
+            tint = if (node is TemplateNode.Leaf) theme.colors.inkSoft else theme.colors.inkMuted,
+            modifier = if (node is TemplateNode.Leaf) Modifier else Modifier.size(18.dp),
         )
 
         Column(modifier = Modifier.weight(1f).padding(vertical = theme.spacing.small)) {
@@ -396,9 +406,11 @@ private fun TreeRow(
                         is TemplateNode.Folder -> node.folder.name
                         is TemplateNode.Leaf -> node.template.name
                     },
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (node is TemplateNode.Leaf) null else FontWeight.SemiBold,
-                color = theme.colors.ink,
+                // A heading over what is filed there, not one more row to open.
+                style =
+                    if (node is TemplateNode.Leaf) MaterialTheme.typography.bodyLarge
+                    else MaterialTheme.typography.labelLarge,
+                color = if (node is TemplateNode.Leaf) theme.colors.ink else theme.colors.inkMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

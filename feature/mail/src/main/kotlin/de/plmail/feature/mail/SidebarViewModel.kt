@@ -90,7 +90,7 @@ constructor(
      * mailboxes would keep showing the total until something else happened to touch a mailbox row.
      */
     val labels: StateFlow<List<Label>> =
-        combine(labels.observeLabels(), accounts.observeAccounts()) { all, _ -> all }
+        combine(labels.observePlaces(), accounts.observeAccounts()) { all, _ -> all }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),

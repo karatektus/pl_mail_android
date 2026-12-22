@@ -334,7 +334,7 @@ internal fun List<MoveDestination>.matching(
 }
 
 /** How many of the user's labels it takes before the sheet offers to filter them. */
-private const val FILTER_FROM = 8
+internal const val FILTER_FROM = 8
 
 private fun MoveDestination.key(): String =
     when (this) {

@@ -93,7 +93,12 @@ data class OfflineState(
 }
 
 /** The "Label as" sheet, once its ticks have been resolved. */
-data class LabelSheetState(val targets: List<ActionTarget>, val selection: LabelSelection)
+data class LabelSheetState(
+    val targets: List<ActionTarget>,
+    val selection: LabelSelection,
+    /** Every label these conversations can wear, hidden ones included (#211). */
+    val labels: List<Label>,
+)
 
 /** The "Move to" sheet, once it is known where these conversations can go. */
 data class MoveSheetState(
@@ -350,12 +355,10 @@ constructor(
                 initialValue = false,
             )
 
-    /**
-     * Every label, for the "Label as" sheet. The sidebar reads the same list through its own VM.
-     */
+    /** Every place mail can be browsed. The sidebar reads the same list through its own VM. */
     val labels: StateFlow<List<Label>> =
         labelRepository
-            .observeLabels()
+            .observePlaces()
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
@@ -376,9 +379,10 @@ constructor(
         if (targets.isEmpty()) return
 
         viewModelScope.launch {
-            val applied = labelRepository.appliedTo(labels.value, targets)
+            val offered = labelRepository.labelsFor(targets)
+            val applied = labelRepository.appliedTo(offered, targets)
 
-            _labelSheet.update { LabelSheetState(targets = targets, selection = applied) }
+            _labelSheet.update { LabelSheetState(targets, applied, offered) }
         }
     }
 
@@ -711,7 +715,7 @@ constructor(
                 } else {
                     emptyList()
                 }
-            val labels = labelRepository.observeLabels().first().map(MailView::Labelled)
+            val labels = labelRepository.observePlaces().first().map(MailView::Labelled)
 
             runCatching { feed.prefetch((tabs + labels).filter { it.feedId != view.feedId }) }
         }

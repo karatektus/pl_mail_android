@@ -46,6 +46,24 @@ constructor(
             }
             .distinctUntilChanged()
 
+    /** [observeLabels] with Starred among them (#224): the places mail can be browsed. */
+    fun observePlaces(): Flow<List<Label>> = observeLabels().map { it.withStarred() }
+
+    /**
+     * The labels the user made that [targets] can wear, for the label sheet (#211).
+     *
+     * One hidden from the sidebar on the web is among them. The reader shows it as a chip all the
+     * same, and a sheet that left it out was the one place it could not be taken off again.
+     */
+    suspend fun labelsFor(targets: List<ActionTarget>): List<Label> {
+        val accounts = targets.map { it.accountKey }.toSet()
+
+        return database.mailboxes().observeAll().first().asLabels(includeHidden = true).filter {
+            label ->
+            !label.isSystem && label.bindings.any { it.accountKey in accounts }
+        }
+    }
+
     /**
      * Each account's own labels, where the user lists them under their account (#108), in the
      * accounts' order; null where they list one merged set, and the drawer draws it as before.

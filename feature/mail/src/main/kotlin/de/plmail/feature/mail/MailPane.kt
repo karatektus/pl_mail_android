@@ -375,7 +375,7 @@ fun MailPane(
 
     labelSheet?.let { sheet ->
         LabelSheet(
-            labels = labels,
+            labels = sheet.labels,
             selection = sheet.selection,
             targets = sheet.targets,
             onToggle = { label, applied ->

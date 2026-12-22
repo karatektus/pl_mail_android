@@ -255,7 +255,10 @@ constructor(
                     // "undo" appears to have done nothing.
                     MailAction.MoveToInbox -> restoreToInbox(target, threadUid)
 
-                    is MailAction.Star -> database.threads().setFlagged(threadUid, action.flagged)
+                    is MailAction.Star -> {
+                        database.threads().setFlagged(threadUid, action.flagged)
+                        moveInStarred(target, threadUid, emailId = null, action.flagged)
+                    }
 
                     // The row moves to the top, or back among the dates, at once; the emails
                     // follow so a sync that rebuilds the row from them agrees.
@@ -490,6 +493,7 @@ constructor(
                             if (it.emailId == emailId) action.flagged else it.isFlagged
                         },
                     )
+                moveInStarred(target, threadUid, emailId, action.flagged)
             }
 
             is MailAction.Pin -> {
@@ -567,6 +571,47 @@ constructor(
 
             is MailAction.MoveToTab -> database.threads().setInboxTab(threadUid, action.tab)
         }
+    }
+
+    /**
+     * Puts a row into Starred or takes it out (#224), at the moment of the tap.
+     *
+     * Only into a list that has been opened and paged down that far: a row above that would be the
+     * whole list, and the first page still has to come from the server.
+     */
+    private suspend fun moveInStarred(
+        target: ActionTarget,
+        threadUid: String,
+        emailId: String?,
+        isStarred: Boolean,
+    ) {
+        val feedId = STARRED.feedId
+
+        if (!isStarred) {
+            if (emailId == null) database.feed().clearThread(feedId, threadUid)
+            else database.feed().clearEmail(feedId, target.accountKey, emailId)
+
+            return
+        }
+
+        val cursor = database.feed().cursor(feedId, target.accountKey) ?: return
+        val thread = database.threads().byUid(threadUid) ?: return
+        val email = emailId?.let { id ->
+            database.emails().inThread(target.accountKey, target.threadId).firstOrNull {
+                it.emailId == id
+            }
+        }
+        val sortDate = email?.receivedAt ?: thread.latestReceivedAt
+        val bin = database.mailboxes().byRole(target.accountKey, TRASH_ROLE)?.labelKey()
+
+        if (!cursor.reaches(sortDate) || !thread.copy(isFlagged = true).isListedAsStarred(bin))
+            return
+
+        val row =
+            if (emailId == null) entryFor(feedId, target, thread)
+            else emailEntry(feedId, thread, emailId, sortDate)
+
+        database.feed().upsertEntries(listOf(row))
     }
 
     /** [restoreToInbox] for one email's row (#106). */
