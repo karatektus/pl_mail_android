@@ -68,6 +68,23 @@ class RowFormattingTest {
         assertEquals("25.12.2025", at(2025, 12, 25).asListDate(zone, today))
     }
 
+    /** Korean writes the month before the day, and the language can change while the app runs. */
+    @Test
+    fun `the language of the moment decides the order`() {
+        val before = Locale.getDefault()
+
+        try {
+            Locale.setDefault(Locale.KOREAN)
+            assertEquals("3월 3일", at(2026, 3, 3).asListDate(zone, today))
+            assertEquals("2025. 12. 25.", at(2025, 12, 25).asListDate(zone, today))
+
+            Locale.setDefault(Locale.forLanguageTag("nl"))
+            assertEquals("24 ${Month.JULY.short()}", at(2026, 7, 24).asListDate(zone, today))
+        } finally {
+            Locale.setDefault(before)
+        }
+    }
+
     @Test
     fun `a missing date renders as nothing rather than 1970`() {
         assertEquals("", 0L.asListDate(zone, today))

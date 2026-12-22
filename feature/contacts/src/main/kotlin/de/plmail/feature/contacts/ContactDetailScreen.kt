@@ -71,6 +71,7 @@ import java.time.MonthDay
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Locale
 
 /**
  * One contact's page: what the card says, which book it is in, and the mail exchanged with them.
@@ -417,7 +418,8 @@ private fun References(references: List<ReferenceEmail>?, onOpen: ((String) -> U
 /** `YYYY-MM-DD` as the phone writes a date, `--MM-DD` as a day and month. */
 private fun readableDate(date: String): String = runCatching {
     if (date.startsWith("--")) {
-        MonthDay.parse(date).atYear(2000).format(DateTimeFormatter.ofPattern("d MMMM"))
+        val pattern = if (Locale.getDefault().language == "ko") "M월 d일" else "d MMMM"
+        MonthDay.parse(date).atYear(2000).format(DateTimeFormatter.ofPattern(pattern))
     } else {
         LocalDate.parse(date).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG))
     }

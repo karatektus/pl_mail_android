@@ -35,13 +35,33 @@ fun Long.asListDate(
         date == today -> TIME.format(moment)
         // Six days, not seven: a message from exactly one week ago would
         // otherwise be labelled with the same weekday as one from today.
-        date.isAfter(today.minusDays(6)) && date.isBefore(today) -> WEEKDAY.format(moment)
-        date.year == today.year -> DAY_AND_MONTH.format(moment)
-        else -> WITH_YEAR.format(moment)
+        date.isAfter(today.minusDays(6)) && date.isBefore(today) ->
+            listPatterns().weekday.format(moment)
+        date.year == today.year -> listPatterns().dayAndMonth.format(moment)
+        else -> listPatterns().withYear.format(moment)
     }
 }
 
 private val TIME = DateTimeFormatter.ofPattern("HH:mm")
-private val WEEKDAY = DateTimeFormatter.ofPattern("EEE")
-private val DAY_AND_MONTH = DateTimeFormatter.ofPattern("d MMM")
-private val WITH_YEAR = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+
+/**
+ * The patterns that spell a word out, in [locale]'s order: Korean writes the month before the day.
+ */
+private class ListPatterns(val locale: Locale) {
+    private val isKorean = locale.language == "ko"
+
+    val weekday: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE", locale)
+    val dayAndMonth: DateTimeFormatter =
+        DateTimeFormatter.ofPattern(if (isKorean) "M월 d일" else "d MMM", locale)
+    val withYear: DateTimeFormatter =
+        DateTimeFormatter.ofPattern(if (isKorean) "yyyy. M. d." else "dd.MM.yyyy", locale)
+}
+
+@Volatile private var held = ListPatterns(Locale.getDefault())
+
+/** For the language now, which the person can change without the app starting again. */
+private fun listPatterns(): ListPatterns {
+    val locale = Locale.getDefault()
+
+    return held.takeIf { it.locale == locale } ?: ListPatterns(locale).also { held = it }
+}

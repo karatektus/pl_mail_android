@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_placeholder">Mail zoeken</string>
+    <string name="search_clear">Wissen</string>
+    <string name="search_back">Terug</string>
+    <string name="search_recent">Recente zoekopdrachten</string>
+    <string name="search_forget">“%1$s” vergeten</string>
+    <string name="search_empty_no_matches">Geen berichten gevonden.</string>
+    <string name="search_contradiction">is:read en is:unread samen leveren niets op.</string>
+    <string name="search_account_lacks_mailbox">Account %1$s heeft zo’n mailbox niet en is niet doorzocht.</string>
+    <string name="chip_from">Van: %1$s</string>
+    <string name="chip_to">Aan: %1$s</string>
+    <string name="chip_subject">Onderwerp: %1$s</string>
+    <string name="chip_attachment">Heeft bijlage</string>
+    <string name="chip_unread">Ongelezen</string>
+    <string name="chip_read">Gelezen</string>
+    <string name="chip_starred">Met ster</string>
+    <string name="chip_in">In: %1$s</string>
+    <string name="chip_after">Na %1$s</string>
+    <string name="chip_before">Voor %1$s</string>
+    <string name="filter_from">Van…</string>
+    <string name="filter_date">Datum…</string>
+    <string name="filter_folder">Map…</string>
+    <string name="filter_remove">%1$s verwijderen</string>
+    <string name="search_date_today">Vandaag</string>
+    <string name="search_date_week">Laatste 7 dagen</string>
+    <string name="search_date_month">Laatste 30 dagen</string>
+    <string name="search_date_year">Dit jaar</string>
+    <string name="search_folder_inbox">Postvak IN</string>
+    <string name="search_folder_sent">Verzonden</string>
+    <string name="search_folder_drafts">Concepten</string>
+    <string name="search_folder_archive">Archiveren</string>
+    <string name="search_folder_junk">Spam</string>
+    <string name="search_folder_trash">Prullenbak</string>
+    <string name="search_clear_recent">Alles wissen</string>
+    <string name="search_for">Zoeken naar “%1$s”</string>
+    <string name="search_people">Personen</string>
+    <string name="search_edit_recent">“%1$s” bewerken</string>
+</resources>

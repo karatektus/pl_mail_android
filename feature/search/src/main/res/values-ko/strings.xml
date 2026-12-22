@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_placeholder">메일 검색</string>
+    <string name="search_clear">지우기</string>
+    <string name="search_back">뒤로</string>
+    <string name="search_recent">최근 검색</string>
+    <string name="search_forget">‘%1$s’ 기록 삭제</string>
+    <string name="search_empty_no_matches">일치하는 메일이 없습니다.</string>
+    <string name="search_contradiction">is:read와 is:unread를 함께 사용하면 결과가 없습니다.</string>
+    <string name="search_account_lacks_mailbox">%1$s 계정에는 해당 메일함이 없어 검색하지 않았습니다.</string>
+    <string name="chip_from">보낸 사람: %1$s</string>
+    <string name="chip_to">받는 사람: %1$s</string>
+    <string name="chip_subject">제목: %1$s</string>
+    <string name="chip_attachment">첨부파일 있음</string>
+    <string name="chip_unread">읽지 않음</string>
+    <string name="chip_read">읽음</string>
+    <string name="chip_starred">별표편지함</string>
+    <string name="chip_in">위치: %1$s</string>
+    <string name="chip_after">%1$s 이후</string>
+    <string name="chip_before">%1$s 이전</string>
+    <string name="filter_from">보낸 사람…</string>
+    <string name="filter_date">날짜…</string>
+    <string name="filter_folder">폴더…</string>
+    <string name="filter_remove">%1$s 제거</string>
+    <string name="search_date_today">오늘</string>
+    <string name="search_date_week">최근 7일</string>
+    <string name="search_date_month">최근 30일</string>
+    <string name="search_date_year">올해</string>
+    <string name="search_folder_inbox">받은편지함</string>
+    <string name="search_folder_sent">보낸편지함</string>
+    <string name="search_folder_drafts">임시보관함</string>
+    <string name="search_folder_archive">보관</string>
+    <string name="search_folder_junk">스팸함</string>
+    <string name="search_folder_trash">휴지통</string>
+    <string name="search_clear_recent">모두 지우기</string>
+    <string name="search_for">‘%1$s’ 검색</string>
+    <string name="search_people">사람</string>
+    <string name="search_edit_recent">‘%1$s’ 수정</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="unlock_title">Je versleutelde mail openen</string>
+    <string name="unlock_subtitle">Bevestig dat jij het bent om je sleutels op dit apparaat te gebruiken</string>
+</resources>

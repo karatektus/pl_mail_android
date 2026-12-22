@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_title">Verbinden met je server</string>
+    <string name="onboarding_intro">Voer het adres van je server in en log in zoals je dat op het web doet.</string>
+    <string name="onboarding_address_label">Serveradres</string>
+    <string name="onboarding_address_hint">nas.local</string>
+    <string name="onboarding_password_label">App-wachtwoord</string>
+    <string name="onboarding_password_hint">plmail_…</string>
+    <string name="onboarding_connect">Verbinden</string>
+    <string name="onboarding_browser_hint">Wachtwoord, tweestapsverificatie of single sign-on</string>
+    <string name="onboarding_other_ways">Andere manieren om te verbinden</string>
+    <string name="onboarding_scan_body">Via Instellingen → App-wachtwoorden op het web</string>
+    <string name="onboarding_password_way">Een app-wachtwoord gebruiken</string>
+    <string name="onboarding_password_way_body">Plak er een die je op het web hebt gemaakt</string>
+    <string name="onboarding_password_sheet_body">Maak er een onder Instellingen → App-wachtwoorden op het web en plak het hier.</string>
+    <string name="onboarding_browser">Inloggen met je browser</string>
+    <string name="onboarding_scan">Een koppelcode scannen</string>
+    <string name="onboarding_error_no_browser">Geen browser op deze telefoon kon de inlogpagina openen. Scan de code of plak een app-wachtwoord.</string>
+    <string name="scanner_hint">Richt de camera op de code uit Instellingen → App-wachtwoorden.</string>
+    <string name="scanner_enter_manually">Het adres zelf invoeren</string>
+    <string name="scanner_no_camera_permission">Zonder de camera kun je nog steeds koppelen door je serveradres en een app-wachtwoord in te voeren.</string>
+    <string name="scanner_requesting_camera">Wachten op toestemming voor de camera…</string>
+    <string name="onboarding_connecting">Contact maken met je server…</string>
+    <string name="onboarding_address_scheme">Hier werken alleen adressen met http:// en https://, niet %1$s://.</string>
+    <string name="onboarding_address_malformed">Dat lijkt geen serveradres te zijn.</string>
+    <string name="onboarding_address_credentials">Laat de gebruikersnaam en het wachtwoord weg uit het adres: het app-wachtwoord hoort in het veld eronder.</string>
+    <string name="onboarding_cleartext_warning">Dit adres is onversleuteld. Je app-wachtwoord en je mail gaan leesbaar over de lijn, dus gebruik het alleen op een netwerk dat je vertrouwt.</string>
+    <string name="onboarding_trust_title">Is dit jouw server?</string>
+    <string name="onboarding_trust_body">%1$s gebruikt een certificaat waar deze telefoon niet voor kan instaan. Dat is normaal voor een server die je zelf host. Controleer voordat je doorgaat of deze vingerafdruk overeenkomt met die op de server.</string>
+    <string name="onboarding_trust_accept">Dit is mijn server</string>
+    <string name="onboarding_trust_reject">Annuleren</string>
+    <string name="onboarding_confirm_title">Verbonden</string>
+    <string name="onboarding_error_unauthenticated">Dat app-wachtwoord is geweigerd. Maak een nieuw aan in Instellingen → App-wachtwoorden.</string>
+    <string name="onboarding_error_unreachable">%1$s kon niet worden bereikt. Controleer het adres en of de server draait.</string>
+    <string name="onboarding_error_certificate_changed">Het certificaat van %1$s is veranderd sinds je laatste verbinding. Ga niet door als je het niet zelf hebt gewijzigd.</string>
+    <string name="onboarding_error_gateway">Een inlogpagina op %1$s antwoordde in plaats van plMail. Waarschijnlijk schermt een SSO-gateway zoals Pangolin of Authentik de hele server af: laat de paden van de app erdoor, zoals beschreven onder “Behind a reverse proxy” in de documentatie van plMail.</string>
+    <string name="onboarding_error_malformed">Er antwoordde iets op dat adres, maar het was plMail niet.</string>
+    <string name="onboarding_connected_who">Ingelogd als %1$s\nop %2$s</string>
+    <string name="onboarding_connected_continue">Verder naar mail</string>
+    <string name="onboarding_connected_expanded">Lijst met mailboxen open</string>
+    <string name="onboarding_connected_collapsed">Lijst met mailboxen gesloten</string>
+    <plurals name="onboarding_connected_mailboxes">
+        <item quantity="one">%1$d mailbox</item>
+        <item quantity="other">%1$d mailboxen</item>
+    </plurals>
+</resources>

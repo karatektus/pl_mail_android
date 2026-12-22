@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="no_subject">(제목 없음)</string>
+    <string name="no_sender">(알 수 없는 발신자)</string>
+    <string name="a11y_unread">읽지 않음</string>
+    <string name="thread_new_badge">새 메일</string>
+    <string name="a11y_new">방금 도착</string>
+    <string name="row_draft">초안</string>
+    <string name="a11y_has_draft">아직 보내지 않은 초안이 있음</string>
+    <string name="a11y_encrypted">종단간 암호화됨</string>
+    <string name="a11y_has_attachment">첨부파일 있음</string>
+    <string name="a11y_starred">별표 표시됨</string>
+    <plurals name="a11y_message_count">
+        <item quantity="other">메일 %1$d개</item>
+    </plurals>
+    <string name="a11y_labelled">라벨: %1$s</string>
+    <plurals name="a11y_more_labels">
+        <item quantity="other">외 %1$d개</item>
+    </plurals>
+    <string name="a11y_separator">,</string>
+    <string name="a11y_pinned">고정됨</string>
+</resources>
