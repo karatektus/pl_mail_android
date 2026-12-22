@@ -257,7 +257,10 @@ constructor(
 
     /** Starred mail outside the bin, the web's own rule (#224). */
     private val starredSpec =
-        FeedSpec(STARRED.feedId, skipAccountsWithoutFilter = false) { accountKey, _ ->
+        FeedSpec(STARRED.feedId, skipAccountsWithoutFilter = true) { accountKey, _ ->
+            // The person's own, as on the web: a shared mailbox's stars are everybody's.
+            if (database.accounts().byUid(accountKey)?.isShared == true) return@FeedSpec null
+
             val starred = EmailFilter.HasKeyword(Keyword.FLAGGED)
 
             database.mailboxes().byRole(accountKey, TRASH_ROLE)?.let {

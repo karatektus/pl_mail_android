@@ -227,4 +227,9 @@
     <string name="compose_other_address">Autre adresse</string>
     <string name="compose_other_address_at">Autre adresse chez %1$s</string>
     <string name="compose_other_address_use">Utiliser</string>
+    <string name="compose_shared_mailboxes">Boîtes partagées</string>
+    <string name="compose_shared_send_as">Envoyé au nom de la boîte</string>
+    <string name="compose_shared_on_behalf">Envoyé de sa part, avec votre nom</string>
+    <string name="compose_shared_draft_only">Brouillons seulement</string>
+    <string name="compose_error_draft_only">Vous pouvez rédiger des brouillons dans %1$s, mais pas les envoyer. Le brouillon y reste pour quelqu’un qui le peut.</string>
 </resources>

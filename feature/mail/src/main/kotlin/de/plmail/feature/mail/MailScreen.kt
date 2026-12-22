@@ -800,7 +800,7 @@ internal fun ThreadList(
                         onLongClick = { onToggleSelected(thread.uid) },
                         onAction = { action -> onAction(thread, action) },
                         onMove = { onMove(thread) },
-                        swipes = swipes,
+                        swipes = swipes.within(accounts[thread.accountKey]),
                         // "Not spam" rather than archive, in Spam (#110).
                         inSpam = viewing?.role == JUNK_ROLE,
                     )

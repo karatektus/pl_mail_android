@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -130,6 +131,19 @@ fun MailPane(
     val pinsOffered by viewModel.pinsOffered.collectAsStateWithLifecycle()
     val tabs by viewModel.tabs.collectAsStateWithLifecycle()
     val snackbars = remember { SnackbarHostState() }
+    val accountsByKey by viewModel.accountsByKey.collectAsStateWithLifecycle()
+    val revoked by viewModel.revoked.collectAsStateWithLifecycle()
+
+    // Said once, whichever pane is open: a mailbox that vanished from the drawer
+    // without a word reads as mail that was lost (#193).
+    revoked.firstOrNull()?.let { name ->
+        val message = stringResource(R.string.shared_mailbox_revoked, name)
+
+        LaunchedEffect(name) {
+            snackbars.showSnackbar(message, duration = SnackbarDuration.Long)
+            viewModel.revocationSeen(name)
+        }
+    }
 
     UndoSnackbar(
         announcement = announcement,
@@ -287,6 +301,7 @@ fun MailPane(
                                     onSenderContact = onSenderContact,
                                     fromBin = view.browsedLabel?.role == TRASH_ROLE,
                                     canPin = pinsOffered,
+                                    account = accountsByKey[account],
                                     emailId = selectedEmail,
                                     onAction = { action ->
                                         viewModel.apply(
@@ -382,9 +397,12 @@ fun MailPane(
                 viewModel.apply(MailAction.SetLabel(label, applied), sheet.targets)
             },
             onCreate = {
-                viewModel.closeLabelSheet()
-                onCreateLabelFor(sheet.targets)
-            },
+                    viewModel.closeLabelSheet()
+                    onCreateLabelFor(sheet.targets)
+                }
+                    .takeIf {
+                        sheet.targets.all { accountsByKey[it.accountKey]?.mayCreateLabels != false }
+                    },
             onDismiss = viewModel::closeLabelSheet,
         )
     }

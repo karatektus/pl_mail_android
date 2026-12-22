@@ -34,6 +34,7 @@ import de.plmail.core.data.SwipeActionsRepository
 import de.plmail.core.data.UndoableAction
 import de.plmail.core.data.UnifiedInboxRepository
 import de.plmail.core.data.isStartDestination
+import de.plmail.core.data.withStarred
 import de.plmail.core.data.within
 import de.plmail.core.database.AccountEntity
 import de.plmail.core.database.ThreadEntity
@@ -316,6 +317,11 @@ constructor(
      * deriving this from the rows would flicker the mark on and off as the user scrolled.
      */
     /** Every account by key: what a row's account mark is coloured from (#132). */
+    /** Shared mailboxes that are gone, to be said once (#193). */
+    val revoked: StateFlow<List<String>> = mail.revoked
+
+    fun revocationSeen(name: String) = mail.revocationSeen(name)
+
     val accountsByKey: StateFlow<Map<String, AccountEntity>> =
         mail
             .observeAccounts()
@@ -423,13 +429,15 @@ constructor(
         if (targets.isEmpty()) return
 
         viewModelScope.launch {
-            val known = labels.value
+            val known = labelRepository.placesFor(targets)
             val applied = labelRepository.appliedTo(known, targets)
 
             val recent = recentMoves.keys.first()
             // Read rather than taken from [tabs], which is only collected while
             // something on screen is watching it.
-            val movable = inboxTabs.movable.first()
+            // None for a shared mailbox (#193): the tabs divide the person's own mail.
+            val isShared = targets.any { accountsByKey.value[it.accountKey]?.isShared == true }
+            val movable = if (isShared) emptyList() else inboxTabs.movable.first()
 
             _moveSheet.update {
                 MoveSheetState(
@@ -715,7 +723,8 @@ constructor(
                 } else {
                     emptyList()
                 }
-            val labels = labelRepository.observePlaces().first().map(MailView::Labelled)
+            val labels =
+                labelRepository.observeOwnLabels().first().withStarred().map(MailView::Labelled)
 
             runCatching { feed.prefetch((tabs + labels).filter { it.feedId != view.feedId }) }
         }

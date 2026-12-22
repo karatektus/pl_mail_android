@@ -26,6 +26,7 @@ import de.plmail.core.data.ScheduledSends
 import de.plmail.core.data.SealAs
 import de.plmail.core.data.SendIdentity
 import de.plmail.core.data.SendQueue
+import de.plmail.core.data.SharedAs
 import de.plmail.core.data.StagedAttachment
 import de.plmail.core.data.TemplateRepository
 import de.plmail.core.data.TemplateWrite
@@ -1012,6 +1013,13 @@ constructor(
      */
     private fun hand(at: Instant?, onHanded: () -> Unit, placeholdersConfirmed: Boolean = false) {
         if (handing || _state.value.isUnopenable) return
+
+        _state.value.identity
+            ?.takeIf { it.sharedAs == SharedAs.DRAFT_ONLY }
+            ?.let { identity ->
+                _state.update { it.copy(error = ComposeError.DraftOnly(identity.accountName)) }
+                return
+            }
 
         if (!_state.value.draft.hasRecipients) {
             _state.update { it.copy(error = ComposeError.NoRecipients) }

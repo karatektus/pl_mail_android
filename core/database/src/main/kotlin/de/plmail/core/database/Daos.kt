@@ -48,6 +48,9 @@ interface AccountDao {
     @Query("UPDATE accounts SET emailState = :state WHERE uid = :uid AND emailState IS NULL")
     suspend fun setEmailStateIfAbsent(uid: String, state: String)
 
+    @Query("UPDATE accounts SET combinedInboxId = :inboxId WHERE uid = :uid")
+    suspend fun setCombinedInbox(uid: String, inboxId: String?)
+
     @Query("UPDATE accounts SET mailboxState = :state WHERE uid = :uid")
     suspend fun setMailboxState(uid: String, state: String?)
 

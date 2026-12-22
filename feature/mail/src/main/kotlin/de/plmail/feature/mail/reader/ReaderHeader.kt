@@ -105,7 +105,8 @@ internal fun ReaderHeader(
     state: ReaderHeaderState,
     onOpenLabel: (Label) -> Unit,
     onRemoveLabel: (Label) -> Unit,
-    onAddLabel: () -> Unit,
+    /** Null where labels cannot be changed (#193). */
+    onAddLabel: (() -> Unit)?,
     onSnooze: (Instant?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -141,7 +142,7 @@ internal fun ReaderHeader(
                 )
             }
 
-            AddLabelChip(onClick = onAddLabel)
+            onAddLabel?.let { AddLabelChip(onClick = it) }
         }
 
         state.snoozedUntil?.let { until -> SnoozedLine(until = until, onSnooze = onSnooze) }

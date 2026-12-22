@@ -49,6 +49,12 @@ constructor(
     private val mail: MailRepository,
 ) {
 
+    /** Whether [accountKey]'s signatures may be edited here (#193). */
+    fun maySign(accountKey: String): Flow<Boolean> =
+        database.accounts().observeAll().map { all ->
+            all.firstOrNull { it.uid == accountKey }?.maySign != false
+        }
+
     fun of(accountKey: String): Flow<List<SendingAddress>> =
         database.identities().observeForAccount(accountKey).map { rows ->
             rows.map {

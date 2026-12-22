@@ -246,4 +246,9 @@
     <string name="compose_other_address">Andere Adresse</string>
     <string name="compose_other_address_at">Andere Adresse bei %1$s</string>
     <string name="compose_other_address_use">Verwenden</string>
+    <string name="compose_shared_mailboxes">Geteilte Postfächer</string>
+    <string name="compose_shared_send_as">Wird als das Postfach gesendet</string>
+    <string name="compose_shared_on_behalf">Wird in seinem Auftrag gesendet, mit deinem Namen</string>
+    <string name="compose_shared_draft_only">Nur Entwürfe</string>
+    <string name="compose_error_draft_only">Du kannst in %1$s Entwürfe schreiben, aber nicht senden. Der Entwurf bleibt dort für jemanden, der es darf.</string>
 </resources>

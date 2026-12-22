@@ -19,6 +19,7 @@ import de.plmail.core.data.MailTab
 import de.plmail.core.data.SidebarSections
 import de.plmail.core.data.SidebarSettings
 import de.plmail.core.data.UnifiedInboxRepository
+import de.plmail.core.data.withStarred
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +45,16 @@ constructor(
     private val sidebar: SidebarSettings,
     unifiedInboxes: UnifiedInboxRepository,
 ) : ViewModel() {
+
+    /** Whether the drawer offers "New label": a policy may say no (#193). */
+    val mayCreateLabels: StateFlow<Boolean> =
+        labels
+            .observeMayCreate()
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+                initialValue = true,
+            )
 
     /**
      * The unified inboxes the drawer draws, one row each (pl_mail#265), or empty where it draws one
@@ -90,7 +101,9 @@ constructor(
      * mailboxes would keep showing the total until something else happened to touch a mailbox row.
      */
     val labels: StateFlow<List<Label>> =
-        combine(labels.observePlaces(), accounts.observeAccounts()) { all, _ -> all }
+        combine(labels.observeOwnLabels(), accounts.observeAccounts()) { all, _ ->
+                all.withStarred()
+            }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),

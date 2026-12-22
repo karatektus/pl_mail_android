@@ -107,7 +107,7 @@ internal val STARRED: Label =
  * With [STARRED] under the inbox, where the web has it. A server that keeps a mailbox of its own
  * for starred mail has the row already, and one read nothing from yet has no rows at all.
  */
-internal fun List<Label>.withStarred(): List<Label> =
+fun List<Label>.withStarred(): List<Label> =
     if (isEmpty() || any { it.role == STARRED.role }) this
     else {
         val (inbox, rest) = partition { it.isInbox }
@@ -188,6 +188,22 @@ fun List<MailboxEntity>.asLabelsByAccount(
         )
     }
 }
+
+/** A shared mailbox's folders and labels (#193), all but the inbox, which has a row of its own. */
+internal fun List<MailboxEntity>.foldersOf(
+    accountKey: String,
+    name: String,
+    inEmails: Boolean = false,
+): AccountLabels =
+    AccountLabels(
+        accountKey = accountKey,
+        name = name,
+        labels =
+            filter { it.accountKey == accountKey }
+                .asLabels(inEmails)
+                .filterNot { it.isInbox }
+                .map { it.copy(account = accountKey) },
+    )
 
 /**
  * Collapses raw mailbox rows into the label list the sidebar draws.

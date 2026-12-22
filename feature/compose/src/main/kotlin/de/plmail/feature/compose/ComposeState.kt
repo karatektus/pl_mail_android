@@ -302,6 +302,9 @@ sealed interface ComposeError {
     /** Send was tapped with nobody to send to. */
     data object NoRecipients : ComposeError
 
+    /** The shared mailbox lets the person write but not send (#193). The draft stays in it. */
+    data class DraftOnly(val mailbox: String) : ComposeError
+
     /**
      * Text in an address line that is not an address. It stays in the line to be corrected; this is
      * the telling, with the first such piece named so it can be found.

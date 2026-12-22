@@ -124,6 +124,27 @@ data class AccountEntity(
     val color: String? = null,
     /** [color]'s dark-theme shade. The same hex for a colour the user picked themselves. */
     val darkColor: String? = null,
+    /**
+     * Somebody else's mailbox, or the organisation's, that this person may use (#193). It has an
+     * inbox and folders of its own in the drawer. What follows is what they may do in it, as the
+     * Session says; everything on an account of their own.
+     */
+    @ColumnInfo(defaultValue = "0") val isShared: Boolean = false,
+    /** Mark mail read and star it. */
+    @ColumnInfo(defaultValue = "1") val mayFlag: Boolean = true,
+    /** Archive, delete, move, label and snooze. */
+    @ColumnInfo(defaultValue = "1") val mayOrganize: Boolean = true,
+    /** Write drafts in it. */
+    @ColumnInfo(defaultValue = "1") val mayDraft: Boolean = true,
+    @ColumnInfo(defaultValue = "1") val maySend: Boolean = true,
+    /** `as` or `on_behalf` on a shared mailbox: how a recipient sees who wrote. Null otherwise. */
+    val sendMode: String? = null,
+    /** Whether labels may be made here: a policy on one's own account, a right on a shared one. */
+    @ColumnInfo(defaultValue = "1") val mayCreateLabels: Boolean = true,
+    /** Whether signatures are the person's to edit, rather than the organisation's. */
+    @ColumnInfo(defaultValue = "1") val maySign: Boolean = true,
+    /** The person's unified inbox that lists this shared mailbox's mail too, by id. */
+    val combinedInboxId: String? = null,
     val lastSyncedAt: Long? = null,
     /**
      * The last failure, kept so the diagnostics screen can show it. Users self-host: when something

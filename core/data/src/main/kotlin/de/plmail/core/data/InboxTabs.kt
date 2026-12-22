@@ -145,7 +145,10 @@ internal suspend fun PlMailDatabase.wantsInboxTabs(accountKey: String): Boolean 
  * Every row carries the same user-level answer; `all` rather than `first` only so that an account
  * written by an older Session cannot turn tabs back on. No accounts at all is "yes", the default.
  */
-internal fun List<AccountEntity>.wantInboxTabs(): Boolean = all { it.wantsInboxTabs }
+internal fun List<AccountEntity>.wantInboxTabs(): Boolean = filterNot {
+    it.isShared
+}
+    .all { it.wantsInboxTabs }
 
 /**
  * The feed an inbox conversation is listed in, as the tab strip divides the inbox — or Primary

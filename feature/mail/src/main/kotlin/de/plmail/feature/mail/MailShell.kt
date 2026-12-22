@@ -74,6 +74,7 @@ fun MailShell(
     val newTabs by viewModel.newTabs.collectAsStateWithLifecycle()
     val wantsTabs by viewModel.wantsTabs.collectAsStateWithLifecycle()
     val inboxes by viewModel.inboxes.collectAsStateWithLifecycle()
+    val mayCreateLabels by viewModel.mayCreateLabels.collectAsStateWithLifecycle()
     val accountLabels by viewModel.accountLabels.collectAsStateWithLifecycle()
 
     // The key rather than the MailView, because a Labelled view carries a Label,
@@ -148,6 +149,7 @@ fun MailShell(
                 isEditing = rearranging,
                 onEditingChange = { rearranging = it },
                 onImportantChange = viewModel::setImportant,
+                mayCreateLabels = mayCreateLabels,
                 onCreate = {
                     labelling = emptyList()
                     editing = LabelEditorRequest.New

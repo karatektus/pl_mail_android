@@ -62,7 +62,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             TaskEntity::class,
             CollectionStateEntity::class,
         ],
-    version = 27,
+    version = 28,
     exportSchema = true,
     autoMigrations =
         [
@@ -93,6 +93,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             AutoMigration(from = 25, to = 26, spec = PlMailDatabase.FromV25::class),
             // Lists left stale by the clearings above, paged again (#236).
             AutoMigration(from = 26, to = 27, spec = PlMailDatabase.FromV26::class),
+            // Shared mailboxes and what one may do in them (#193).
+            AutoMigration(from = 27, to = 28),
         ],
 )
 abstract class PlMailDatabase : RoomDatabase() {

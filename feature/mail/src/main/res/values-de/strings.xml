@@ -345,4 +345,8 @@
     <string name="reaction_too_late">Zu spät: Die Reaktion ist schon gesendet.</string>
     <string name="reaction_undo_failed">Die Reaktion konnte nicht zurückgenommen werden.</string>
     <string name="reaction_failed">Die Reaktion wurde nicht gesendet.</string>
+    <string name="sidebar_shared_mailboxes">Geteilte Postfächer</string>
+    <string name="shared_mailbox_revoked">Du hast keinen Zugriff mehr auf %1$s.</string>
+    <string name="action_not_allowed">Du darfst die Mails in %1$s lesen, aber nicht sortieren.</string>
+    <string name="action_not_allowed_read">Du darfst die Mails in %1$s nur lesen.</string>
 </resources>

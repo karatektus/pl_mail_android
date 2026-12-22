@@ -59,7 +59,8 @@ fun LabelSheet(
     selection: LabelSelection,
     targets: List<ActionTarget>,
     onToggle: (Label, Boolean) -> Unit,
-    onCreate: () -> Unit,
+    /** Null where the person may not make labels here (#193). */
+    onCreate: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
     val sheet = rememberModalBottomSheetState()
@@ -190,16 +191,17 @@ fun LabelSheet(
                 }
             }
 
-            Row(
-                modifier =
-                    Modifier.fillMaxWidth()
-                        .clickable(onClick = onCreate)
-                        .heightIn(min = theme.spacing.touchTarget)
-                        .padding(horizontal = theme.spacing.gutter),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(text = stringResource(R.string.label_new), color = theme.colors.accent)
-            }
+            if (onCreate != null)
+                Row(
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .clickable(onClick = onCreate)
+                            .heightIn(min = theme.spacing.touchTarget)
+                            .padding(horizontal = theme.spacing.gutter),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(text = stringResource(R.string.label_new), color = theme.colors.accent)
+                }
         }
     }
 

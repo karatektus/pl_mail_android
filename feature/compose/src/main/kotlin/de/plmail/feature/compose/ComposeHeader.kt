@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import de.plmail.core.data.SendIdentity
+import de.plmail.core.data.SharedAs
 import de.plmail.core.designsystem.PlMailDivider
 import de.plmail.core.designsystem.PlMailTheme
 import de.plmail.jmap.mail.EmailAddress
@@ -437,9 +438,37 @@ private fun FromRow(
         )
 
         DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
-            choices.forEach { identity ->
+            choices.forEachIndexed { index, identity ->
+                val isFirstShared =
+                    identity.sharedAs != null && choices.getOrNull(index - 1)?.sharedAs == null
+
+                if (isFirstShared) {
+                    if (index > 0) PlMailDivider()
+                    Text(
+                        text = stringResource(R.string.compose_shared_mailboxes),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = theme.colors.inkMuted,
+                        modifier =
+                            Modifier.padding(
+                                horizontal = theme.spacing.medium,
+                                vertical = theme.spacing.small,
+                            ),
+                    )
+                }
+
                 DropdownMenuItem(
-                    text = { Text(identity.label) },
+                    text = {
+                        Column {
+                            Text(identity.label)
+                            identity.sharedAs?.let {
+                                Text(
+                                    text = it.label(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = theme.colors.inkMuted,
+                                )
+                            }
+                        }
+                    },
                     // Only when there is more than one account in the list.
                     // Several aliases of one mailbox do not need its name
                     // repeated under each of them.
@@ -490,6 +519,16 @@ private fun FromRow(
         }
     }
 }
+
+@Composable
+private fun SharedAs.label(): String =
+    stringResource(
+        when (this) {
+            SharedAs.SEND_AS -> R.string.compose_shared_send_as
+            SharedAs.ON_BEHALF -> R.string.compose_shared_on_behalf
+            SharedAs.DRAFT_ONLY -> R.string.compose_shared_draft_only
+        }
+    )
 
 /** The people a one-line summary can name, and how many it had to leave out. */
 internal data class SummaryRecipients(val names: List<String>, val more: Int)
