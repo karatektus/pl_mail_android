@@ -11,11 +11,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /**
- * How an open conversation is drawn (#192).
- *
- * **This phone's, for now.** The web keeps the same choice per user on the server
- * (`reading.newest_first`, pl_mail#976) but does not publish it over JMAP, so there is nothing to
- * follow yet. Oldest first until somebody chooses otherwise, as on the web.
+ * How an open conversation is drawn (#192), as chosen on this phone before the server published the
+ * person's choice. Read for a server that still does not; nothing writes it any more.
  */
 @Singleton
 class ReaderPrefsStore @Inject constructor(private val preferences: DataStore<Preferences>) {

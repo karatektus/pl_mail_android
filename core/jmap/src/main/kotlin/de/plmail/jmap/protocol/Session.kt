@@ -192,6 +192,13 @@ data class Session(
                 as? JsonArray)
             ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
 
+    /** The settings the server describes, or null before v0.6.0: see [Capability.USER_SETTINGS]. */
+    val userSettings: UserSettingsCapability?
+        get() =
+            capabilities[Capability.USER_SETTINGS]?.let {
+                UserSettingsCapability((it["serverVersion"] as? JsonPrimitive)?.contentOrNull)
+            }
+
     /** Whether the server keeps the person's preferences: see [Capability.PREFERENCES]. */
     val hasPreferences: Boolean
         get() = Capability.PREFERENCES in capabilities
@@ -965,3 +972,6 @@ private fun kotlinx.serialization.json.JsonElement.wordOrNull(): String? =
     (this as? JsonPrimitive)
         ?.takeIf { it !is kotlinx.serialization.json.JsonNull }
         ?.contentOrNullIfBlank()
+
+/** [serverVersion] is the one the web's footer shows. */
+data class UserSettingsCapability(val serverVersion: String?)

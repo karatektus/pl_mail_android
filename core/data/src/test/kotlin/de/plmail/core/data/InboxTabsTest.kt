@@ -209,27 +209,18 @@ class InboxTabsTest {
         assertEquals(emptyList(), mail.replaceAccounts(TEST_SERVER, single), "nothing changed")
     }
 
-    /** #11: the switch is the server's, and the device follows only once the server has it. */
+    /** #11: switched on the server, and the device follows at once. */
     @Test
-    fun `switching the tabs off writes the web's switch and empties the divided lists`() = runTest {
+    fun `switching the tabs off empties the divided lists`() = runTest {
         database.seedAccount()
         database.seedInbox()
         database.seedThread("t1")
         database.seedEntry(MailCategory.PRIMARY.feedId, "t1")
         database.seedCursor(MailCategory.PRIMARY.feedId)
         database.seedCursor(Feed.UNIFIED_INBOX.id)
-        val asked = mutableListOf<String>()
-        val transport =
-            serving(TEST_SESSION) { body ->
-                asked += body
-                """{"sessionState":"s","methodResponses":[["Appearance/set",
-                   {"oldState":"a","newState":"b","updated":{"singleton":null},
-                    "notUpdated":{}},"c0"]]}"""
-            }
-        assertTrue(repository(transport).setWantsTabs(false))
 
-        assertTrue(asked.single().contains(""""inboxTabs":false"""))
-        assertTrue(asked.single().contains("urn:plmail:params:jmap:appearance"))
+        repository(serving(api = "unused")).adoptWantsTabs(false)
+
         assertFalse(database.accounts().byUid(testAccountKey)!!.wantsInboxTabs)
         // Dropped, so the list -- rebuilt on the new answer -- pages Primary as
         // the whole inbox rather than keeping the primary mail it held.
@@ -239,21 +230,6 @@ class InboxTabsTest {
             database.feed().cursor(Feed.UNIFIED_INBOX.id, testAccountKey),
             "the unified inbox is not divided, so it is left alone",
         )
-    }
-
-    /** An older server refuses the property; nothing on the device may claim otherwise. */
-    @Test
-    fun `a server that refuses the switch changes nothing on the device`() = runTest {
-        database.seedAccount()
-        val transport =
-            serving(
-                """{"sessionState":"s","methodResponses":[["Appearance/set",
-                   {"oldState":"a","newState":"a","updated":{},
-                    "notUpdated":{"singleton":{"type":"invalidProperties"}}},"c0"]]}"""
-            )
-
-        assertFalse(repository(transport).setWantsTabs(false))
-        assertTrue(database.accounts().byUid(testAccountKey)!!.wantsInboxTabs)
     }
 
     // -- Moving a conversation into a tab -----------------------------------

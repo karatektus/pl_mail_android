@@ -167,6 +167,12 @@ class AppearanceStore @Inject constructor(private val preferences: DataStore<Pre
         preferences.edit { stored -> OVERRIDES.values.forEach { key -> stored.remove(key) } }
     }
 
+    /** The one override [name] stands for, by the property's name in `Appearance`. */
+    suspend fun clearOverride(name: String) {
+        val key = OVERRIDES[name] ?: return
+        preferences.edit { it.remove(key) }
+    }
+
     /**
      * Whether this device follows the server's appearance at all.
      *

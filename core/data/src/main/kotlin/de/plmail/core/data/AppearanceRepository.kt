@@ -68,13 +68,14 @@ data class AppearanceSettings(
 /**
  * The user's appearance: the account's, with this phone's own choices over the top.
  *
- * **This app never writes an appearance to the server, in any mode.** Not when the sync is on, not
- * on the way to turning it off, not once. Theming is a per-device matter — a phone in one hand at
- * night and a browser on a desk are not the same surface and have no business overruling each other
- * — and the earlier design had the phone push `Appearance/set`, so picking a darker theme on the
- * train restyled the browser somebody else was working in. That is the whole reason `attemptFlush`
- * and its `stateMismatch` retry are gone rather than merely gated: a write path that exists is a
- * write path that gets called.
+ * **This repository never writes an appearance to the server.** The settings page does, and only
+ * where somebody changes the account's own setting there (#234); a choice for this phone is not one
+ * of them, in any mode. Not when the sync is on, not on the way to turning it off, not once.
+ * Theming is a per-device matter — a phone in one hand at night and a browser on a desk are not the
+ * same surface and have no business overruling each other — and the earlier design had the phone
+ * push `Appearance/set`, so picking a darker theme on the train restyled the browser somebody else
+ * was working in. That is the whole reason `attemptFlush` and its `stateMismatch` retry are gone
+ * rather than merely gated: a write path that exists is a write path that gets called.
  *
  * **So the server is the base and this device layers on it.** A local choice goes to DataStore
  * immediately — the app re-themes under the finger, with no round trip and nothing to fail — and
@@ -137,6 +138,14 @@ constructor(private val store: AppearanceStore, private val clients: AccountClie
 
     suspend fun setReadingDensity(override: DensityOverride) = local {
         store.setReadingDensity(override)
+    }
+
+    /**
+     * Drops this device's own answer for [property], because the person has just set it for their
+     * account from here (#234). Not while the phone keeps a look of its own: that is left alone.
+     */
+    suspend fun follow(property: String) {
+        if (store.appearance.first().syncWithServer) store.clearOverride(property)
     }
 
     /** Local-only. Material You is an Android answer to a question the server does not ask. */

@@ -43,6 +43,7 @@ constructor(private val clients: AccountClients, private val store: ServerPrefer
                 ServerPreferences(
                     undoSendSeconds = read.undoSendSeconds,
                     replyAllByDefault = read.replyAllByDefault == true,
+                    newestFirst = read.newestFirst,
                 )
             )
         } catch (cancellation: CancellationException) {

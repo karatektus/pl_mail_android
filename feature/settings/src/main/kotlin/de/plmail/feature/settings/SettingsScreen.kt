@@ -1,7 +1,6 @@
 package de.plmail.feature.settings
 
 import androidx.activity.compose.BackHandler
-import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,25 +26,16 @@ import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.AlternateEmail
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Extension
-import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.FormatSize
-import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.outlined.Swipe
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,9 +67,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.plmail.core.data.SettingsCatalogue
+import de.plmail.core.data.SettingsState
 import de.plmail.core.data.SwipeActions
 import de.plmail.core.designsystem.PlMailTheme
-import de.plmail.core.designsystem.PlMailThemeChoice
+import de.plmail.jmap.methods.SettingsAreaNode
+import de.plmail.jmap.methods.SettingsPageNode
+import de.plmail.jmap.methods.UserSetting
 import kotlin.math.roundToInt
 
 /**
@@ -89,14 +84,13 @@ import kotlin.math.roundToInt
  * was last time; text size changes in place, the others open their page with the current value
  * shown beside them.
  *
- * **The areas are the web's**, by the same names and in the same order as `SettingsNavigation` on
- * the server, so a setting found in one is found in the other. An area the app has no page for yet
- * opens the web's page for it, and says so before it is tapped. Every setting on the phone is the
- * goal; pages drawn from a list the server sends are pl_mail#1030.
+ * **Everything else is the server's (#234).** It describes each setting of the web, and the pages
+ * here are drawn from that, so a setting the web gains is here without a release. Only what is true
+ * of this phone alone has a page of the app's own, under "This device". A server before v0.6.0
+ * describes nothing: its settings are one link to the web.
  *
- * The pages inside — home, all areas, one area — are this composable's own state rather than three
- * of `:app`'s flags: they are one screen to the person using it, and back walks up through them
- * before it leaves.
+ * The pages inside are this composable's own state rather than `:app`'s flags: they are one screen
+ * to the person using it, and back walks up through them before it leaves.
  */
 @Composable
 fun SettingsScreen(
@@ -114,10 +108,13 @@ fun SettingsScreen(
     appearanceModel: AppearanceViewModel = hiltViewModel(),
     swipeModel: SwipeSettingsViewModel = hiltViewModel(),
     accountsModel: AccountsViewModel = hiltViewModel(),
+    catalogueModel: CatalogueViewModel = hiltViewModel(),
 ) {
     val appearance by appearanceModel.appearance.collectAsStateWithLifecycle()
     val swipes by swipeModel.actions.collectAsStateWithLifecycle()
     val accounts by accountsModel.state.collectAsStateWithLifecycle()
+    val state by catalogueModel.state.collectAsStateWithLifecycle()
+    val problems by catalogueModel.problems.collectAsStateWithLifecycle()
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
     val appVersion =
@@ -129,17 +126,15 @@ fun SettingsScreen(
                 .orEmpty()
         }
 
-    // Null is the home page; otherwise ALL or one area's key.
-    var page by rememberSaveable { mutableStateOf<String?>(null) }
-    val area = SettingsArea.entries.firstOrNull { it.key == page }
+    // The pages open over the home page, the last on top.
+    var open by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val up = { open = open.dropLast(1) }
 
-    // Where an area was opened from: "This device" on the home page goes
-    // straight to its area, and back from it returns there, not to the list
-    // of all areas the person never saw.
-    var areaFromAll by rememberSaveable { mutableStateOf(false) }
-    val up = { page = if (area != null && areaFromAll) ALL else null }
-
-    BackHandler(enabled = page != null) { up() }
+    // Each page asks again, as a setting may have been changed in the browser
+    // it was just open in.
+    LaunchedEffect(open) { catalogueModel.refresh() }
+    BackHandler(enabled = open.isNotEmpty()) { up() }
 
     val openWeb: ((String) -> Unit)? =
         accounts.webAppBase?.let { base -> { path -> uriHandler.openUri(base + path) } }
@@ -155,48 +150,104 @@ fun SettingsScreen(
             diagnostics = onDiagnostics,
             templates = onTemplates,
         )
+    val actions =
+        CatalogueActions(
+            problems = problems,
+            onSet = catalogueModel::set,
+            editor = links::editorFor,
+            openUrl = uriHandler::openUri,
+        )
+    val catalogue = (state as? SettingsState.Ready)?.catalogue
 
     val home =
         SettingsHome(
             signedInAs = signedInAs,
             server = accounts.webAppBase?.substringAfter("://")?.substringBefore('/').orEmpty(),
+            serverVersion = catalogue?.serverVersion,
             appVersion = appVersion,
-            theme = appearance.theme,
+            theme = catalogue?.chosenLabel(THEME),
+            hasLook = catalogue?.page(GENERAL, LOOK) != null,
             fontScale = appearance.fontScale,
             swipes = swipes,
             accountCount = accounts.accounts.size,
             needingAttention = accounts.accounts.count { it.serverWindow?.needsAttention == true },
         )
 
+    val openPage = { area: SettingsAreaNode, page: SettingsPageNode ->
+        // A page that is nothing but one of this app's editors opens it.
+        val only =
+            catalogue
+                ?.let { all -> page.cards.flatMap { all.shown(page, it.id) } }
+                ?.singleOrNull()
+                ?.let(links::editorFor)
+        if (only != null) only() else open = open + "$PAGE${area.id}/${page.id}"
+    }
+    val openArea = { area: SettingsAreaNode ->
+        val pages = catalogue?.shownPages(area).orEmpty()
+        if (pages.size == 1) openPage(area, pages.single()) else open = open + "$AREA${area.id}"
+    }
+
+    val top = open.lastOrNull()
+    val area = top?.removePrefix(AREA)?.takeIf { top.startsWith(AREA) }?.let { catalogue?.area(it) }
+    val page =
+        top?.removePrefix(PAGE)
+            ?.takeIf { top.startsWith(PAGE) }
+            ?.let { catalogue?.page(it.substringBefore('/'), it.substringAfter('/')) }
+
     when {
-        area != null ->
-            SettingsAreaPage(
+        top == DEVICE -> DevicePage(links = links, onBack = up)
+        catalogue != null && page != null ->
+            CataloguePage(
+                catalogue = catalogue,
+                page = page,
+                actions = actions,
+                onBack = up,
+                note =
+                    stringResource(R.string.settings_own_look).takeIf {
+                        page.id == LOOK && !appearance.syncWithServer
+                    },
+            )
+        catalogue != null && area != null ->
+            CatalogueAreaPage(
+                catalogue = catalogue,
                 area = area,
-                links = links,
-                home = home,
-                openWeb = openWeb,
+                onPage = { openPage(area, it) },
                 onBack = up,
             )
-        page == ALL ->
-            AllSettingsPage(
-                links = links,
-                openWeb = openWeb,
-                onArea = {
-                    areaFromAll = true
-                    page = it.key
-                },
-                onBack = { page = null },
+        catalogue != null && top == ALL ->
+            CatalogueAreasPage(
+                catalogue = catalogue,
+                query = query,
+                onQuery = { query = it },
+                actions = actions,
+                onArea = openArea,
+                onBack = up,
             )
         else ->
             SettingsHomePage(
                 home = home,
                 links = links,
-                onFontScale = appearanceModel::setFontScale,
-                onDevice = {
-                    areaFromAll = false
-                    page = SettingsArea.DEVICE.key
+                onFontScale = { scale ->
+                    // The account's, like the rest of the look, unless this
+                    // phone keeps its own or the server cannot be told.
+                    val setting = catalogue?.setting(FONT_SCALE)
+                    if (setting != null && appearance.syncWithServer) {
+                        catalogueModel.set(FONT_SCALE, setting.number(scale.toDouble()))
+                    } else {
+                        appearanceModel.setFontScale(scale)
+                    }
                 },
-                onAll = { page = ALL },
+                onLook = { open = open + "$PAGE$GENERAL/$LOOK" },
+                onProfile =
+                    if (catalogue?.page(ACCOUNT, PROFILE) != null) {
+                        { open = open + "$PAGE$ACCOUNT/$PROFILE" }
+                    } else {
+                        null
+                    },
+                onDevice = { open = open + DEVICE },
+                state = state,
+                onAll = { open = open + ALL },
+                onRetry = catalogueModel::refresh,
                 openWeb = openWeb,
                 onBack = onBack,
             )
@@ -204,8 +255,24 @@ fun SettingsScreen(
 }
 
 private const val ALL = "all"
+private const val DEVICE = "device"
+private const val AREA = "area:"
+private const val PAGE = "page:"
 
-/** Where each hand-built page is, as `:app` wires it. */
+// The server's names for the few of its pages and settings the home page shows.
+private const val ACCOUNT = "account"
+private const val PROFILE = "profile"
+private const val GENERAL = "general"
+private const val LOOK = "appearance"
+private const val THEME = "theme"
+private const val FONT_SCALE = "fontScale"
+
+private fun SettingsCatalogue.chosenLabel(id: String): String? =
+    setting(id)
+        ?.let { setting -> setting.choices().firstOrNull { it.value == setting.value } }
+        ?.label
+
+/** Where each page of the app's own is, as `:app` wires it. */
 internal data class SettingsLinks(
     val appearance: () -> Unit,
     val gestures: () -> Unit,
@@ -217,129 +284,62 @@ internal data class SettingsLinks(
     val templates: (() -> Unit)?,
 )
 
+/**
+ * This app's editor for a setting of the server's, or null where the web has the only one.
+ *
+ * The swipes are the one pair of choices with an editor here although they are not links: this
+ * phone also swipes to snooze, to move and to ask first, none of which the server's setting can
+ * hold.
+ */
+internal fun SettingsLinks.editorFor(setting: UserSetting): (() -> Unit)? =
+    when {
+        setting.card == "card-swipe-actions" -> gestures
+        setting.type != UserSetting.LINK -> null
+        else ->
+            when (setting.screen) {
+                "accounts",
+                "aliases",
+                "signature" -> accounts
+                "templates" -> templates
+                "encryptionKeys",
+                "contactKeys" -> encryption
+                "notificationRules" -> notifications
+                else -> null
+            }
+    }
+
 /** What the home page shows, gathered so the page can be drawn in a test without view models. */
 internal data class SettingsHome(
     val signedInAs: String,
     val server: String,
     val appVersion: String,
-    val theme: PlMailThemeChoice,
+    /** The theme's name as the server words it, or null where it does not. */
+    val theme: String?,
     val fontScale: Float,
     val swipes: SwipeActions,
     val accountCount: Int,
     val needingAttention: Int,
+    val serverVersion: String? = null,
+    /** Whether the server describes its Appearance page. */
+    val hasLook: Boolean = true,
 )
-
-/**
- * The web's settings areas, in `SettingsNavigation`'s order, plus the one only the phone has.
- *
- * [webPage] is the slug of the area's first page; the web addresses pages, not areas, by
- * `/settings/<slug>`. Null for [DEVICE], which has no web counterpart.
- */
-internal enum class SettingsArea(
-    val key: String,
-    @param:StringRes val title: Int,
-    val icon: ImageVector,
-    val webPage: String?,
-) {
-    ACCOUNT("account", R.string.settings_area_account, Icons.Outlined.Person, "profile"),
-    GENERAL("general", R.string.settings_area_general, Icons.Outlined.Tune, "region"),
-    MAIL_ACCOUNTS(
-        "mail_accounts",
-        R.string.settings_area_mail_accounts,
-        Icons.Outlined.AlternateEmail,
-        "accounts",
-    ),
-    INBOX("inbox", R.string.settings_area_inbox, Icons.Outlined.Inbox, "inboxes"),
-    SEARCH("search", R.string.settings_area_search, Icons.Outlined.Search, "mail-search"),
-    READING_WRITING(
-        "reading_writing",
-        R.string.settings_area_reading_writing,
-        Icons.Outlined.Edit,
-        "reading",
-    ),
-    CALENDAR_CONTACTS(
-        "calendar_contacts",
-        R.string.settings_area_calendar_contacts,
-        Icons.Outlined.CalendarMonth,
-        "calendars",
-    ),
-    ASSISTANT("assistant", R.string.settings_area_assistant, Icons.Outlined.AutoAwesome, "ai"),
-    INTEGRATIONS(
-        "integrations",
-        R.string.settings_area_integrations,
-        Icons.Outlined.Extension,
-        "integrations",
-    ),
-    DEVICE("device", R.string.settings_device, Icons.Outlined.Smartphone, null),
-}
-
-/**
- * One row on an area's page: a hand-built page of the app's, or — where [webPage] is set — one the
- * app links to on the web because it has no page for it yet, like the filters, which have no JMAP
- * methods (#121).
- */
-internal data class SettingsEntry(
-    @param:StringRes val title: Int,
-    val icon: ImageVector,
-    val onClick: () -> Unit = {},
-    val webPage: String? = null,
-)
-
-/** The app's own pages in [area]; empty where everything about it is still on the web. */
-internal fun SettingsLinks.entriesOf(area: SettingsArea): List<SettingsEntry> =
-    when (area) {
-        SettingsArea.GENERAL ->
-            listOf(SettingsEntry(R.string.appearance_title, Icons.Outlined.Palette, appearance))
-        SettingsArea.MAIL_ACCOUNTS ->
-            listOf(SettingsEntry(R.string.accounts_title, Icons.Outlined.AlternateEmail, accounts))
-        SettingsArea.INBOX ->
-            listOf(
-                SettingsEntry(
-                    R.string.notifications_title,
-                    Icons.Outlined.Notifications,
-                    notifications,
-                ),
-                SettingsEntry(R.string.swipe_title, Icons.Outlined.Swipe, gestures),
-                SettingsEntry(
-                    R.string.settings_filters,
-                    Icons.Outlined.FilterAlt,
-                    webPage = "filters",
-                ),
-            )
-        SettingsArea.READING_WRITING ->
-            listOfNotNull(
-                templates?.let {
-                    SettingsEntry(
-                        R.string.settings_templates,
-                        Icons.AutoMirrored.Outlined.Article,
-                        it,
-                    )
-                }
-            )
-        SettingsArea.DEVICE ->
-            listOf(
-                SettingsEntry(R.string.push_title, Icons.Outlined.NotificationsActive, push),
-                SettingsEntry(R.string.encryption_title, Icons.Outlined.Lock, encryption),
-                SettingsEntry(R.string.diagnostics_title, Icons.Outlined.MonitorHeart, diagnostics),
-            )
-        else -> emptyList()
-    }
 
 @Composable
 internal fun SettingsHomePage(
     home: SettingsHome,
     links: SettingsLinks,
     onFontScale: (Float) -> Unit,
+    onLook: () -> Unit,
+    onProfile: (() -> Unit)?,
     onDevice: () -> Unit,
+    state: SettingsState,
     onAll: () -> Unit,
+    onRetry: () -> Unit,
     openWeb: ((String) -> Unit)?,
     onBack: () -> Unit,
 ) {
     SettingsPage(title = stringResource(R.string.settings_title), onBack = onBack) {
-        AccountCard(
-            home = home,
-            onClick = openWeb?.let { open -> { open(webPath(SettingsArea.ACCOUNT)) } },
-        )
+        AccountCard(home = home, onClick = onProfile)
 
         Group(heading = stringResource(R.string.settings_frequent)) {
             SettingsRow(
@@ -349,12 +349,14 @@ internal fun SettingsHomePage(
             )
             // The whole Appearance page rather than the theme alone: it is where
             // the theme is, and density, type and layout beside it.
-            SettingsRow(
-                icon = Icons.Outlined.Palette,
-                title = stringResource(R.string.appearance_title),
-                value = stringResource(home.theme.label()),
-                onClick = links.appearance,
-            )
+            if (home.hasLook) {
+                SettingsRow(
+                    icon = Icons.Outlined.Palette,
+                    title = stringResource(R.string.appearance_title),
+                    value = home.theme,
+                    onClick = onLook,
+                )
+            }
             ChoiceRow(
                 icon = Icons.Outlined.FormatSize,
                 title = stringResource(R.string.appearance_font_scale),
@@ -414,100 +416,66 @@ internal fun SettingsHomePage(
             )
         }
 
-        AllSettingsRow(onClick = onAll)
-    }
-}
-
-@Composable
-internal fun AllSettingsPage(
-    links: SettingsLinks,
-    openWeb: ((String) -> Unit)?,
-    onArea: (SettingsArea) -> Unit,
-    onBack: () -> Unit,
-) {
-    SettingsPage(title = stringResource(R.string.settings_all), onBack = onBack) {
-        Group {
-            SettingsArea.entries.forEach { area ->
-                val native = links.entriesOf(area).isNotEmpty()
-
-                // An area with nothing of the app's own goes straight to the web,
-                // and says so on the row: a page holding only "More on the web"
-                // would be a tap that does nothing but announce another one.
-                if (native) {
-                    SettingsRow(
-                        icon = area.icon,
-                        title = stringResource(area.title),
-                        onClick = { onArea(area) },
-                    )
-                } else if (openWeb != null) {
-                    SettingsRow(
-                        icon = area.icon,
-                        title = stringResource(area.title),
+        when (state) {
+            is SettingsState.Ready ->
+                AllSettingsRow(
+                    title = stringResource(R.string.settings_all),
+                    summary = stringResource(R.string.settings_all_summary),
+                    onClick = onAll,
+                )
+            SettingsState.Unavailable ->
+                openWeb?.let { web ->
+                    AllSettingsRow(
+                        title = stringResource(R.string.settings_on_web),
+                        summary = stringResource(R.string.settings_on_web_summary),
                         leavesApp = true,
-                        onClick = { openWeb(webPath(area)) },
+                        onClick = { web("/settings/profile") },
                     )
                 }
-            }
+            SettingsState.Failed ->
+                AllSettingsRow(
+                    title = stringResource(R.string.settings_all),
+                    summary = stringResource(R.string.settings_unreachable),
+                    onClick = onRetry,
+                )
+            SettingsState.Loading -> Unit
         }
     }
 }
 
+/** What is true of this phone alone, and so is not the server's to describe. */
 @Composable
-internal fun SettingsAreaPage(
-    area: SettingsArea,
-    links: SettingsLinks,
-    home: SettingsHome,
-    openWeb: ((String) -> Unit)?,
-    onBack: () -> Unit,
-) {
-    SettingsPage(title = stringResource(area.title), onBack = onBack) {
+internal fun DevicePage(links: SettingsLinks, onBack: () -> Unit) {
+    SettingsPage(title = stringResource(R.string.settings_device), onBack = onBack) {
         Group {
-            links.entriesOf(area).forEach { entry ->
-                if (entry.webPage != null) {
-                    if (openWeb != null) {
-                        SettingsRow(
-                            icon = entry.icon,
-                            title = stringResource(entry.title),
-                            leavesApp = true,
-                            onClick = { openWeb("/settings/${entry.webPage}") },
-                        )
-                    }
-                    return@forEach
-                }
-                val warns = entry.onClick == links.accounts && home.needingAttention > 0
-                SettingsRow(
-                    icon = entry.icon,
-                    title = stringResource(entry.title),
-                    summary =
-                        if (warns) {
-                            pluralStringResource(
-                                R.plurals.settings_accounts_attention,
-                                home.needingAttention,
-                                home.needingAttention,
-                            )
-                        } else {
-                            null
-                        },
-                    summaryColor = if (warns) PlMailTheme.colors.warning else null,
-                    onClick = entry.onClick,
-                )
-            }
-        }
-
-        if (area.webPage != null && openWeb != null) {
-            Group {
-                SettingsRow(
-                    icon = area.icon,
-                    title = stringResource(R.string.settings_more_on_web),
-                    leavesApp = true,
-                    onClick = { openWeb(webPath(area)) },
-                )
-            }
+            SettingsRow(
+                icon = Icons.Outlined.Palette,
+                title = stringResource(R.string.settings_device_look),
+                onClick = links.appearance,
+            )
+            SettingsRow(
+                icon = Icons.Outlined.Swipe,
+                title = stringResource(R.string.swipe_title),
+                onClick = links.gestures,
+            )
+            SettingsRow(
+                icon = Icons.Outlined.NotificationsActive,
+                title = stringResource(R.string.push_title),
+                onClick = links.push,
+            )
+            SettingsRow(
+                icon = Icons.Outlined.Lock,
+                title = stringResource(R.string.encryption_title),
+                onClick = links.encryption,
+            )
+            SettingsRow(
+                icon = Icons.Outlined.MonitorHeart,
+                title = stringResource(R.string.diagnostics_title),
+                onClick = links.diagnostics,
+            )
         }
     }
 }
-
-private fun webPath(area: SettingsArea): String = "/settings/${area.webPage.orEmpty()}"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -760,23 +728,41 @@ private fun AccountCard(home: SettingsHome, onClick: (() -> Unit)?) {
                     color = PlMailTheme.colors.inkMuted,
                 )
             }
-            // The server's version joins this line once the session carries it
-            // (pl_mail#1030); until then only the app's is known here.
-            if (home.appVersion.isNotEmpty()) {
+            val versions =
+                listOfNotNull(
+                    home.serverVersion?.let {
+                        stringResource(R.string.settings_server_version, it)
+                    },
+                    home.appVersion
+                        .takeIf { it.isNotEmpty() }
+                        ?.let { stringResource(R.string.settings_app_version, it) },
+                )
+            if (versions.isNotEmpty()) {
                 Text(
-                    text = stringResource(R.string.settings_app_version, home.appVersion),
+                    text = versions.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = PlMailTheme.colors.inkMuted,
                 )
             }
         }
-        if (onClick != null) WebBadge()
+        if (onClick != null) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                tint = PlMailTheme.colors.inkFaint,
+            )
+        }
     }
 }
 
 /** The way to everything else, set apart from the rows above it by an outline. */
 @Composable
-private fun AllSettingsRow(onClick: () -> Unit) {
+private fun AllSettingsRow(
+    title: String,
+    summary: String,
+    onClick: () -> Unit,
+    leavesApp: Boolean = false,
+) {
     Row(
         modifier =
             Modifier.fillMaxWidth()
@@ -796,21 +782,25 @@ private fun AllSettingsRow(onClick: () -> Unit) {
         Icon(Icons.Outlined.Menu, contentDescription = null, tint = PlMailTheme.colors.ink)
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = stringResource(R.string.settings_all),
+                text = title,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
                 color = PlMailTheme.colors.ink,
             )
             Text(
-                text = stringResource(R.string.settings_all_summary),
+                text = summary,
                 style = MaterialTheme.typography.bodySmall,
                 color = PlMailTheme.colors.inkMuted,
             )
         }
-        Icon(
-            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-            contentDescription = null,
-            tint = PlMailTheme.colors.inkMuted,
-        )
+        if (leavesApp) {
+            WebBadge()
+        } else {
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                tint = PlMailTheme.colors.inkMuted,
+            )
+        }
     }
 }

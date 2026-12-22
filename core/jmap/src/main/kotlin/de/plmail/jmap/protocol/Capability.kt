@@ -155,6 +155,9 @@ object Capability {
     /** What a person sets under Settings on the web, one object per person (pl_mail#1030). */
     const val PREFERENCES = "urn:plmail:params:jmap:preferences"
 
+    /** Every setting of the web, described for an app to draw (#234, pl_mail#1030). */
+    const val USER_SETTINGS = "urn:ietf:params:jmap:usersettings"
+
     /** The usual declaration for a mail request. */
     val USING_MAIL = listOf(CORE, MAIL)
 
@@ -221,6 +224,8 @@ object Capability {
     val USING_AI = listOf(CORE, AI)
 
     val USING_PREFERENCES = listOf(CORE, PREFERENCES)
+
+    val USING_USER_SETTINGS = listOf(CORE, USER_SETTINGS)
 
     val USING_SHARED_MAILBOXES = listOf(CORE, SHARED_MAILBOX)
 

@@ -9,8 +9,6 @@ import de.plmail.core.database.ThreadEntity
 import de.plmail.jmap.client.JmapClient
 import de.plmail.jmap.mail.EmailFilter
 import de.plmail.jmap.mail.InboxTab
-import de.plmail.jmap.methods.AppearancePatch
-import de.plmail.jmap.methods.AppearanceSet
 import de.plmail.jmap.methods.EmailQuery
 import de.plmail.jmap.methods.EmailQueryResult
 import de.plmail.jmap.methods.InboxTabChanges
@@ -231,29 +229,13 @@ constructor(
     val serverHasTabs: Flow<Boolean> = cached.map { it.isNotEmpty() }.distinctUntilChanged()
 
     /**
-     * Switches the inbox between tabs and one list, for this person everywhere (#11): the web's
-     * Inbox tabs switch, written through `Appearance/set`.
+     * The inbox in tabs or as one list, as the person has just set it on the server (#11, #234).
      *
-     * On the device as soon as the server has it — every account row, and the inbox lists that were
-     * divided by the old answer, emptied so they are paged again under the new one. The cached
-     * Session is dropped too, or the next directory refresh would read the old answer out of it and
-     * switch the tabs straight back.
-     *
-     * False where it did not land: no connection, a server that cannot be reached, or one older
-     * than pl_mail v0.4.2, which refuses the property. Nothing changes on the device then.
+     * Every account row, and the inbox lists that were divided by the old answer, emptied so they
+     * are paged again under the new one. The cached Session is dropped too, or the next directory
+     * refresh would read the old answer out of it and switch the tabs straight back.
      */
-    suspend fun setWantsTabs(wanted: Boolean): Boolean {
-        val client = clients.current() ?: return false
-
-        val landed = runCatching {
-            val request = RequestBuilder(using = Capability.USING_APPEARANCE)
-            val set = request.add(AppearanceSet(AppearancePatch.build { inboxTabs(wanted) }))
-            client.send(request).result(set).refusal == null
-        }
-            .getOrDefault(false)
-
-        if (!landed) return false
-
+    suspend fun adoptWantsTabs(wanted: Boolean) {
         val changed = database.accounts().all().filter { it.wantsInboxTabs != wanted }
 
         database.withTransaction {
@@ -273,9 +255,7 @@ constructor(
                 }
             }
         }
-        runCatching { client.invalidateSession() }
-
-        return true
+        runCatching { clients.current()?.invalidateSession() }
     }
 
     /**

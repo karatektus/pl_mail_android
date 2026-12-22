@@ -19,6 +19,10 @@ dependencies {
     implementation(projects.core.datastore)
     implementation(projects.core.designsystem)
     implementation(projects.core.ui)
+    // The server's settings are drawn as it describes them (#234), JSON values
+    // included: the app sends back what was chosen without knowing its type.
+    implementation(projects.core.jmap)
+    implementation(libs.kotlinx.serialization.json)
 
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
