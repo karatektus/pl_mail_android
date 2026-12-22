@@ -84,6 +84,8 @@ abstract class DataModule {
     /** The one method of [InboxTabRepository] the push path needs. See [InboxTabRefresh]. */
     @Binds @Singleton abstract fun inboxTabRefresh(real: InboxTabRepository): InboxTabRefresh
 
+    @Binds abstract fun settingsEffects(effects: ServerSettingsEffects): SettingsEffects
+
     /** The one method of [UnifiedInboxRepository] the push path needs. */
     @Binds
     @Singleton

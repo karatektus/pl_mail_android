@@ -30,4 +30,6 @@ data class JmapPreferences(
     val undoSendSeconds: Int? = null,
     /** Whether Reply all comes before Reply where both are offered (pl_mail#1139). */
     val replyAllByDefault: Boolean? = null,
+    /** Which message of an open conversation comes first (pl_mail#976). */
+    val newestFirst: Boolean? = null,
 )

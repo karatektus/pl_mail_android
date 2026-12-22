@@ -93,15 +93,8 @@
     <string name="appearance_language_system">Das ist dieselbe Einstellung wie die von Android unter Einstellungen → Apps → plMail → Sprache. Eine Änderung an einer der beiden Stellen ändert beide.</string>
 
     <string name="appearance_sync">Wie im Web</string>
-    <string name="appearance_sync_body">Was du hier nicht selbst einstellst, folgt plMail in deinem Browser. Ausgeschaltet bleibt dieses Telefon bei dem, was es gerade zeigt. Was du auf diesem Bildschirm änderst, erreicht deinen Browser so oder so nicht – außer „Tabs im Posteingang“ unten, derselbe Schalter wie im Web. Beim Wiedereinschalten gelten wieder die Einstellungen des Browsers; die des Telefons werden verworfen.</string>
+    <string name="appearance_sync_body">Dieses Telefon sieht aus wie plMail in deinem Browser. Ausgeschaltet bleibt es bei dem, was es gerade zeigt; in deinem Browser ändert sich dabei nichts. Beim Wiedereinschalten gilt wieder das Aussehen des Browsers.</string>
 
-    <string name="appearance_theme">Farbschema</string>
-    <string name="theme_system">Wie das System</string>
-    <string name="theme_light">Hell</string>
-    <string name="theme_dark">Dunkel</string>
-    <string name="theme_nord">Nord</string>
-    <string name="theme_dusk">Dämmerung</string>
-    <string name="theme_solar">Solar</string>
 
     <string name="appearance_dynamic">Farben meines Hintergrundbilds</string>
     <string name="appearance_dynamic_body">Nimmt die Farben vom Hintergrundbild statt vom Schema oben. Hell oder dunkel richtet sich weiterhin nach deiner Wahl.</string>
@@ -112,51 +105,14 @@
     <string name="appearance_layout_body">Flach trennt mit Haarlinien auf der Seite. Flächen hebt Inhalte auf abgerundete Karten.</string>
     <string name="appearance_blur_unsupported">Im Web eingestellte Milchglas-Flächen werden hier nicht gezeichnet — Android kann nicht unscharf zeichnen, was hinter einer Fläche liegt. Deine Einstellung bleibt unverändert.</string>
 
-    <string name="appearance_density">Dichte</string>
-    <string name="density_comfortable">Bequem</string>
-    <string name="density_cosy">Mittel</string>
-    <string name="density_compact">Kompakt</string>
 
-    <string name="appearance_surface_density">Dichte je Bereich</string>
-    <string name="density_follow">Wie oben</string>
-    <string name="appearance_surface_sidebar">Ordnerliste</string>
-    <string name="appearance_surface_list">Mailliste</string>
-    <string name="appearance_surface_reading">Nachricht lesen</string>
-    <string name="appearance_surface_density_body">Überschreibt die Dichte oben für einen einzelnen Bereich.</string>
 
-    <string name="appearance_typography">Schrift</string>
-    <string name="font_system">System</string>
-    <string name="font_grotesk">Grotesk</string>
-    <string name="font_serif">Serif</string>
-    <string name="font_monospace">Mono</string>
-    <string name="appearance_font_family_body">Die Schrift, in der die App gezeichnet wird. Die Schrift geschriebener Mails ändert sie nicht.</string>
     <string name="appearance_font_scale">Textgröße</string>
-    <string name="appearance_font_scale_body">Wirkt zusätzlich zur Textgröße deines Geräts, beide multiplizieren sich also. Für wirklich große Schrift ist die Geräteeinstellung die richtige.</string>
 
-    <string name="appearance_list">Mailliste</string>
-    <string name="appearance_reading">Lesen</string>
-    <string name="appearance_conversation_order">Reihenfolge im Gespräch</string>
-    <string name="appearance_oldest_first">Älteste zuerst</string>
-    <string name="appearance_newest_first">Neueste zuerst</string>
-    <string name="appearance_conversation_order_body">Welche Nachricht eines geöffneten Gesprächs oben steht, nur auf diesem Gerät. Antworten und Weiterleiten beziehen sich weiterhin auf die neueste Nachricht.</string>
-    <string name="appearance_list_avatars">Avatare zeigen</string>
-    <string name="appearance_list_avatars_body">Der farbige Kreis mit dem Anfangsbuchstaben des Absenders. Ausgeschaltet gewinnt der Betreff die Breite zurück.</string>
-    <string name="appearance_preview_lines">Vorschau</string>
-    <string name="preview_none">Keine</string>
-    <string name="preview_one">Eine Zeile</string>
-    <string name="preview_two">Zwei Zeilen</string>
-    <string name="appearance_unread_emphasis">Ungelesene Mail</string>
-    <string name="emphasis_subtle">Dezent</string>
-    <string name="emphasis_standard">Normal</string>
-    <string name="emphasis_strong">Deutlich</string>
-    <string name="appearance_account_corner">Konto kennzeichnen</string>
-    <string name="appearance_account_corner_body">Färbt eine Ecke jeder Zeile nach dem Konto, in dem die Mail angekommen ist. Erscheint nur in einer Liste, die mehrere Konten gleichzeitig zeigt.</string>
 
     <string name="appearance_accessibility">Barrierefreiheit</string>
     <string name="appearance_solid_panes">Flächen deckend halten</string>
     <string name="appearance_solid_panes_body">Schaltet durchscheinende Flächen ab. Android hat dafür keine Systemeinstellung, deshalb steht sie hier; reduzierte Bewegung wird automatisch aus den Geräteeinstellungen übernommen.</string>
-    <string name="appearance_pane_alpha">Deckkraft der Flächen</string>
-    <string name="appearance_pane_sample">So sieht eine Fläche aus.</string>
 
     <string name="appearance_home_screen">Startbildschirm</string>
     <string name="appearance_calendar_icon">Kalender als eigene App anzeigen</string>
@@ -270,10 +226,6 @@
     <string name="encryption_forget_explains">Verschlüsselte Mails lassen sich hier erst wieder öffnen, wenn du die Schlüssel per Kopplung oder mit deinem Passwort zurückholst. Auf deinem Server ändert sich nichts.</string>
     <string name="encryption_forget_confirm">Entfernen</string>
     <string name="encryption_forget_cancel">Behalten</string>
-    <string name="appearance_inbox">Posteingang</string>
-    <string name="appearance_inbox_tabs">Tabs im Posteingang</string>
-    <string name="appearance_inbox_tabs_body">Allgemein, Soziale Netzwerke, Werbung und die übrigen. Aus zeigt den Posteingang als eine Liste. Derselbe Schalter wie im Web, er ändert den Posteingang also auch dort.</string>
-    <string name="appearance_inbox_tabs_failed">Der Schalter konnte nicht geändert werden. Der Server ist vielleicht nicht erreichbar oder älter als plMail 0.4.2; schalte ihn stattdessen im Web um.</string>
     <string name="addresses_open">Absenderadressen</string>
     <string name="addresses_title">Absenderadressen</string>
     <string name="addresses_add">Adresse hinzufügen</string>
@@ -321,22 +273,11 @@
     <string name="settings_percent">%1$d %%</string>
     <string name="settings_swipe_value">%1$s · %2$s</string>
     <string name="settings_device">Dieses Gerät</string>
-    <string name="settings_device_summary">Push, Verschlüsselung, Diagnose</string>
+    <string name="settings_device_summary">Aussehen, Push, Verschlüsselung, Diagnose</string>
     <string name="settings_all">Alle Einstellungen</string>
     <string name="settings_all_summary">Die Bereiche wie im Web</string>
     <string name="settings_app_version">App %1$s</string>
-    <string name="settings_filters">Filter</string>
     <string name="settings_web_badge">Web</string>
-    <string name="settings_more_on_web">Mehr im Web</string>
-    <string name="settings_area_account">Konto</string>
-    <string name="settings_area_general">Allgemein</string>
-    <string name="settings_area_mail_accounts">E-Mail-Konten</string>
-    <string name="settings_area_inbox">Posteingang</string>
-    <string name="settings_area_search">Suche</string>
-    <string name="settings_area_reading_writing">Lesen &amp; Schreiben</string>
-    <string name="settings_area_calendar_contacts">Kalender &amp; Kontakte</string>
-    <string name="settings_area_assistant">Assistent &amp; Automatik</string>
-    <string name="settings_area_integrations">Integrationen</string>
     <plurals name="settings_accounts_count">
         <item quantity="one">%d Konto</item>
         <item quantity="other">%d Konten</item>
@@ -377,4 +318,21 @@
     <string name="accounts_share">Postfach teilen</string>
     <string name="accounts_share_summary">Wähle im Web, wer es noch nutzen darf</string>
     <string name="addresses_signature_managed">Diese Signatur legt deine Organisation fest.</string>
+    <string name="settings_search">Einstellungen durchsuchen</string>
+    <string name="settings_search_none">Keine Einstellung passt zu „%1$s“.</string>
+    <string name="settings_search_choices">Suchen</string>
+    <string name="settings_not_saved">Das ließ sich nicht speichern. Dein Server ist vielleicht nicht erreichbar.</string>
+    <string name="settings_unreachable">Sie ließen sich nicht laden. Tippe, um es noch einmal zu versuchen.</string>
+    <string name="settings_save">Speichern</string>
+    <string name="settings_cancel">Abbrechen</string>
+    <string name="settings_less">%1$s: weniger</string>
+    <string name="settings_more">%1$s: mehr</string>
+    <string name="settings_color_hue">Farbton</string>
+    <string name="settings_color_strength">Sättigung</string>
+    <string name="settings_color_brightness">Helligkeit</string>
+    <string name="settings_own_look">Dieses Telefon behält sein eigenes Aussehen, Änderungen hier siehst du also nur im Browser. Das änderst du unter „Dieses Gerät“ mit „Wie im Web“.</string>
+    <string name="settings_device_look">Aussehen auf diesem Telefon</string>
+    <string name="settings_server_version">Server %1$s</string>
+    <string name="settings_on_web">Alle Einstellungen im Web</string>
+    <string name="settings_on_web_summary">Dein Server ist zu alt, um sie hier zu zeigen</string>
 </resources>
