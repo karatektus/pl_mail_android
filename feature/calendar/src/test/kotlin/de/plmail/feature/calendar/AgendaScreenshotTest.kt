@@ -1,6 +1,9 @@
 package de.plmail.feature.calendar
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -15,6 +18,9 @@ import de.plmail.core.database.AgendaRow
 import de.plmail.core.database.CalendarEntity
 import de.plmail.core.designsystem.PlMailTheme
 import de.plmail.core.designsystem.PlMailThemeChoice
+import de.plmail.jmap.calendar.DialIn
+import de.plmail.jmap.calendar.MeetingLink
+import de.plmail.jmap.calendar.OnlineMeeting
 import java.time.LocalDate
 import java.util.TimeZone
 import org.junit.Before
@@ -194,6 +200,56 @@ class AgendaScreenshotTest {
                 .captureRoboImage(
                     "src/test/screenshots/agenda-$name-${choice.name.lowercase()}.png"
                 )
+        }
+    }
+
+    /** A Teams invitation with a colour of its own: the header, the call, and what was written. */
+    @Test
+    fun eventWithACall() {
+        val meeting =
+            OnlineMeeting(
+                provider = "teams",
+                joinUrl = "https://teams.example/j/1",
+                meetingId = "324 188 902 11",
+                passcode = "qX7bPa",
+                conferenceId = "512 448 03#",
+                dialIns = listOf(DialIn("+49 69 5500 1100", "tel:+496955001100", "Frankfurt")),
+                links = listOf(MeetingLink("Meeting options", "https://teams.example/options")),
+                description = "Agenda: the budget<https://example.org/budget>, then holidays.",
+            )
+        val event =
+            row(
+                    title = "Quarterly figures",
+                    start = "2026-08-06T14:30:00",
+                    end = "2026-08-06T16:00:00",
+                    location = "Room 4, second floor",
+                )
+                .copy(
+                    eventColor = "darkorange",
+                    onlineMeeting = meeting.encode(),
+                    description = "Everything the invitation said.",
+                )
+        val scheme = mutableStateOf(PlMailThemeChoice.LIGHT)
+
+        compose.setContent {
+            PlMailTheme(theme = scheme.value, reduceMotion = true) {
+                Surface(modifier = Modifier.fillMaxSize(), color = PlMailTheme.colors.surface) {
+                    Column(
+                        modifier = Modifier.padding(PlMailTheme.spacing.gutter),
+                        verticalArrangement = Arrangement.spacedBy(PlMailTheme.spacing.large),
+                    ) {
+                        EventDetails(EventCluster(listOf(event)))
+                    }
+                }
+            }
+        }
+
+        listOf(PlMailThemeChoice.LIGHT, PlMailThemeChoice.DARK).forEach { choice ->
+            scheme.value = choice
+            compose.waitForIdle()
+            compose
+                .onRoot()
+                .captureRoboImage("src/test/screenshots/event-call-${choice.name.lowercase()}.png")
         }
     }
 

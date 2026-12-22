@@ -12,13 +12,13 @@
     <string name="calendar_empty_body">Die nächsten 30 Tage sind frei.</string>
     <string name="calendar_loading">Kalender wird geladen…</string>
 
-    <string name="calendar_offline">Sie sind offline. Das sind die Termine, die bereits auf dem Gerät liegen.</string>
+    <string name="calendar_offline">Du bist offline. Das sind die Termine, die bereits auf dem Gerät liegen.</string>
     <string name="calendar_unreachable">plMail konnte %1$s nicht erreichen. Das sind die Termine, die bereits auf dem Gerät liegen.</string>
     <string name="calendar_unreachable_unnamed">plMail konnte den Server nicht erreichen. Das sind die Termine, die bereits auf dem Gerät liegen.</string>
     <string name="calendar_refresh_refused">Der Kalender konnte nicht aktualisiert werden: %1$s</string>
 
-    <string name="calendar_horizon">Ihr Server schreibt wiederkehrende Termine nur für einen begrenzten Zeitraum um den heutigen Tag heraus (%1$s). Weiter entfernte Tage können deshalb unvollständig sein.</string>
-    <string name="calendar_horizon_generic">Ihr Server schreibt wiederkehrende Termine nur für einen begrenzten Zeitraum um den heutigen Tag heraus. Weit entfernte Tage können deshalb unvollständig sein.</string>
+    <string name="calendar_horizon">Dein Server schreibt wiederkehrende Termine nur für einen begrenzten Zeitraum um den heutigen Tag heraus (%1$s). Weiter entfernte Tage können deshalb unvollständig sein.</string>
+    <string name="calendar_horizon_generic">Dein Server schreibt wiederkehrende Termine nur für einen begrenzten Zeitraum um den heutigen Tag heraus. Weit entfernte Tage können deshalb unvollständig sein.</string>
 
     <string name="calendar_row_a11y">%1$s, %2$s, in %3$s</string>
     <string name="calendar_row_a11y_located">%1$s, %2$s, Ort %3$s, in %4$s</string>
@@ -71,7 +71,7 @@
     <string name="calendar_repeat_yearly">Jährlich</string>
     <string name="calendar_repeat_kept">Wiederholt sich. Wie oft, bleibt beim Speichern genau so, wie es ist.</string>
 
-    <string name="calendar_none_writable">Keiner Ihrer Kalender nimmt neue Termine an.</string>
+    <string name="calendar_none_writable">Keiner deiner Kalender nimmt neue Termine an.</string>
     <string name="calendar_write_refused">Der Server hat diese Änderung abgelehnt: %1$s</string>
     <string name="calendar_write_unreachable">plMail konnte %1$s nicht erreichen. Es wurde nichts geändert.</string>
     <string name="calendar_write_unreachable_unnamed">plMail konnte den Server nicht erreichen. Es wurde nichts geändert.</string>
@@ -107,4 +107,45 @@
         <item quantity="one">%1$d weiterer</item>
         <item quantity="other">%1$d weitere</item>
     </plurals>
+
+    <string name="calendar_more">Weitere Optionen</string>
+    <string name="calendar_day_and_time">%1$s · %2$s</string>
+    <string name="calendar_color">Farbe</string>
+    <string name="calendar_color_calendar">Kalenderfarbe</string>
+    <string name="calendar_meeting">Online-Besprechung</string>
+    <string name="calendar_meeting_id">Besprechungs-ID</string>
+    <string name="calendar_meeting_passcode">Kenncode</string>
+    <string name="calendar_meeting_conference">Konferenz-ID</string>
+    <string name="calendar_meeting_phone">Per Telefon</string>
+    <string name="calendar_meeting_more_numbers">Weitere Nummern im ganzen Text: %1$d</string>
+    <string name="calendar_meeting_full_text">Ganzer Einladungstext</string>
+    <string name="calendar_meeting_copy">Kopieren: %1$s</string>
+    <string name="calendar_join_teams">Teams-Besprechung beitreten</string>
+    <string name="calendar_join_zoom">Zoom-Besprechung beitreten</string>
+    <string name="calendar_join_meet">Google Meet beitreten</string>
+    <string name="calendar_join_webex">Webex-Besprechung beitreten</string>
+    <string name="calendar_join_goto">GoTo-Besprechung beitreten</string>
+    <string name="calendar_join_jitsi">Jitsi-Besprechung beitreten</string>
+    <string name="calendar_join_nextcloud">Nextcloud-Talk-Anruf beitreten</string>
+    <string name="calendar_join_other">Online-Besprechung beitreten</string>
+    <string name="calendar_color_crimson">Karmesinrot</string>
+    <string name="calendar_color_tomato">Tomatenrot</string>
+    <string name="calendar_color_darkorange">Dunkelorange</string>
+    <string name="calendar_color_goldenrod">Goldrute</string>
+    <string name="calendar_color_gold">Gold</string>
+    <string name="calendar_color_yellowgreen">Gelbgrün</string>
+    <string name="calendar_color_olivedrab">Olivgrün</string>
+    <string name="calendar_color_seagreen">Seegrün</string>
+    <string name="calendar_color_mediumseagreen">Mittleres Seegrün</string>
+    <string name="calendar_color_lightseagreen">Helles Seegrün</string>
+    <string name="calendar_color_teal">Petrol</string>
+    <string name="calendar_color_darkturquoise">Dunkeltürkis</string>
+    <string name="calendar_color_steelblue">Stahlblau</string>
+    <string name="calendar_color_royalblue">Königsblau</string>
+    <string name="calendar_color_slateblue">Schieferblau</string>
+    <string name="calendar_color_mediumpurple">Mittleres Lila</string>
+    <string name="calendar_color_orchid">Orchidee</string>
+    <string name="calendar_color_mediumvioletred">Mittleres Violettrot</string>
+    <string name="calendar_color_palevioletred">Blasses Violettrot</string>
+    <string name="calendar_color_sienna">Siena</string>
 </resources>

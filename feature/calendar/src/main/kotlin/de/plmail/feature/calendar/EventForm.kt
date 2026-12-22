@@ -49,6 +49,12 @@ data class EventFormState(
     val repeat: Repeat = Repeat.NEVER,
     val location: String = "",
     val description: String = "",
+    /** A colour of the event's own, as the server spells it. Null draws the calendar's. */
+    val color: String? = null,
+    /** What [color] was when the form opened. */
+    val savedColor: String? = null,
+    /** The calendar an existing event is on, which decides which others it can move to. */
+    val savedCalendarKey: String? = null,
 ) {
 
     val start: LocalDateTime
@@ -103,6 +109,9 @@ data class EventFormState(
             location = location.trim().takeIf { it.isNotBlank() },
             description = description.trim().takeIf { it.isNotBlank() },
             recurrenceRule = if (isCreating) repeat.toRule() else null,
+            color = color,
+            isColorChanged = color != savedColor,
+            calendarKey = calendarKey,
         )
 
     companion object {
@@ -184,6 +193,9 @@ data class EventFormState(
                 repeat = Repeat.NEVER,
                 location = event.location.orEmpty(),
                 description = event.description.orEmpty(),
+                color = event.color,
+                savedColor = event.color,
+                savedCalendarKey = event.calendarKey,
             )
         }
     }

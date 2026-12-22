@@ -168,6 +168,8 @@ class EmailGet(
                     "htmlBody",
                     "attachments",
                     "bodyValues",
+                    // Whether Reply all is offered, and whom it copies in (#242).
+                    "replyAllCc",
                 )
 
         /**

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="channel_group_accounts">Konten</string>
-    <string name="channel_description">Neue Nachrichten dieses Kontos aus den Labels, die Sie eingeschaltet haben.</string>
+    <string name="channel_description">Neue Nachrichten dieses Kontos aus den Labels, die du eingeschaltet hast.</string>
 
     <string name="notification_you">Ich</string>
     <string name="no_subject">(kein Betreff)</string>
@@ -14,13 +14,13 @@
     <string name="action_reply">Antworten</string>
     <string name="action_try_again">Erneut versuchen</string>
 
-    <string name="reply_hint">Ihre Antwort</string>
+    <string name="reply_hint">Deine Antwort</string>
     <string name="reply_sending">Wird gesendet …</string>
 
     <string name="reply_not_sent">Antwort nicht gesendet</string>
-    <string name="reply_failed_offline">Es bestand keine Verbindung zu Ihrem Server. Ihre Antwort ist noch da.</string>
-    <string name="reply_failed_unanswerable">Auf diese Nachricht kann aus der Benachrichtigung heraus nicht geantwortet werden. Öffnen Sie plMail, um zu antworten.</string>
-    <string name="reply_failed_refused">Ihr Server hat die Antwort nicht angenommen. Öffnen Sie plMail, um sie zu senden.</string>
+    <string name="reply_failed_offline">Es bestand keine Verbindung zu deinem Server. Deine Antwort ist noch da.</string>
+    <string name="reply_failed_unanswerable">Auf diese Nachricht kann aus der Benachrichtigung heraus nicht geantwortet werden. Öffne plMail, um zu antworten.</string>
+    <string name="reply_failed_refused">Dein Server hat die Antwort nicht angenommen. Öffne plMail, um sie zu senden.</string>
 
     <plurals name="new_messages">
         <item quantity="one">1 neue Nachricht</item>

@@ -56,9 +56,9 @@
     <string name="compose_scheduled_for">Wird %1$s gesendet</string>
     <string name="compose_cancel_schedule">Abbrechen</string>
 
-    <string name="compose_error_no_recipients">Fügen Sie eine Empfängerin oder einen Empfänger hinzu.</string>
-    <string name="compose_error_not_an_address">„%1$s“ ist keine E-Mail-Adresse. Korrigieren Sie sie im Feld oder entfernen Sie sie.</string>
-    <string name="compose_error_no_identity">Noch kann kein Konto senden. Prüfen Sie, ob Ihr Server erreichbar ist.</string>
+    <string name="compose_error_no_recipients">Füge eine Empfängerin oder einen Empfänger hinzu.</string>
+    <string name="compose_error_not_an_address">„%1$s“ ist keine E-Mail-Adresse. Korrigiere sie im Feld oder entferne sie.</string>
+    <string name="compose_error_no_identity">Noch kann kein Konto senden. Prüfe, ob dein Server erreichbar ist.</string>
     <string name="compose_error_no_original">Diese Nachricht konnte nicht geladen werden, es gibt also nichts zu zitieren.</string>
     <string name="compose_error_save_failed">Der Entwurf konnte nicht gespeichert werden: %1$s</string>
     <string name="compose_error_cancel_failed">Der geplante Versand konnte nicht zurückgenommen werden: %1$s</string>
@@ -242,4 +242,7 @@
     <string name="compose_ai_nothing">Schreib zuerst etwas oder antworte auf eine Nachricht, damit es etwas zum Arbeiten gibt.</string>
     <string name="compose_ai_replaced">Dein Text wurde ersetzt.</string>
     <string name="compose_ai_undo">Rückgängig</string>
+    <string name="compose_other_address">Andere Adresse</string>
+    <string name="compose_other_address_at">Andere Adresse bei %1$s</string>
+    <string name="compose_other_address_use">Verwenden</string>
 </resources>

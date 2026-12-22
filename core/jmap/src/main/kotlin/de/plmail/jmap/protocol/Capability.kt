@@ -152,6 +152,9 @@ object Capability {
      */
     const val POLICIES = "urn:plmail:params:jmap:policies"
 
+    /** What a person sets under Settings on the web, one object per person (pl_mail#1030). */
+    const val PREFERENCES = "urn:plmail:params:jmap:preferences"
+
     /** The usual declaration for a mail request. */
     val USING_MAIL = listOf(CORE, MAIL)
 
@@ -216,6 +219,8 @@ object Capability {
 
     /** For `AiJob/set` and `/get`. Per user, so no mail capability is involved. */
     val USING_AI = listOf(CORE, AI)
+
+    val USING_PREFERENCES = listOf(CORE, PREFERENCES)
 
     /** For `UnifiedInbox/get`. Only ever sent to an account that advertises [UNIFIED_INBOXES]. */
     val USING_UNIFIED_INBOXES = listOf(CORE, MAIL, UNIFIED_INBOXES)

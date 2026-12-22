@@ -13,6 +13,7 @@ import de.plmail.core.datastore.CredentialStore
 import de.plmail.jmap.calendar.Calendar
 import de.plmail.jmap.calendar.CalendarEvent
 import de.plmail.jmap.calendar.CalendarEventFilter
+import de.plmail.jmap.calendar.OnlineMeeting
 import de.plmail.jmap.calendar.RecurrenceRule
 import de.plmail.jmap.client.JmapClient
 import de.plmail.jmap.methods.CalendarChanges
@@ -47,6 +48,7 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -239,6 +241,15 @@ data class EventDraft(
      * exist yet.
      */
     val recurrenceRule: RecurrenceRule? = null,
+    /** The event's own colour, or null for its calendar's. Sent only when [isColorChanged]. */
+    val color: String? = null,
+    /**
+     * Whether the user chose a colour. An edit that did not leaves the property out, so a server
+     * from before event colours is not asked to refuse the whole save over one.
+     */
+    val isColorChanged: Boolean = false,
+    /** The calendar an update files the event in; null leaves it where it is. */
+    val calendarKey: String? = null,
 )
 
 /**
@@ -425,6 +436,9 @@ constructor(
 
         return try {
             runRefresh(client, origin, window)
+        } catch (cancelled: CancellationException) {
+            // The window changed and a newer refresh took over: nothing failed (#213).
+            throw cancelled
         } catch (offline: IOException) {
             CalendarRefresh.Unreachable(host = null)
         } catch (unreachable: JmapError.Unreachable) {
@@ -1086,14 +1100,21 @@ constructor(
         val stored = draft.onEventClock(existing.timeZone)
         val client = clients.current() ?: return CalendarWriteResult.NoCalendarAccount
 
+        val movedTo =
+            draft.calendarKey
+                ?.takeIf { it != existing.calendarKey }
+                ?.let { database.calendars().byUid(it) }
+                // An id means nothing to another account's server.
+                ?.takeIf { it.accountKey == existing.accountKey }
+
         val previous = database.calendarEvents().occurrencesOf(eventKey)
         val updated =
             stored.toEntity(
                 uid = existing.uid,
                 accountKey = existing.accountKey,
                 eventId = existing.eventId,
-                calendarKey = existing.calendarKey,
-                calendarId = existing.calendarId,
+                calendarKey = movedTo?.uid ?: existing.calendarKey,
+                calendarId = movedTo?.calendarId ?: existing.calendarId,
                 // The zone the event already has, not the calendar's: an update
                 // sends no `timeZone`, so the server keeps the one it holds, and
                 // the row has to be read in the zone `stored` was converted to.
@@ -1102,6 +1123,8 @@ constructor(
                 isRecurring = existing.isRecurring,
                 sequence = existing.sequence,
                 recurrenceOverrides = existing.recurrenceOverrides,
+                keptColor = existing.color,
+                onlineMeeting = existing.onlineMeeting,
             )
 
         suspend fun restore() {
@@ -1122,6 +1145,10 @@ constructor(
             if (!existing.isRecurring) {
                 database.calendarEvents().clearOccurrencesOf(eventKey)
                 database.calendarEvents().upsertOccurrences(updated.placeFromItself(zone))
+            } else if (movedTo != null) {
+                database
+                    .calendarEvents()
+                    .upsertOccurrences(previous.map { it.copy(calendarKey = movedTo.uid) })
             }
         }
 
@@ -1136,7 +1163,11 @@ constructor(
                 request.add(
                     CalendarEventSet(
                         accountId = accountId,
-                        update = mapOf(CalendarEventId(existing.eventId) to stored.toPatch()),
+                        update =
+                            mapOf(
+                                CalendarEventId(existing.eventId) to
+                                    stored.toPatch(movedTo?.calendarId)
+                            ),
                     )
                 )
 
@@ -1226,6 +1257,8 @@ constructor(
     ): CalendarWriteResult =
         try {
             block()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (offline: IOException) {
             onFailure()
             CalendarWriteResult.Unreachable(host = null)
@@ -1250,6 +1283,8 @@ constructor(
     private suspend fun hasCalendarAccount(): Boolean =
         try {
             clients.current()?.session()?.calendarAccounts?.isNotEmpty() == true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (unreachable: IOException) {
             false
         } catch (refused: Exception) {
@@ -1461,6 +1496,8 @@ constructor(
                 "sequence",
                 "locations",
                 "recurrenceOverrides",
+                "color",
+                OnlineMeeting.PROPERTY,
             )
     }
 }
@@ -1621,6 +1658,8 @@ private fun CalendarEvent.toEntity(accountKey: String) =
             recurrenceOverrides
                 .takeIf { it.isNotEmpty() }
                 ?.let { Json.encodeToString(JsonObject.serializer(), JsonObject(it)) },
+        color = color,
+        onlineMeeting = onlineMeeting?.encode(),
     )
 
 /**
@@ -1759,9 +1798,10 @@ private fun EventDraft.toNewEvent(calendarId: CalendarId) =
         location = location,
         status = status,
         recurrenceRule = recurrenceRule,
+        color = color,
     )
 
-private fun EventDraft.toPatch(): CalendarEventPatch {
+private fun EventDraft.toPatch(movedTo: String?): CalendarEventPatch {
     val draft = this
 
     return CalendarEventPatch.build {
@@ -1773,6 +1813,8 @@ private fun EventDraft.toPatch(): CalendarEventPatch {
         location(draft.location)
         status(draft.status)
         draft.timeZone?.let { timeZone(it) }
+        if (draft.isColorChanged) color(draft.color)
+        movedTo?.let { calendarId(CalendarId(it)) }
     }
 }
 
@@ -1787,6 +1829,8 @@ private fun EventDraft.toEntity(
     isRecurring: Boolean,
     sequence: Int,
     recurrenceOverrides: String? = null,
+    keptColor: String? = null,
+    onlineMeeting: String? = null,
 ) =
     CalendarEventEntity(
         uid = uid,
@@ -1809,6 +1853,8 @@ private fun EventDraft.toEntity(
         isRecurring = isRecurring,
         sequence = sequence,
         recurrenceOverrides = recurrenceOverrides,
+        color = if (isColorChanged) color else keptColor,
+        onlineMeeting = onlineMeeting,
     )
 
 /**

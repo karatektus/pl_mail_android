@@ -102,9 +102,14 @@ class FeedMediator(
      * `SyncResult.NeedsRepage` durable: until this, the sync worked out that the list was
      * unreconstructible and then threw that conclusion away, and the list went on drawing whatever
      * it happened to hold.
+     *
+     * **And whether this list was paged since** (#236). The account's cursor comes back with the
+     * first page of *any* list, so it cannot speak for the others: losing it clears the account's
+     * cursor in every list, and a list without one is paged again whichever list was opened first.
      */
     private suspend fun needsRepage(): Boolean = sources.any {
-        database.accounts().byUid(it.accountKey)?.emailState == null
+        database.accounts().byUid(it.accountKey)?.emailState == null ||
+            database.feed().cursor(feedId, it.accountKey) == null
     }
 
     override suspend fun load(
@@ -164,7 +169,15 @@ class FeedMediator(
                 }
 
                 database.feed().upsertEntries((batch.rows + pinned).map { it.toEntry(feedId) })
-                feed.cursors.forEach { database.feed().upsertCursor(it.toEntity(feedId)) }
+                // Not an account that did not answer and had never been paged since its cursor was
+                // lost: writing one would call its old rows current (#236).
+                val unanswered = batch.failures.mapTo(mutableSetOf()) { it.accountKey }
+                feed.cursors
+                    .filter {
+                        it.accountKey !in unanswered ||
+                            database.feed().cursor(feedId, it.accountKey) != null
+                    }
+                    .forEach { database.feed().upsertCursor(it.toEntity(feedId)) }
 
                 // Counted rather than derived from `batch.rows.size`: an
                 // append adds to what is already there, and an upsert of a

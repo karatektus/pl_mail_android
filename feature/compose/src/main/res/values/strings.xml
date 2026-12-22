@@ -309,4 +309,7 @@
     <string name="compose_ai_nothing">Write something first, or reply to a message, so there is something to work from.</string>
     <string name="compose_ai_replaced">Your text was replaced.</string>
     <string name="compose_ai_undo">Undo</string>
+    <string name="compose_other_address">Another address</string>
+    <string name="compose_other_address_at">Another address at %1$s</string>
+    <string name="compose_other_address_use">Use</string>
 </resources>

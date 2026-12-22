@@ -1,6 +1,8 @@
 package de.plmail.core.data
 
+import de.plmail.core.database.AccountEntity
 import de.plmail.core.database.PlMailDatabase
+import de.plmail.core.database.StoreKey
 import de.plmail.core.datastore.AccountPrefsStore
 import de.plmail.core.datastore.CredentialStore
 import de.plmail.jmap.client.HttpResponse
@@ -63,6 +65,33 @@ class ServerOldestTest {
 
         assertEquals(emptyMap(), repository(answering("[]")).serverOldest())
     }
+
+    /** Nine accounts are eighteen calls, which one request of sixteen refused to hold (#233). */
+    @Test
+    fun `more accounts than one request holds are asked in several`() = runTest {
+        repeat(9) { database.accounts().upsert(listOf(account("a$it"))) }
+        val transport = answering("[]")
+
+        assertEquals(emptyMap(), repository(transport).serverOldest())
+
+        val batches =
+            transport.requests
+                .mapNotNull { it.body?.decodeToString() }
+                .map { body -> body.split("[\"Email/query\"").size - 1 }
+        assertEquals(9, batches.sum())
+        assertTrue(batches.all { it <= 8 }, "$batches")
+    }
+
+    private fun account(id: String) =
+        AccountEntity(
+            uid = StoreKey.account(TEST_SERVER, id),
+            serverId = TEST_SERVER,
+            accountId = id,
+            name = id,
+            isPersonal = true,
+            isReadOnly = false,
+            sortIndex = 0,
+        )
 
     private suspend fun repository(transport: RecordingTransport): AccountsRepository =
         AccountsRepository(

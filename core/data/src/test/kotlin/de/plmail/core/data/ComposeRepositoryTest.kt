@@ -11,6 +11,7 @@ import de.plmail.core.datastore.AccountPrefsStore
 import de.plmail.core.datastore.CredentialStore
 import de.plmail.core.datastore.KeyVault
 import de.plmail.core.datastore.ServerConnection
+import de.plmail.core.datastore.ServerPreferencesStore
 import de.plmail.jmap.client.Credential
 import de.plmail.jmap.client.HttpRequest
 import de.plmail.jmap.client.HttpResponse
@@ -511,7 +512,8 @@ class ComposeRepositoryTest {
 
         assertEquals(
             SubmissionMode.SERVER_HOLD,
-            repository(scripted(session = SUBMISSION_SESSION)).submissionMode(testAccountKey),
+            repository(scripted(session = SUBMISSION_SESSION))
+                .submissionMode(testAccountKey, HOLD_SECONDS),
         )
     }
 
@@ -526,7 +528,8 @@ class ComposeRepositoryTest {
 
         assertEquals(
             SubmissionMode.LOCAL_DELAY,
-            repository(scripted(session = SUBMISSION_SESSION)).submissionMode(secondAccountKey),
+            repository(scripted(session = SUBMISSION_SESSION))
+                .submissionMode(secondAccountKey, HOLD_SECONDS),
         )
     }
 
@@ -538,7 +541,8 @@ class ComposeRepositoryTest {
 
         assertEquals(
             SubmissionMode.LOCAL_DELAY,
-            repository(scripted(session = NO_EXTENSION_SESSION)).submissionMode(testAccountKey),
+            repository(scripted(session = NO_EXTENSION_SESSION))
+                .submissionMode(testAccountKey, HOLD_SECONDS),
         )
     }
 
@@ -548,7 +552,8 @@ class ComposeRepositoryTest {
 
         assertEquals(
             SubmissionMode.LOCAL_DELAY,
-            repository(RecordingTransport { error("asleep") }).submissionMode(testAccountKey),
+            repository(RecordingTransport { error("asleep") })
+                .submissionMode(testAccountKey, HOLD_SECONDS),
         )
     }
 
@@ -984,6 +989,10 @@ class ComposeRepositoryTest {
             context = context,
             database = database,
             clients = clients,
+            ServerPreferencesRepository(
+                clients = clients,
+                ServerPreferencesStore(InMemoryPreferences()),
+            ),
             credentials = credentials,
             mail = MailRepository(database),
             accounts = AccountsRepository(database, prefs, clients, credentials),
@@ -1209,3 +1218,5 @@ class ComposeRepositoryTest {
             """
     }
 }
+
+private const val HOLD_SECONDS = 10L

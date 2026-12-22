@@ -81,12 +81,29 @@ class FeedMediatorTest {
         runTest {
             database.seedAccount(emailState = "s5")
             database.seedEntry(inbox, "t1")
+            database.seedCursor(inbox, lastSortDate = 1_000)
 
             assertEquals(
                 RemoteMediator.InitializeAction.SKIP_INITIAL_REFRESH,
                 mediator(EmptySource).initialize(),
             )
         }
+
+    /**
+     * Sent and Spam, stuck on the day the account's cursor was lost (#236): another list has
+     * brought the account a cursor since, which says nothing about this one.
+     */
+    @Test
+    fun `a list not paged since the account lost its place is paged again`() = runTest {
+        database.seedAccount(emailState = "s5")
+        database.seedEntry(inbox, "t1")
+        database.seedCursor(promotions, lastSortDate = 1_000)
+
+        assertEquals(
+            RemoteMediator.InitializeAction.LAUNCH_INITIAL_REFRESH,
+            mediator(EmptySource).initialize(),
+        )
+    }
 
     /**
      * The wipe-everything bug, as a test.

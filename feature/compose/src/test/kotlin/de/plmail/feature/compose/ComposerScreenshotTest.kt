@@ -262,6 +262,7 @@ class ComposerScreenshotTest {
             isExpanded = isExpanded,
             onExpandedChange = {},
             onIdentity = {},
+            onTypedSender = { _, _, _ -> },
             onRefreshIdentities = {},
             onTo = {},
             onCc = {},

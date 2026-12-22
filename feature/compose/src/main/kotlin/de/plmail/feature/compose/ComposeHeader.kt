@@ -7,14 +7,18 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -23,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -32,6 +37,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import de.plmail.core.data.SendIdentity
 import de.plmail.core.designsystem.PlMailDivider
@@ -60,6 +67,7 @@ internal fun ComposeHeader(
     isExpanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     onIdentity: (SendIdentity) -> Unit,
+    onTypedSender: (accountKey: String, typed: String, domain: String) -> Unit,
     /** Asks the server for the addresses again, from the bottom of the From menu. */
     onRefreshIdentities: () -> Unit,
     onTo: (List<EmailAddress>) -> Unit,
@@ -108,7 +116,12 @@ internal fun ComposeHeader(
             return@Column
         }
 
-        FromRow(state = state, onSelected = onIdentity, onRefresh = onRefreshIdentities)
+        FromRow(
+            state = state,
+            onSelected = onIdentity,
+            onTyped = onTypedSender,
+            onRefresh = onRefreshIdentities,
+        )
         PlMailDivider()
 
         RecipientField(
@@ -370,20 +383,29 @@ private fun SummaryRow(state: ComposeUiState, onExpand: () -> Unit) {
  * to one entry per account rather than promising something the send would not honour. The server
  * now resolves the id through the same list `Identity/get` publishes and refuses an id it did not
  * publish with `forbiddenFrom`, so every entry here is an address the mail will genuinely leave as.
- *
- * One limit worth knowing and not worth pretending about: the server sets the From *address* only.
- * The display name still comes from the account, on the web path too — so an alias with its own
- * name shows that name here and the mail goes out under the account's.
  */
 @Composable
 private fun FromRow(
     state: ComposeUiState,
     onSelected: (SendIdentity) -> Unit,
+    onTyped: (accountKey: String, typed: String, domain: String) -> Unit,
     onRefresh: () -> Unit,
 ) {
     var isOpen by remember { mutableStateOf(false) }
+    var typingAt by remember { mutableStateOf<Pair<String, String>?>(null) }
     val theme = PlMailTheme.values
     val choices = state.identities
+
+    typingAt?.let { (accountKey, domain) ->
+        TypedSenderDialog(
+            domain = domain,
+            onDismiss = { typingAt = null },
+            onChosen = {
+                onTyped(accountKey, it, domain)
+                typingAt = null
+            },
+        )
+    }
 
     Row(
         modifier =
@@ -438,6 +460,19 @@ private fun FromRow(
                         isOpen = false
                     },
                 )
+            }
+
+            // Any address at a catch-all domain may write (#246); which one is typed.
+            state.catchAllDomains.forEach { (accountKey, domains) ->
+                domains.forEach { domain ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.compose_other_address_at, domain)) },
+                        onClick = {
+                            typingAt = accountKey to domain
+                            isOpen = false
+                        },
+                    )
+                }
             }
 
             // The one place the list is fetched again. An address added on the
@@ -547,3 +582,43 @@ internal fun composeSummary(
 internal const val MAX_SUMMARY_NAMES = 2
 
 private const val RECIPIENT_MARK = "›"
+
+/**
+ * The part before the `@` of an address at [domain], which receives mail for all of them (#246).
+ */
+@Composable
+internal fun TypedSenderDialog(
+    domain: String,
+    onDismiss: () -> Unit,
+    onChosen: (String) -> Unit,
+) {
+    var typed by rememberSaveable { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.compose_other_address)) },
+        text = {
+            OutlinedTextField(
+                value = typed,
+                onValueChange = { typed = it },
+                label = { Text(stringResource(R.string.compose_from)) },
+                suffix = { Text("@$domain") },
+                singleLine = true,
+                keyboardOptions =
+                    KeyboardOptions(
+                        keyboardType = KeyboardType.Email,
+                        imeAction = ImeAction.Done,
+                    ),
+                keyboardActions = KeyboardActions(onDone = { onChosen(typed) }),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onChosen(typed) }, enabled = typed.isNotBlank()) {
+                Text(stringResource(R.string.compose_other_address_use))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+        },
+    )
+}

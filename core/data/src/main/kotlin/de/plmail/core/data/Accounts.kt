@@ -4,6 +4,7 @@ import de.plmail.core.database.AccountEntity
 import de.plmail.core.database.PlMailDatabase
 import de.plmail.core.datastore.AccountPrefsStore
 import de.plmail.core.datastore.CredentialStore
+import de.plmail.jmap.client.JmapClient
 import de.plmail.jmap.mail.Comparator
 import de.plmail.jmap.methods.EmailGet
 import de.plmail.jmap.methods.EmailQuery
@@ -13,6 +14,7 @@ import de.plmail.jmap.protocol.SharedMailboxCapability
 import de.plmail.jmap.protocol.SyncWindow
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -240,17 +242,32 @@ constructor(
     /**
      * The oldest message the server holds, per account key (#218).
      *
-     * One request for every account: an oldest-first `Email/query` with `limit: 1` and an
-     * `Email/get` of its `receivedAt`, by reference. An account the server answers nothing for, or
-     * a request that fails, is simply missing from the map; the screen then draws no bar rather
-     * than a wrong one.
+     * As few requests as the server's call limit allows (#233): per account an oldest-first
+     * `Email/query` with `limit: 1` and an `Email/get` of its `receivedAt`, by reference, so the
+     * two always travel together. An account the server answers nothing for, or whose request
+     * fails, is simply missing from the map; the screen then draws no bar rather than a wrong one.
      */
     suspend fun serverOldest(): Map<String, Long> {
         val client = clients.current() ?: return emptyMap()
         val accounts = database.accounts().all()
         if (accounts.isEmpty()) return emptyMap()
 
-        val request = RequestBuilder()
+        val limit =
+            attempt { client.session().core.maxCallsInRequest }?.coerceAtLeast(CALLS_FOR_OLDEST)
+                ?: return emptyMap()
+
+        return accounts
+            .chunked(limit / CALLS_FOR_OLDEST)
+            .mapNotNull { chunk -> attempt { oldestOf(client, chunk, limit) } }
+            .fold(emptyMap()) { all, some -> all + some }
+    }
+
+    private suspend fun oldestOf(
+        client: JmapClient,
+        accounts: List<AccountEntity>,
+        limit: Int,
+    ): Map<String, Long> {
+        val request = RequestBuilder(maxCallsInRequest = limit)
         val gets = accounts.associate { account ->
             val id = AccountId(account.accountId)
             val query =
@@ -265,7 +282,7 @@ constructor(
                 )
         }
 
-        val results = runCatching { client.send(request) }.getOrNull() ?: return emptyMap()
+        val results = client.send(request)
 
         return gets
             .mapNotNull { (key, get) ->
@@ -275,6 +292,16 @@ constructor(
             }
             .toMap()
     }
+
+    /** Null for a request that failed; a cancelled one still cancels. */
+    private suspend fun <T> attempt(block: suspend () -> T): T? =
+        try {
+            block()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
 
     /**
      * The accounts shared with this person (#225), keyed by local uid: whose each is, and what they
@@ -383,3 +410,9 @@ internal fun ordered(rows: List<AccountEntity>, order: List<String>): List<Accou
 
     return arranged + rows.filterNot { it.uid in known }
 }
+
+/**
+ * An `Email/query` and the `Email/get` that reads its answer: see
+ * `AccountsRepository.serverOldest`.
+ */
+private const val CALLS_FOR_OLDEST = 2

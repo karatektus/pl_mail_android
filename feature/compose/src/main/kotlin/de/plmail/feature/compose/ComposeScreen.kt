@@ -438,6 +438,7 @@ fun ComposeScreen(
                         if (it) isWritingBody = false
                     },
                     onIdentity = viewModel::setIdentity,
+                    onTypedSender = viewModel::setTypedSender,
                     onRefreshIdentities = viewModel::refreshIdentities,
                     onTo = viewModel::setTo,
                     onCc = viewModel::setCc,

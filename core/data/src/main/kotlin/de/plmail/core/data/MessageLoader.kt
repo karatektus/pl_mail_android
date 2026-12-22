@@ -13,6 +13,7 @@ import de.plmail.jmap.protocol.ThreadId
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -118,7 +119,10 @@ constructor(
         }
         val missingFromWhole = missing.filter { it.threadId !in partial }
 
-        if (partial.isEmpty() && missingFromWhole.isEmpty()) return
+        if (partial.isEmpty() && missingFromWhole.isEmpty()) {
+            if (opened) askWhomReplyAllCopies(accountKey, held.map { it.emailId })
+            return
+        }
 
         credentials.connection.first() ?: return
         val account = database.accounts().byUid(accountKey) ?: return
@@ -183,7 +187,57 @@ constructor(
         // fetch. See `markFetchedBodylessMessages`.
         database.markFetchedBodylessMessages(accountKey, emails, now)
     }
+
+    /**
+     * Whom Reply all copies in, for messages downloaded before the app or the server knew to say
+     * (#242). Once per message, and never from a server that does not answer it. A failure leaves
+     * the reader's own guess in place, which is what it had.
+     */
+    private suspend fun askWhomReplyAllCopies(accountKey: String, emailIds: List<String>) {
+        val asking = emailIds.filter {
+            val body = database.emails().body(StoreKey.objectKey(accountKey, it))
+            body != null && body.hasReplyHeaders && body.replyAllCcJson == null
+        }
+        if (asking.isEmpty()) return
+
+        val account = database.accounts().byUid(accountKey) ?: return
+        val client = clients.current() ?: return
+        val accountId = AccountId(account.accountId)
+
+        try {
+            if (client.session().catchAllDomains(accountId) == null) return
+
+            asking.chunked(REPLY_ALL_CHUNK).forEach { chunk ->
+                val request = RequestBuilder()
+                val get =
+                    request.add(
+                        EmailGet(
+                            accountId = accountId,
+                            ids = chunk.map(::EmailId),
+                            properties = listOf("id", "replyAllCc"),
+                        )
+                    )
+
+                client.send(request).result(get).list.forEach { email ->
+                    email.replyAllCc?.let {
+                        database
+                            .emails()
+                            .setReplyAllCc(
+                                StoreKey.objectKey(accountKey, email.id.value),
+                                it.encodeAnswer(),
+                            )
+                    }
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // See the docblock.
+        }
+    }
 }
+
+private const val REPLY_ALL_CHUNK = 100
 
 /**
  * One body download per account at a time, whoever asks.

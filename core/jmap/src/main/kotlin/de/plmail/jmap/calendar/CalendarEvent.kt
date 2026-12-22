@@ -77,6 +77,10 @@ data class CalendarEvent(
      * stores a place as a label rather than as coordinates.
      */
     val locations: Map<String, EventLocation> = emptyMap(),
+    /** The event's own colour, a CSS3 name or `#rrggbb`. Read it through [EventColor.hexOf]. */
+    val color: String? = null,
+    /** Absent on an event without a call. Set by the server; a write ignores it. */
+    @SerialName(OnlineMeeting.PROPERTY) val onlineMeeting: OnlineMeeting? = null,
     /** The draft's one rule — plMail never stored a second. */
     val recurrenceRule: RecurrenceRule? = null,
     /**

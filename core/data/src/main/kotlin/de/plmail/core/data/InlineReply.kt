@@ -207,7 +207,11 @@ constructor(
                 identityId = identity.identityId,
                 to = composed.to,
                 subject = composed.subject.orEmpty(),
-                bodyHtml = Signatures.replaceSignature(typed.asReplyHtml(), identity.htmlSignature),
+                bodyHtml =
+                    Signatures.replaceSignature(
+                        typed.asReplyHtml(),
+                        identity.signatureFor(MailKind.REPLY),
+                    ),
                 inReplyTo = composed.inReplyTo,
                 references = composed.references,
             )

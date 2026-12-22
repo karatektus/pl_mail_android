@@ -182,4 +182,45 @@
         <item quantity="one">%1$d more</item>
         <item quantity="other">%1$d more</item>
     </plurals>
+
+    <string name="calendar_more">More options</string>
+    <string name="calendar_day_and_time">%1$s · %2$s</string>
+    <string name="calendar_color">Colour</string>
+    <string name="calendar_color_calendar">Calendar colour</string>
+    <string name="calendar_meeting">Online meeting</string>
+    <string name="calendar_meeting_id">Meeting ID</string>
+    <string name="calendar_meeting_passcode">Passcode</string>
+    <string name="calendar_meeting_conference">Conference ID</string>
+    <string name="calendar_meeting_phone">By phone</string>
+    <string name="calendar_meeting_more_numbers">More numbers in the full text: %1$d</string>
+    <string name="calendar_meeting_full_text">Full invitation text</string>
+    <string name="calendar_meeting_copy">Copy: %1$s</string>
+    <string name="calendar_join_teams">Join Teams meeting</string>
+    <string name="calendar_join_zoom">Join Zoom meeting</string>
+    <string name="calendar_join_meet">Join Google Meet</string>
+    <string name="calendar_join_webex">Join Webex meeting</string>
+    <string name="calendar_join_goto">Join GoTo meeting</string>
+    <string name="calendar_join_jitsi">Join Jitsi meeting</string>
+    <string name="calendar_join_nextcloud">Join Nextcloud Talk call</string>
+    <string name="calendar_join_other">Join online meeting</string>
+    <string name="calendar_color_crimson">Crimson</string>
+    <string name="calendar_color_tomato">Tomato</string>
+    <string name="calendar_color_darkorange">Dark orange</string>
+    <string name="calendar_color_goldenrod">Goldenrod</string>
+    <string name="calendar_color_gold">Gold</string>
+    <string name="calendar_color_yellowgreen">Yellow green</string>
+    <string name="calendar_color_olivedrab">Olive drab</string>
+    <string name="calendar_color_seagreen">Sea green</string>
+    <string name="calendar_color_mediumseagreen">Medium sea green</string>
+    <string name="calendar_color_lightseagreen">Light sea green</string>
+    <string name="calendar_color_teal">Teal</string>
+    <string name="calendar_color_darkturquoise">Dark turquoise</string>
+    <string name="calendar_color_steelblue">Steel blue</string>
+    <string name="calendar_color_royalblue">Royal blue</string>
+    <string name="calendar_color_slateblue">Slate blue</string>
+    <string name="calendar_color_mediumpurple">Medium purple</string>
+    <string name="calendar_color_orchid">Orchid</string>
+    <string name="calendar_color_mediumvioletred">Medium violet red</string>
+    <string name="calendar_color_palevioletred">Pale violet red</string>
+    <string name="calendar_color_sienna">Sienna</string>
 </resources>

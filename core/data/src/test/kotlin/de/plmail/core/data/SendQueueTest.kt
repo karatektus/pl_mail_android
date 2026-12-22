@@ -64,6 +64,9 @@ class SendQueueTest {
             return cancelAnswer
         }
 
+        /** The person's undo send time; null seconds is a server without the setting. */
+        var window = UndoWindow.of(null)
+
         /** What `EmailSubmission/get` answers, by submission id. Null is `notFound`. */
         var released: Map<String, SubmissionRecord> = emptyMap()
 
@@ -82,7 +85,9 @@ class SendQueueTest {
             return released[submissionId]
         }
 
-        override suspend fun submissionMode(accountKey: String) = mode
+        override suspend fun undoWindow() = window
+
+        override suspend fun submissionMode(accountKey: String, holdSeconds: Long) = mode
     }
 
     private fun TestScope.queueOf(
@@ -496,5 +501,41 @@ class SendQueueTest {
         // before the server's hold expires on the other.
         assertNull(queue.undo())
         assertTrue(sender.cancelled.isEmpty())
+    }
+
+    // -------------------------------------------------- the undo send time (#251)
+
+    @Test
+    fun `the person's undo send time is the hold, and Undo is offered for two seconds less`() =
+        runTest {
+            val sender = FakeSender(savedAs = "55", mode = SubmissionMode.SERVER_HOLD)
+            sender.window = UndoWindow.of(30)
+            val queue = queueOf(sender)
+
+            queue.enqueue(draft)
+            advanceTimeBy(27_999)
+            runCurrent()
+
+            assertEquals(SendHold.For(30), sender.submitted.single().second)
+            assertIs<SendState.Pending>(queue.state.value)
+
+            advanceTimeBy(2)
+            runCurrent()
+
+            assertEquals(SendState.Sent, queue.state.value)
+        }
+
+    @Test
+    fun `undo switched off sends at once, with no hold and no Undo`() = runTest {
+        val sender = FakeSender(savedAs = "55", mode = SubmissionMode.SERVER_HOLD)
+        sender.window = UndoWindow.of(0)
+        val queue = queueOf(sender)
+
+        queue.enqueue(draft)
+        runCurrent()
+
+        assertNull(sender.submitted.single().second)
+        assertEquals(SendState.Sent, queue.state.value)
+        assertNull(queue.undo())
     }
 }

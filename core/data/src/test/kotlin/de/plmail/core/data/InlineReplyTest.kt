@@ -109,7 +109,10 @@ class InlineReplyTest {
             submissionId: String,
         ): SubmissionRecord? = null
 
-        override suspend fun submissionMode(accountKey: String) = SubmissionMode.SERVER_HOLD
+        override suspend fun undoWindow() = UndoWindow.of(null)
+
+        override suspend fun submissionMode(accountKey: String, holdSeconds: Long) =
+            SubmissionMode.SERVER_HOLD
     }
 
     private fun TestScope.repliesOver(source: ReplySource, sender: DraftSender): InlineReplies {

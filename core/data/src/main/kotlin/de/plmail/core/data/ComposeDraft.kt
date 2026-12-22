@@ -3,6 +3,7 @@ package de.plmail.core.data
 import de.plmail.jmap.mail.Email
 import de.plmail.jmap.mail.EmailAddress
 import de.plmail.jmap.mail.Signatures
+import java.util.Base64
 
 /**
  * What is being written, independent of both the screen and the wire.
@@ -230,7 +231,17 @@ data class SendIdentity(
      * names them per address; plMail names none today, so this is empty there.
      */
     val bcc: List<String> = emptyList(),
+    /** What a reply from it signs with (#247), empty for nothing; null for [htmlSignature]. */
+    val replyHtmlSignature: String? = null,
 ) {
+    /** What mail from this address opens signed with: a forward never is, as on the web (#247). */
+    fun signatureFor(kind: MailKind): String =
+        when (kind) {
+            MailKind.NEW -> htmlSignature
+            MailKind.REPLY -> replyHtmlSignature ?: htmlSignature
+            MailKind.FORWARD -> ""
+        }
+
     /**
      * What the From row shows.
      *
@@ -289,7 +300,31 @@ fun Email.replySender(accountKey: String, known: List<SendIdentity>): SendIdenti
             name = named.name,
             email = named.email,
             htmlSignature = named.htmlSignature,
+            replyHtmlSignature = named.replyHtmlSignature,
         )
+}
+
+/** What a message being written is, which decides how it is signed (#247). */
+enum class MailKind {
+    NEW,
+    REPLY,
+    FORWARD,
+}
+
+/**
+ * The identity for an address typed at one of the account's catch-all [domain]s (#246): what stands
+ * before the `@`, with everything else as the account's [default] address has it. Null for nothing
+ * typed. The id is the server's own spelling of the address, and the server is who decides whether
+ * the address will do, when the mail is submitted.
+ */
+fun typedSender(typed: String, domain: String, default: SendIdentity): SendIdentity? {
+    val local = typed.trim().substringBefore('@').lowercase()
+    if (local.isEmpty()) return null
+
+    val address = "$local@$domain"
+    val id = Base64.getUrlEncoder().withoutPadding().encodeToString(address.encodeToByteArray())
+
+    return default.copy(identityId = "addr-$id", email = address)
 }
 
 /**

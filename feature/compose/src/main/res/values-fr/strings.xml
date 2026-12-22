@@ -223,4 +223,7 @@
     <string name="compose_ai_nothing">Écrivez d’abord quelque chose, ou répondez à un message, pour qu’il y ait de quoi travailler.</string>
     <string name="compose_ai_replaced">Votre texte a été remplacé.</string>
     <string name="compose_ai_undo">Annuler</string>
+    <string name="compose_other_address">Autre adresse</string>
+    <string name="compose_other_address_at">Autre adresse chez %1$s</string>
+    <string name="compose_other_address_use">Utiliser</string>
 </resources>

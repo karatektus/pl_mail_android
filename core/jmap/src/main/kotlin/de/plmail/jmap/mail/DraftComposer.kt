@@ -101,7 +101,8 @@ object DraftComposer {
                 cc =
                     when (mode) {
                         ReplyMode.REPLY -> emptyList()
-                        ReplyMode.REPLY_ALL -> original.cc.deduplicateAddresses(exclude)
+                        ReplyMode.REPLY_ALL ->
+                            original.replyAllCc ?: original.cc.deduplicateAddresses(exclude)
                     },
                 subject = replySubject(original.subject),
                 inReplyTo = original.messageIdHeader()?.let { listOf(it) },
@@ -127,10 +128,14 @@ object DraftComposer {
                 // To and minus this user. The original To goes to Cc rather than
                 // To: the person being answered is the one addressed, and the
                 // rest were, and stay, copied in.
+                //
+                // The server's own answer where it gives one (#242): it knows the
+                // catch-all addresses, which are in no list here.
                 ReplyMode.REPLY_ALL ->
-                    (original.to + original.cc).deduplicateAddresses(
-                        exclude + to.mapNotNull { it.email?.normaliseAddress() }
-                    )
+                    original.replyAllCc
+                        ?: (original.to + original.cc).deduplicateAddresses(
+                            exclude + to.mapNotNull { it.email?.normaliseAddress() }
+                        )
             }
 
         return ComposedDraft(

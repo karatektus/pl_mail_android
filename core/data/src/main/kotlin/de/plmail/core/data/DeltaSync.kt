@@ -453,6 +453,12 @@ constructor(
     private suspend fun discardCursors(accountKey: String) {
         database.accounts().setEmailState(accountKey, null)
         database.accounts().setThreadState(accountKey, null)
+
+        // Every list this account is in, not only the one that pages next (#236). The first page
+        // any list loads gives the account a cursor again, and a list opened after that used to
+        // read it as current: Sent and Spam then kept the rows of the day the cursor was lost, and
+        // no sync ever reported what had changed in them before it.
+        database.feed().clearAccountCursors(accountKey)
     }
 
     /**

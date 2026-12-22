@@ -171,6 +171,7 @@ fun ReaderScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val header by viewModel.header.collectAsStateWithLifecycle()
     val ai by viewModel.ai.collectAsStateWithLifecycle()
+    val replyAllFirst by viewModel.replyAllFirst.collectAsStateWithLifecycle()
 
     // Opens at the first message that was unread (#58), once. The subject row
     // is item 0, so a message's item is its index plus one. Keyed on the uid,
@@ -370,7 +371,8 @@ fun ReaderScreen(
                 (state.messages.lastOrNull { !it.email.isDraft } ?: state.messages.lastOrNull())
                     ?.let { newest ->
                         ReaderActionBar(
-                            canReplyAll = newest.hasOtherRecipients,
+                            canReplyAll = newest.canReplyAll,
+                            replyAllFirst = replyAllFirst,
                             onReply = { onReply(newest.email.emailId, false) },
                             onReplyAll = { onReply(newest.email.emailId, true) },
                             onForward = { onForward(newest.email.emailId) },
@@ -405,12 +407,9 @@ fun ReaderScreen(
                 }
 
                 // What a model made of the conversation (#184), where the server
-                // offers it and there is more than one message to summarise.
+                // offers it and there is enough to summarise without the drafts (#250).
                 val minMessages = ai.capability?.summary?.minMessages
-                if (
-                    minMessages != null &&
-                        header.messageCount.coerceAtLeast(state.messages.size) >= minMessages
-                ) {
+                if (minMessages != null && state.summarisableCount >= minMessages) {
                     item(key = SUMMARY_KEY) {
                         ConversationSummary(
                             summary = ai.summary,
@@ -551,6 +550,8 @@ internal class MessageTranslation(
  * ending in an ellipsis, and the reply-all label is the one that must survive.
  *
  * @param canReplyAll whether a reply-all would reach anyone the plain reply does not.
+ * @param replyAllFirst whether the person set Reply all as their default reply (#242), which puts
+ *   it before Reply and changes nothing else.
  */
 // Internal rather than private so `ReaderActionBarScreenshotTest` can draw it.
 // The alternative is screenshotting the whole reader, which needs a ViewModel,
@@ -560,6 +561,7 @@ internal class MessageTranslation(
 @Composable
 internal fun ReaderActionBar(
     canReplyAll: Boolean,
+    replyAllFirst: Boolean = false,
     onReply: () -> Unit,
     onReplyAll: () -> Unit,
     onForward: () -> Unit,
@@ -586,11 +588,13 @@ internal fun ReaderActionBar(
                 )
 
             if (canReplyAll) {
-                CompactAction(
-                    icon = Icons.AutoMirrored.Outlined.Reply,
-                    label = stringResource(R.string.reader_reply),
-                    onClick = onReply,
-                )
+                if (!replyAllFirst) {
+                    CompactAction(
+                        icon = Icons.AutoMirrored.Outlined.Reply,
+                        label = stringResource(R.string.reader_reply),
+                        onClick = onReply,
+                    )
+                }
 
                 ActionPill(
                     icon = Icons.AutoMirrored.Outlined.ReplyAll,
@@ -598,6 +602,14 @@ internal fun ReaderActionBar(
                     onClick = onReplyAll,
                     colors = tonal,
                 )
+
+                if (replyAllFirst) {
+                    CompactAction(
+                        icon = Icons.AutoMirrored.Outlined.Reply,
+                        label = stringResource(R.string.reader_reply),
+                        onClick = onReply,
+                    )
+                }
 
                 CompactAction(
                     icon = Icons.AutoMirrored.Outlined.Forward,
