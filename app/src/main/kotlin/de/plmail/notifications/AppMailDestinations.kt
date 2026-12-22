@@ -1,6 +1,7 @@
 package de.plmail.notifications
 
 import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import androidx.core.net.toUri
@@ -12,6 +13,7 @@ import dagger.hilt.components.SingletonComponent
 import de.plmail.CalendarActivity
 import de.plmail.MainActivity
 import de.plmail.TasksActivity
+import de.plmail.WidgetSettingsActivity
 import de.plmail.core.notifications.MailDestinations
 import de.plmail.feature.widget.WidgetDestinations
 import java.time.LocalDate
@@ -87,6 +89,18 @@ constructor(@param:ApplicationContext private val context: Context) :
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
+    override fun list(key: String): Intent =
+        Intent(context, MainActivity::class.java)
+            .setAction(ACTION_OPEN_LIST)
+            .putExtra(EXTRA_LIST, key)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+
+    /** In a task of its own, so that choosing ends back on the home screen and not in the mail. */
+    override fun choose(appWidgetId: Int): Intent =
+        Intent(context, WidgetSettingsActivity::class.java)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+
     /** An empty `mailto:`, which the activity already answers with the composer. */
     override fun compose(): Intent =
         Intent(Intent.ACTION_SENDTO, "mailto:".toUri(), context, MainActivity::class.java)
@@ -139,6 +153,9 @@ sealed interface NotificationRequest {
     data class OpenConversation(val accountKey: String, val threadId: String) : NotificationRequest
 
     data class Reply(val accountKey: String, val emailId: String) : NotificationRequest
+
+    /** A list by its [de.plmail.core.data.MailView] key, from the widget's title. */
+    data class OpenList(val key: String) : NotificationRequest
 }
 
 /**
@@ -149,6 +166,10 @@ sealed interface NotificationRequest {
  * inbox instead of the conversation, silently and only in release.
  */
 fun Intent.notificationRequest(): NotificationRequest? {
+    if (action == ACTION_OPEN_LIST) {
+        return getStringExtra(EXTRA_LIST)?.let(NotificationRequest::OpenList)
+    }
+
     val account = getStringExtra(EXTRA_ACCOUNT) ?: return null
     val objectId = getStringExtra(EXTRA_OBJECT) ?: return null
 
@@ -161,6 +182,8 @@ fun Intent.notificationRequest(): NotificationRequest? {
 
 private const val ACTION_OPEN_CONVERSATION = "de.plmail.OPEN_CONVERSATION"
 private const val ACTION_REPLY = "de.plmail.REPLY"
+private const val ACTION_OPEN_LIST = "de.plmail.OPEN_LIST"
+private const val EXTRA_LIST = "list"
 private const val EXTRA_ACCOUNT = "account"
 private const val EXTRA_OBJECT = "object"
 private const val CALENDAR_REQUEST = 0x63616c

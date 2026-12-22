@@ -1,6 +1,7 @@
 package de.plmail.core.data
 
 import androidx.paging.PagingSource
+import de.plmail.core.database.MailboxEntity
 import de.plmail.core.database.PlMailDatabase
 import de.plmail.core.database.ThreadEntity
 import de.plmail.core.datastore.CredentialStore
@@ -22,6 +23,8 @@ data class WidgetPlace(
     val isOther: Boolean = false,
     /** Whose inbox this is, where it is one account's. */
     val account: String? = null,
+    /** The tab of the inbox [name] names, or null for all of its mail. */
+    val tab: MailTab? = null,
     val unread: Int = 0,
 ) {
     /** What a widget remembers its list by. It outlives the label's name and its counts. */
@@ -44,15 +47,32 @@ constructor(
     private val inboxes: UnifiedInboxRepository,
 ) {
     /**
-     * Every list on offer: the inboxes, each account's own where there are several, then the
-     * folders and labels.
+     * The inbox's tabs, or none where the person reads it as one list or the server sorts nothing.
+     */
+    private val tabs: Flow<List<MailTab>> =
+        combine(
+            database.inboxTabs().observeAll(),
+            database.threads().observeHasCategories(),
+            database.accounts().observeAll(),
+        ) { rows, classifies, accounts ->
+            when {
+                !accounts.wantInboxTabs() || (rows.isEmpty() && !classifies) -> emptyList()
+                rows.isEmpty() -> MailTab.BUILT_IN
+                else -> rows.distinctBy { it.tabId }.toStrip()
+            }
+        }
+
+    /**
+     * Every list on offer: the inboxes, tab by tab where they have tabs, then the whole inbox and
+     * each account's own where there are several, then the folders and labels.
      */
     val places: Flow<List<WidgetPlace>> =
         combine(
                 inboxes.navigable,
                 database.mailboxes().observeAll(),
                 database.accounts().observeAll(),
-            ) { navigable, mailboxes, accounts ->
+                tabs,
+            ) { navigable, mailboxes, accounts, strip ->
                 val inEmails = accounts.inEmails()
                 val unread =
                     mailboxes
@@ -87,20 +107,25 @@ constructor(
                             )
                         }
 
+                val lists =
+                    if (strip.isEmpty()) together
+                    else together.flatMap { inbox -> strip.map { inbox.on(it) } }
+
+                // With tabs, a list of its own: Primary is only a part of the inbox.
+                val whole =
+                    if (strip.isEmpty()) emptyList()
+                    else ownLabels.filter { it.isInbox }.map { it.asPlace() }
+
                 val single =
                     if (own.size < 2) emptyList()
                     else {
                         own.mapNotNull { account ->
-                            mailboxes
-                                .filter { it.accountKey == account.uid }
-                                .asLabels(inEmails)
-                                .firstOrNull { it.isInbox }
-                                ?.copy(account = account.uid)
-                                ?.asPlace(account.name)
+                            mailboxes.inboxOf(account.uid, inEmails)?.asPlace(account.name)
                         }
                     }
 
-                together +
+                lists +
+                    whole +
                     single +
                     ownLabels.withStarred().filterNot { it.isInbox }.map { it.asPlace() }
             }
@@ -119,6 +144,7 @@ constructor(
                 "mailboxes",
                 "accounts",
                 "unified_inboxes",
+                "inbox_tabs",
             )
             .map {}
 
@@ -137,7 +163,23 @@ constructor(
                 .pagingSource(place.view.feedId)
                 .load(PagingSource.LoadParams.Refresh(null, count, placeholdersEnabled = false))
 
-        return WidgetMail(place, (page as? PagingSource.LoadResult.Page)?.data.orEmpty())
+        val counted =
+            if (place.tab == null) place
+            else place.copy(unread = database.feed().unreadIn(place.view.feedId))
+
+        return WidgetMail(counted, (page as? PagingSource.LoadResult.Page)?.data.orEmpty())
+    }
+
+    /** One tab of an inbox's list, whose own count is of the rows here: see [read]. */
+    private fun WidgetPlace.on(tab: MailTab): WidgetPlace {
+        val inbox = view.inbox
+        val list = tab.builtIn?.let { MailView.Category(it, inbox) }
+
+        return copy(
+            view = list ?: MailView.Tab(tab.key, tab.name.orEmpty(), inbox),
+            tab = tab,
+            unread = 0,
+        )
     }
 
     private fun Label.asPlace(account: String? = null) =
@@ -156,3 +198,11 @@ constructor(
 }
 
 private const val INBOX_ROLE = "inbox"
+
+/** One account's inbox as a list of its own, null where it lists none. */
+internal fun List<MailboxEntity>.inboxOf(account: String, inEmails: Boolean): Label? = filter {
+    it.accountKey == account
+}
+    .asLabels(inEmails)
+    .firstOrNull { it.isInbox }
+    ?.copy(account = account)

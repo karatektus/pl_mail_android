@@ -622,6 +622,14 @@ interface FeedDao {
     @Query("SELECT COUNT(*) FROM feed_entries WHERE feedId = :feedId")
     fun observeCount(feedId: String): Flow<Int>
 
+    /** The unread among the rows a list holds here: all there is to count a tab's by. */
+    @Query(
+        "SELECT COUNT(*) FROM feed_entries f JOIN threads t " +
+            "ON t.accountKey = f.accountKey AND t.threadId = f.threadId " +
+            "WHERE f.feedId = :feedId AND t.isUnread = 1"
+    )
+    suspend fun unreadIn(feedId: String): Int
+
     @Query("DELETE FROM feed_entries WHERE feedId = :feedId") suspend fun clearFeed(feedId: String)
 
     /**

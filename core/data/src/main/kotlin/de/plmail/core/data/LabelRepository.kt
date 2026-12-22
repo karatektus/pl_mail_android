@@ -65,6 +65,17 @@ constructor(
             }
             .distinctUntilChanged()
 
+    /** The inbox of each of the person's own accounts, as a list of that account alone. */
+    fun observeAccountInboxes(): Flow<List<Label>> =
+        combine(database.mailboxes().observeAll(), database.accounts().observeAll()) {
+                mailboxes,
+                accounts ->
+                accounts
+                    .filterNot { it.isShared }
+                    .mapNotNull { mailboxes.inboxOf(it.uid, accounts.inEmails()) }
+            }
+            .distinctUntilChanged()
+
     /** The places [targets] can be moved between: a shared mailbox's mail stays in it. */
     suspend fun placesFor(targets: List<ActionTarget>): List<Label> {
         val within = targets.map { it.accountKey }.toSet()

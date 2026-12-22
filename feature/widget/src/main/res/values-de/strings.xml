@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_name">E-Mails</string>
-    <string name="widget_description">Deine neuesten E-Mails aus einem Posteingang oder Label deiner Wahl</string>
-    <string name="widget_title_unread">%1$s · %2$d</string>
+    <string name="widget_description">Deine neuesten E-Mails aus einem Tab, Ordner oder Label deiner Wahl</string>
     <string name="widget_compose">Schreiben</string>
     <string name="widget_choose">Was angezeigt wird</string>
     <string name="widget_empty">Hier ist nichts</string>
@@ -17,4 +16,11 @@
     <string name="widget_snoozed">Zurückgestellt</string>
     <string name="widget_flagged">Markiert</string>
     <string name="widget_other">Sonstige</string>
+    <string name="widget_whole_inbox">Ganzer Posteingang</string>
+    <string name="widget_labels">Ordner und Labels</string>
+    <string name="widget_primary">Allgemein</string>
+    <string name="widget_social">Soziale Netzwerke</string>
+    <string name="widget_promotions">Werbung</string>
+    <string name="widget_updates">Benachrichtigungen</string>
+    <string name="widget_forums">Foren</string>
 </resources>

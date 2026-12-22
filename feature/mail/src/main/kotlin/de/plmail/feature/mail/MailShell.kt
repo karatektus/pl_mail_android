@@ -64,6 +64,9 @@ fun MailShell(
     /** A conversation to open straight away, from a notification tap. */
     openThread: ThreadTarget? = null,
     onThreadOpened: () -> Unit = {},
+    /** A list to go to, by its key, from the widget's title. */
+    openList: String? = null,
+    onListOpened: () -> Unit = {},
     viewModel: SidebarViewModel = hiltViewModel(),
 ) {
     val labels by viewModel.labels.collectAsStateWithLifecycle()
@@ -75,6 +78,7 @@ fun MailShell(
     val wantsTabs by viewModel.wantsTabs.collectAsStateWithLifecycle()
     val inboxes by viewModel.inboxes.collectAsStateWithLifecycle()
     val mayCreateLabels by viewModel.mayCreateLabels.collectAsStateWithLifecycle()
+    val accountInboxes by viewModel.accountInboxes.collectAsStateWithLifecycle()
     val accountLabels by viewModel.accountLabels.collectAsStateWithLifecycle()
 
     // The key rather than the MailView, because a Labelled view carries a Label,
@@ -83,6 +87,8 @@ fun MailShell(
     // the selection through a process death pointing at the same destination
     // rather than at a stale copy of it.
     var selectedKey by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(openList) { if (openList != null) selectedKey = openList }
+
     var editing by rememberSaveable(stateSaver = LabelEditorSaver) { mutableStateOf(null) }
 
     // The mail a new label is being made *for*, when the dialog was opened from
@@ -107,7 +113,7 @@ fun MailShell(
             selectedKey,
             // The accounts' own labels too (#108), so one opened under its
             // account stays that account's list.
-            labels + accountLabels.orEmpty().flatMap { it.labels },
+            labels + accountLabels.orEmpty().flatMap { it.labels } + accountInboxes,
             tabs,
             tabbed = wantsTabs,
             inboxes = inboxIds,
@@ -120,6 +126,8 @@ fun MailShell(
 
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(openList) { if (openList != null) drawer.close() }
 
     // Back from any other list returns to Primary, which is Gmail's behaviour and
     // the answer to a specific complaint: tapping a new-mail bundle took you to
@@ -225,6 +233,8 @@ fun MailShell(
                 onEditDraft = onEditDraft,
                 openThread = openThread,
                 onThreadOpened = onThreadOpened,
+                openList = openList,
+                onListOpened = onListOpened,
                 onSenderContact = onSenderContact,
             )
         }

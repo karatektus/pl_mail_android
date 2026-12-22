@@ -85,6 +85,35 @@ class WidgetMailTest {
         assertEquals(listOf("t1"), fallback.rows.map { it.threadId })
     }
 
+    @Test
+    fun `with tabs each is a list of its own, counted by its rows, and the whole inbox another`() =
+        runTest {
+            database.seedAccount()
+            mailbox("1", "Inbox", "inbox", unread = 9)
+            database.seedTabs(
+                own = listOf("c12" to "Kita"),
+                switchedOff = setOf(MailCategory.FORUMS),
+            )
+            val widget = widget()
+            val places = widget.places.first()
+
+            assertEquals(
+                listOf("primary", "social", "promotions", "updates", "c12"),
+                places.mapNotNull { it.tab?.key },
+            )
+            assertEquals(9, places.single { it.role == "inbox" && it.tab == null }.unread)
+
+            val kita = places.single { it.tab?.key == "c12" }
+            database.seedThread("t1", isUnread = true)
+            database.seedThread("t2")
+            database.seedEntry(kita.view.feedId, "t1")
+            database.seedEntry(kita.view.feedId, "t2")
+
+            val shown = assertNotNull(widget.read(kita.key))
+            assertEquals(1, shown.place.unread)
+            assertEquals(2, shown.rows.size)
+        }
+
     private suspend fun widget(): WidgetMailRepository {
         val credentials = CredentialStore(InMemoryPreferences(), PlainCipher)
         credentials.save(
