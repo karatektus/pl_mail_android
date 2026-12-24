@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -283,6 +284,11 @@ fun PlMailLabelChip(
     color: PlMailLabelColor? = null,
     /** In front of the name, for a chip that is not a label. Smaller than the text's line. */
     icon: ImageVector? = null,
+    /**
+     * Taller, with larger text: for a chip on a line of its own. Never beside the snippet, where
+     * the height below is what keeps every row the same.
+     */
+    isTall: Boolean = false,
 ) {
     val theme = LocalPlMailTheme.current
     val shape = RoundedCornerShape(theme.radii.control)
@@ -320,9 +326,14 @@ fun PlMailLabelChip(
                 // the style asks for a 1.3 line and the platform's font padding
                 // adds to that, so the border clears the glyphs by about two dp
                 // on each side without the box growing.
-                .padding(horizontal = theme.spacing.small)
+                .padding(
+                    horizontal = theme.spacing.small,
+                    vertical = if (isTall) TALL_CHIP_ROOM else 0.dp,
+                )
     ) {
         Row(
+            // The icon's height with or without one, so "+2" is as tall as the names beside it.
+            modifier = if (isTall) Modifier.heightIn(min = TALL_CHIP_ICON) else Modifier,
             horizontalArrangement = Arrangement.spacedBy(theme.spacing.tiny),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -331,12 +342,14 @@ fun PlMailLabelChip(
                     imageVector = it,
                     contentDescription = null,
                     tint = theme.colors.inkMuted,
-                    modifier = Modifier.size(CHIP_ICON),
+                    modifier = Modifier.size(if (isTall) TALL_CHIP_ICON else CHIP_ICON),
                 )
             }
             Text(
                 text = text,
-                style = MaterialTheme.typography.labelSmall,
+                style =
+                    if (isTall) MaterialTheme.typography.labelMedium
+                    else MaterialTheme.typography.labelSmall,
                 color = theme.colors.inkMuted,
                 maxLines = 1,
                 // The end, not the middle. A label name is read left to right and
@@ -361,4 +374,8 @@ fun PlMailLabelChip(
  * against a thread row's snippet.
  */
 private val CHIP_ICON = 12.dp
+
+/** What a chip on a line of its own has over one beside the snippet. */
+private val TALL_CHIP_ICON = 16.dp
+private val TALL_CHIP_ROOM = 5.dp
 private val CHIP_MAX_WIDTH = 96.dp

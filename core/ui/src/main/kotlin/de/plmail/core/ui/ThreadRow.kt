@@ -845,19 +845,24 @@ private fun LabelDot(color: PlMailLabelColor?) {
 /** The files a conversation carries, by name, on a line of their own: two, then how many more. */
 @Composable
 private fun AttachmentChips(names: List<String>) {
+    val spacing = LocalPlMailTheme.current.spacing
+
     Row(
-        horizontalArrangement = Arrangement.spacedBy(LocalPlMailTheme.current.spacing.tiny),
+        modifier = Modifier.padding(top = spacing.tiny),
+        horizontalArrangement = Arrangement.spacedBy(spacing.tiny),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         names.take(MAX_FILES).forEach { name ->
             PlMailLabelChip(
                 text = name,
                 icon = Icons.Outlined.AttachFile,
+                isTall = true,
                 modifier = Modifier.weight(1f, fill = false),
             )
         }
 
-        if (names.size > MAX_FILES) PlMailLabelChip(text = "+${names.size - MAX_FILES}")
+        if (names.size > MAX_FILES)
+            PlMailLabelChip(text = "+${names.size - MAX_FILES}", isTall = true)
     }
 }
 
