@@ -41,7 +41,9 @@ import de.plmail.feature.compose.SharedMessage
 import de.plmail.feature.compose.templates.TemplatesScreen
 import de.plmail.feature.contacts.ContactOpening
 import de.plmail.feature.contacts.ContactsScreen
+import de.plmail.feature.mail.AttachmentSheet
 import de.plmail.feature.mail.MailShell
+import de.plmail.feature.mail.RowFiles
 import de.plmail.feature.mail.ThreadTarget
 import de.plmail.feature.onboarding.OnboardingScreen
 import de.plmail.feature.search.SearchScreen
@@ -232,6 +234,8 @@ private fun PlMailApp(
     // would make peers into a chain, and the module boundary exists to prevent
     // exactly that. :app is the one place allowed to know about all three.
     var isSearching by rememberSaveable { mutableStateOf(false) }
+    // The search result whose attachments are being shown.
+    var searchFiles by rememberSaveable(stateSaver = RowFiles.Saver) { mutableStateOf(null) }
     // Settings (#206). Its pages open over it and close back onto it, which is
     // why it sits below all of them in the `screen` chain.
     var isInSettings by rememberSaveable { mutableStateOf(false) }
@@ -548,7 +552,15 @@ private fun PlMailApp(
                                     searchPick = ThreadTarget(accountKey, threadId)
                                 },
                                 onBack = { isSearching = false },
+                                onFiles = { accountKey, threadId, name ->
+                                    searchFiles =
+                                        RowFiles(accountKey, threadId, emailId = null, name = name)
+                                },
                             )
+
+                            searchFiles?.let {
+                                AttachmentSheet(files = it, onDismiss = { searchFiles = null })
+                            }
                         } else {
                             MailShell(
                                 onSearch = { isSearching = true },

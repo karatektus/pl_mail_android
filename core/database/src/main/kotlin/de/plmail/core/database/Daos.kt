@@ -460,6 +460,25 @@ interface EmailDao {
     )
     suspend fun attachmentNames(accountKey: String, threadId: String): List<String>
 
+    /**
+     * The files behind those names, and the ones that came without a name: a whole conversation's,
+     * or with [emailId] one email's, for a row that is one email (#106).
+     */
+    @Query(
+        """
+        SELECT a.* FROM attachments a JOIN emails e ON e.uid = a.emailUid
+        WHERE e.accountKey = :accountKey AND e.threadId = :threadId
+            AND (:emailId IS NULL OR e.emailId = :emailId)
+            AND a.isInline = 0
+        ORDER BY e.receivedAt, a.partId
+        """
+    )
+    suspend fun rowAttachments(
+        accountKey: String,
+        threadId: String,
+        emailId: String?,
+    ): List<AttachmentEntity>
+
     @Query("DELETE FROM emails WHERE uid IN (:uids)") suspend fun delete(uids: List<String>)
 
     /**

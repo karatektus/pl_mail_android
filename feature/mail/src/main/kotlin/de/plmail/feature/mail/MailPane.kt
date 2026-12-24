@@ -134,6 +134,9 @@ fun MailPane(
     val pinsOffered by viewModel.pinsOffered.collectAsStateWithLifecycle()
     val tabs by viewModel.tabs.collectAsStateWithLifecycle()
     val snackbars = remember { SnackbarHostState() }
+    // The row whose attachments are being shown, kept over a rotation: the
+    // save picker is another activity, and coming back must find the sheet.
+    var files by rememberSaveable(stateSaver = RowFiles.Saver) { mutableStateOf(null) }
     val accountsByKey by viewModel.accountsByKey.collectAsStateWithLifecycle()
     val revoked by viewModel.revoked.collectAsStateWithLifecycle()
 
@@ -241,6 +244,7 @@ fun MailPane(
                         onNavigate = onNavigate,
                         viewModel = viewModel,
                         threads = threads,
+                        onFiles = { files = it },
                         onThreadSelected = { thread ->
                             openRow(thread, 0)
                             scope.launch {
@@ -420,6 +424,8 @@ fun MailPane(
             },
         )
     }
+
+    files?.let { AttachmentSheet(files = it, onDismiss = { files = null }) }
 
     labelSheet?.let { sheet ->
         LabelSheet(

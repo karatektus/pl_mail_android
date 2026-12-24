@@ -79,7 +79,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -1397,40 +1396,6 @@ private fun MessageMenu(
 }
 
 /**
- * Hands a downloaded file to whatever the user has installed for it.
- *
- * A `content://` URI from the app's own FileProvider, never a `file://` one: since Android 7 the
- * latter is a `FileUriExposedException` rather than a permission failure, so there is no version of
- * this that "mostly works". The grant travels on the intent and expires with it.
- *
- * A chooser rather than the default handler, deliberately. Attachments are frequently the one thing
- * in this product that leaves the user's own server, and silently launching whichever app claimed
- * `application/pdf` first is the moment to give them the choice.
- */
-private fun Context.openExternally(openable: OpenableFile) {
-    val uri = FileProvider.getUriForFile(this, "$packageName.blobs", openable.file)
-
-    val view =
-        Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, openable.type)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-
-    val chooser =
-        Intent.createChooser(view, getString(R.string.attachment_open_with)).apply {
-            // The chooser is started from a non-Activity context here, and
-            // without this it is a "Calling startActivity() from outside of an
-            // Activity context" crash rather than a chooser.
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-
-    // A device with nothing installed for the type is a real outcome -- a
-    // `.eml` or a `.ics` on a stripped-down phone -- and it must not take the
-    // app down. The chooser itself reports "no apps can perform this action".
-    runCatching { startActivity(chooser) }
-}
-
-/**
  * Shares the message source as text.
  *
  * `EXTRA_TEXT` rather than a file, because the only sensible destinations are a note, a chat or a
@@ -1451,9 +1416,6 @@ private fun Context.shareText(title: String, text: String) {
         )
     }
 }
-
-/** What the save picker suggests for a part that arrived with no filename. */
-private const val DEFAULT_SAVE_NAME = "attachment"
 
 /**
  * Opens a link the user tapped in a message.

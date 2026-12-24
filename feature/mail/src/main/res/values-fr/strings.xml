@@ -166,6 +166,12 @@
     <string name="attachment_open_with">Ouvrir avec</string>
     <string name="attachment_download_failed">Impossible de télécharger cette pièce jointe.</string>
     <string name="attachment_save_failed">Impossible d’enregistrer cette pièce jointe.</string>
+    <string name="attachments_missing">Ces pièces jointes ne sont pas sur ce téléphone. Réessayez une fois en ligne.</string>
+    <plurals name="attachments_title">
+        <item quantity="one">%1$d pièce jointe</item>
+        <item quantity="many">%1$d pièces jointes</item>
+        <item quantity="other">%1$d pièces jointes</item>
+    </plurals>
     <string name="source_show">Afficher la source</string>
     <string name="sender_contact">Expéditeur dans les contacts</string>
     <string name="source_close">Fermer</string>

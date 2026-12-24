@@ -3,7 +3,6 @@ package de.plmail.feature.mail.reader
 import android.content.Context
 import android.net.Uri
 import android.util.Log
-import android.webkit.MimeTypeMap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -22,7 +21,6 @@ import de.plmail.core.data.DecryptionProblem
 import de.plmail.core.data.DecryptionResult
 import de.plmail.core.data.ImageTrust
 import de.plmail.core.data.IntegrationSave
-import de.plmail.core.data.IntegrationsRepository
 import de.plmail.core.data.LabelRepository
 import de.plmail.core.data.MailAction
 import de.plmail.core.data.MailActions
@@ -361,7 +359,7 @@ constructor(
     private val decryptedFiles: DecryptedFiles,
     private val compose: ComposeRepository,
     private val remoteImageChoices: RemoteImagesRepository,
-    private val integrations: IntegrationsRepository,
+    private val transfers: AttachmentTransfers,
     private val reactions: Reactions,
     private val team: ConversationTeam,
     serverPreferences: ServerPreferencesRepository,
@@ -411,7 +409,7 @@ constructor(
 
     init {
         viewModelScope.launch {
-            val targets = integrations.targets().filter { it.canUpload }
+            val targets = transfers.saveTargets()
             _state.update { it.copy(saveTargets = targets) }
         }
     }
@@ -785,31 +783,13 @@ constructor(
      */
     fun openAttachment(attachment: AttachmentEntity) {
         fetch(attachment, FailedAt.DOWNLOAD) { file ->
-            val type =
-                openableType(attachment.type, attachment.name ?: file.name) {
-                    MimeTypeMap.getSingleton().getMimeTypeFromExtension(it)
-                }
-
-            _open.tryEmit(OpenableFile(file = file, type = type))
+            _open.tryEmit(transfers.openable(attachment, file))
         }
     }
 
-    /**
-     * Downloads if needed, then copies into wherever the user pointed the system file picker.
-     *
-     * A copy rather than a move: the cached file stays, so opening the attachment again after
-     * saving it does not go back to the server. The picker's own Uri is written through the content
-     * resolver because the destination is very often a provider — Drive, a USB stick, a NAS mount —
-     * rather than a path this process could open.
-     */
+    /** Downloads if needed, then copies to [destination]. See [AttachmentTransfers.copy]. */
     fun saveAttachment(attachment: AttachmentEntity, destination: Uri) {
-        fetch(attachment, FailedAt.SAVE) { file ->
-            withContext(Dispatchers.IO) {
-                context.contentResolver.openOutputStream(destination)?.use { sink ->
-                    file.inputStream().use { it.copyTo(sink) }
-                } ?: error("The place you chose could not be written to.")
-            }
-        }
+        fetch(attachment, FailedAt.SAVE) { file -> transfers.copy(file, destination) }
     }
 
     /**
@@ -825,10 +805,7 @@ constructor(
         _state.update { it.copy(busyAttachments = it.busyAttachments + attachment.uid) }
 
         viewModelScope.launch {
-            val outcome = runCatching {
-                integrations.save(attachment.accountKey, attachment.blobId, integration)
-            }
-                .getOrElse { IntegrationSave.Failed(it.message) }
+            val outcome = transfers.saveTo(attachment, integration)
 
             _state.update { it.copy(busyAttachments = it.busyAttachments - attachment.uid) }
 
@@ -875,15 +852,7 @@ constructor(
 
         viewModelScope.launch {
             runCatching {
-                then(
-                    decryptedFile(attachment)
-                        ?: blobs.file(
-                            accountKey = attachment.accountKey,
-                            blobId = attachment.blobId,
-                            name = attachment.name ?: DEFAULT_NAME,
-                            type = attachment.type,
-                        )
-                )
+                then(decryptedFile(attachment) ?: transfers.file(attachment))
             }
                 .onFailure { failure ->
                     Log.w(TAG, "Could not fetch attachment ${attachment.uid}", failure)
@@ -1212,9 +1181,6 @@ constructor(
     private companion object {
         const val TAG = "plMail.Reader"
 
-        /** Used when a part arrived with no filename, which happens more often than it should. */
-        const val DEFAULT_NAME = "attachment"
-
         /**
          * The `name` and `type` the download URL is asked for a message source with.
          *
@@ -1227,9 +1193,6 @@ constructor(
         const val SOURCE_FALLBACK_NAME = "message"
     }
 }
-
-/** A downloaded file the screen is being asked to hand to another app. */
-data class OpenableFile(val file: java.io.File, val type: String)
 
 /**
  * Whether a message has to be opened on this device to be read: encrypted end to end (#9), or

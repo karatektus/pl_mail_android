@@ -225,6 +225,12 @@ fun ThreadRow(
      * where it cannot be done from here: a search result, a shared mailbox that is only read.
      */
     onStar: (() -> Unit)? = null,
+    /**
+     * Told which attachment chip was tapped (#271), by the file's name, or null for "+2", which
+     * stands for all of them. Null where the chips do nothing of their own and a tap on one is a
+     * tap on the row: while a selection is open.
+     */
+    onFiles: ((name: String?) -> Unit)? = null,
 ) {
     PlMailSurface(PlMailSurfaceKind.LIST) {
         ThreadRowContent(
@@ -244,6 +250,7 @@ fun ThreadRow(
             subjectOverride = subject,
             previewOverride = preview,
             onStar = onStar,
+            onFiles = onFiles,
         )
     }
 }
@@ -297,6 +304,7 @@ private fun ThreadRowContent(
     subjectOverride: AnnotatedString?,
     previewOverride: AnnotatedString?,
     onStar: (() -> Unit)?,
+    onFiles: ((name: String?) -> Unit)?,
 ) {
     val theme = LocalPlMailTheme.current
     val colors = theme.colors
@@ -325,6 +333,7 @@ private fun ThreadRowContent(
         if (list.attachments == PlMailListAttachments.CHIPS)
             thread.attachmentNames.lines().filter { it.isNotBlank() }
         else emptyList()
+    val filesWord = stringResource(R.string.a11y_show_attachments)
 
     val presses = remember { MutableInteractionSource() }
     val pressed by rememberUpdatedState(onPress)
@@ -406,15 +415,25 @@ private fun ThreadRowContent(
                 // resource from within itself.
                 .clearAndSetSemantics {
                     contentDescription = spoken
-                    star?.let { tap ->
-                        customActions =
-                            listOf(
+                    // One action for the chips, the one that lists every file: the
+                    // row is read as a sentence, and its chips are not in it.
+                    customActions =
+                        listOfNotNull(
+                            star?.let { tap ->
                                 CustomAccessibilityAction(starWord) {
                                     tap()
                                     true
                                 }
-                            )
-                    }
+                            },
+                            onFiles
+                                ?.takeIf { files.isNotEmpty() }
+                                ?.let { show ->
+                                    CustomAccessibilityAction(filesWord) {
+                                        show(null)
+                                        true
+                                    }
+                                },
+                        )
                 },
         horizontalArrangement = Arrangement.spacedBy(spacing.medium),
         verticalAlignment = Alignment.Top,
@@ -663,7 +682,7 @@ private fun ThreadRowContent(
                 }
             }
 
-            if (files.isNotEmpty()) AttachmentChips(files)
+            if (files.isNotEmpty()) AttachmentChips(files, onFiles, onLongClick)
         }
 
         Column(
@@ -844,8 +863,19 @@ private fun LabelDot(color: PlMailLabelColor?) {
 
 /** The files a conversation carries, by name, on a line of their own: two, then how many more. */
 @Composable
-private fun AttachmentChips(names: List<String>) {
+private fun AttachmentChips(
+    names: List<String>,
+    onFiles: ((name: String?) -> Unit)?,
+    onLongClick: (() -> Unit)?,
+) {
     val spacing = LocalPlMailTheme.current.spacing
+    val shape = RoundedCornerShape(LocalPlMailTheme.current.radii.control)
+
+    // The row's long press goes on working over a chip, which takes the whole
+    // gesture once it takes the tap.
+    fun Modifier.opens(name: String?) =
+        if (onFiles == null) this
+        else clip(shape).combinedClickable(onClick = { onFiles(name) }, onLongClick = onLongClick)
 
     Row(
         modifier = Modifier.padding(top = spacing.tiny),
@@ -857,12 +887,16 @@ private fun AttachmentChips(names: List<String>) {
                 text = name,
                 icon = Icons.Outlined.AttachFile,
                 isTall = true,
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.weight(1f, fill = false).opens(name),
             )
         }
 
         if (names.size > MAX_FILES)
-            PlMailLabelChip(text = "+${names.size - MAX_FILES}", isTall = true)
+            PlMailLabelChip(
+                text = "+${names.size - MAX_FILES}",
+                isTall = true,
+                modifier = Modifier.opens(null),
+            )
     }
 }
 

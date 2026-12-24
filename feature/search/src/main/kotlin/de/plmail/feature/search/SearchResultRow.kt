@@ -25,6 +25,8 @@ fun SearchResultRow(
     snippet: SearchSnippet?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** An attachment chip was tapped; see [ThreadRow]'s `onFiles`. */
+    onFiles: ((name: String?) -> Unit)? = null,
 ) {
     // The theme's own accent on its soft tint rather than a highlighter
     // yellow: this has to stay legible in every theme, dark ones included.
@@ -35,6 +37,7 @@ fun SearchResultRow(
         thread = thread,
         onClick = onClick,
         modifier = modifier,
+        onFiles = onFiles,
         subject = snippet?.subject?.takeIf(Highlight::hasMark)?.let { Highlight.render(it, mark) },
         preview =
             snippet?.preview?.takeIf(Highlight::hasMark)?.let {

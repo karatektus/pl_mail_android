@@ -96,6 +96,11 @@ fun SearchScreen(
     onOpenThread: (accountKey: String, threadId: String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /**
+     * Shows a result's attachments: the one called `name`, or all of them. `:app` answers it with
+     * the mail module's sheet, which this one cannot see.
+     */
+    onFiles: (accountKey: String, threadId: String, name: String?) -> Unit = { _, _, _ -> },
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -261,6 +266,9 @@ fun SearchScreen(
                                     snippets[
                                         StoreKey.objectKey(thread.accountKey, thread.threadId)],
                                 onClick = { onOpenThread(thread.accountKey, thread.threadId) },
+                                onFiles = { name ->
+                                    onFiles(thread.accountKey, thread.threadId, name)
+                                },
                             )
 
                             // Between rows, never after the last one. A

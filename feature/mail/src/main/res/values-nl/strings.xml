@@ -152,6 +152,11 @@
     <string name="attachment_open_with">Openen met</string>
     <string name="attachment_download_failed">Die bijlage kon niet worden gedownload.</string>
     <string name="attachment_save_failed">Die bijlage kon niet worden opgeslagen.</string>
+    <string name="attachments_missing">Deze bijlagen staan niet op deze telefoon. Probeer het opnieuw als je online bent.</string>
+    <plurals name="attachments_title">
+        <item quantity="one">Bijlage</item>
+        <item quantity="other">%1$d bijlagen</item>
+    </plurals>
     <string name="source_show">Bron bekijken</string>
     <string name="sender_contact">Afzender in contacten</string>
     <string name="source_close">Sluiten</string>

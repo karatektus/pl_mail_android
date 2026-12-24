@@ -10,6 +10,7 @@
     <string name="a11y_has_draft">Enthält einen Entwurf, den du noch nicht gesendet hast</string>
     <string name="a11y_encrypted">Ende-zu-Ende verschlüsselt</string>
     <string name="a11y_has_attachment">mit Anhang</string>
+    <string name="a11y_show_attachments">Anhänge anzeigen</string>
     <string name="a11y_starred">markiert</string>
     <string name="a11y_star">Markieren</string>
     <string name="a11y_unstar">Markierung entfernen</string>

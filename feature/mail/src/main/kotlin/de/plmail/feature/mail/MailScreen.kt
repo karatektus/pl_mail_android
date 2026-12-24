@@ -144,6 +144,8 @@ fun MailScreen(
      * of the list that need not agree on what is loaded.
      */
     threads: LazyPagingItems<ThreadEntity> = viewModel.threads.collectAsLazyPagingItems(),
+    /** Shows a row's attachments. Hosted by [MailPane], like the label and move sheets. */
+    onFiles: (RowFiles) -> Unit = {},
 ) {
     // The label this list is browsing, if it is browsing one. A category list is
     // not: the conversations in Promotions carry whatever labels the user put on
@@ -493,6 +495,7 @@ fun MailScreen(
                     onShown = viewModel::threadsShown,
                     onRowsAtRest = viewModel::rowsAtRest,
                     onRowPressed = viewModel::rowPressed,
+                    onFiles = onFiles,
                     onThreadSelected = { thread ->
                         // The badge is spent by *opening* the conversation, not
                         // by the row having been drawn -- see
@@ -641,6 +644,8 @@ internal fun ThreadList(
     /** What a swipe does in each direction. Defaulted to what a row always did. */
     swipes: SwipeActions = SwipeActions(),
     onMove: (ThreadEntity) -> Unit = {},
+    /** An attachment chip was tapped. */
+    onFiles: (RowFiles) -> Unit = {},
 ) {
     // The bundles survive an empty list, and that case is the whole reason this
     // is a condition rather than an early return on `itemCount`. An empty
@@ -830,6 +835,10 @@ internal fun ThreadList(
                         // "Not spam" rather than archive, in Spam (#110).
                         inSpam = viewing?.role == JUNK_ROLE,
                         mayStar = accounts[thread.accountKey]?.mayFlag != false,
+                        // While selecting, a chip is part of the row it is on.
+                        onFiles =
+                            if (selection.isEmpty()) ({ name -> onFiles(thread.files(name)) })
+                            else null,
                     )
 
                     // Between rows, never after the last one. Indented past the

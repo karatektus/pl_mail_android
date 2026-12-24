@@ -103,6 +103,8 @@ fun SwipeableThreadRow(
     onPress: () -> Unit = {},
     /** Whether this account's mail may be starred: a shared mailbox may be there to read only. */
     mayStar: Boolean = true,
+    /** An attachment chip was tapped; see [de.plmail.core.ui.ThreadRow]'s `onFiles`. */
+    onFiles: ((name: String?) -> Unit)? = null,
 ) {
     // Scoped to the conversation, not to the position in the list.
     //
@@ -249,6 +251,7 @@ fun SwipeableThreadRow(
                     onStar =
                         if (mayStar) ({ onAction(MailAction.Star(flagged = !thread.isFlagged)) })
                         else null,
+                    onFiles = onFiles,
                 )
 
                 // Anchored to the row it is about, so the times open where the
