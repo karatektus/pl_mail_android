@@ -93,6 +93,28 @@ class SidebarGroupsTest {
         assertEquals(emptyList(), sections.other)
     }
 
+    @Test
+    fun `the server's folders go behind More, by its names for them`() {
+        val sections =
+            listOf(starred, trash, spam, sent, work)
+                .sidebarSections(SidebarPrefs(), setOf("starred", "spam", "trash"))
+
+        assertEquals(listOf(starred, trash, spam), sections.more)
+        assertEquals(listOf(sent), sections.important)
+        assertEquals(listOf(work), sections.other)
+    }
+
+    /** What somebody arranged on this phone is the later word, in both directions. */
+    @Test
+    fun `a folder moved on this phone stays where it was moved`() {
+        val prefs = SidebarPrefs(pinned = setOf(trash.key), unpinned = setOf(spam.key))
+        val sections = listOf(trash, spam).sidebarSections(prefs, setOf("spam", "trash"))
+
+        assertEquals(emptyList(), sections.more)
+        assertEquals(listOf(trash), sections.important)
+        assertEquals(listOf(spam), sections.other)
+    }
+
     // -- fixtures ------------------------------------------------------------
 
     private val inbox = label("1", "Inbox", role = "inbox")

@@ -30,8 +30,20 @@ sealed interface AddressWrite {
     data class Failed(val message: String?) : AddressWrite
 }
 
-/** An Always Bcc as the editor left it: the account's list, or the address's own (#931). */
-data class BccEdit(val inherit: Boolean, val own: List<String>)
+/**
+ * An Always Bcc (#931) or a default Reply-To (#264) as the editor left it: the account's list, or
+ * the address's own.
+ */
+data class ListEdit(val inherit: Boolean, val own: List<String>) {
+
+    /** Whether it now follows the account and did not before. */
+    fun returnsToAccount(inherited: Boolean?): Boolean = inherit && inherited != true
+
+    /** The address's own list where that is new, or null where nothing changed. */
+    fun newList(inherited: Boolean?, stored: List<String>): List<String>? = own.takeIf {
+        !inherit && (inherited == true || it != stored)
+    }
+}
 
 /** One account's sending addresses, and editing them (#119). */
 @HiltViewModel
@@ -63,18 +75,23 @@ class SendingAddressesViewModel @Inject constructor(private val addresses: Sendi
     fun settle() = _write.update { AddressWrite.Idle }
 
     /** Only what changed is sent; see [IdentityPatch]. */
-    fun save(address: SendingAddress, name: String, htmlSignature: String?, bcc: BccEdit?) = run {
+    fun save(
+        address: SendingAddress,
+        name: String,
+        htmlSignature: String?,
+        bcc: ListEdit?,
+        replyTo: ListEdit?,
+    ) = run {
         addresses.update(
             it,
             address.identityId,
             IdentityPatch(
                 name = name.trim().takeIf { new -> new != address.name },
                 htmlSignature = htmlSignature,
-                inheritBcc = bcc?.inherit == true && address.bccInherited != true,
-                bcc =
-                    bcc?.takeIf { edit -> !edit.inherit }
-                        ?.own
-                        ?.takeIf { own -> address.bccInherited == true || own != address.bcc },
+                inheritBcc = bcc?.returnsToAccount(address.bccInherited) == true,
+                bcc = bcc?.newList(address.bccInherited, address.bcc),
+                inheritReplyTo = replyTo?.returnsToAccount(address.replyToInherited) == true,
+                replyTo = replyTo?.newList(address.replyToInherited, address.replyTo),
             ),
         )
     }

@@ -14,17 +14,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -109,11 +116,18 @@ internal fun ColorDot(color: Color) {
 @Composable
 internal fun CalendarSheet(
     calendars: List<CalendarEntity>,
+    /** The calendar the event is on already, listed whether it is hidden or not. */
+    current: String?,
     selected: String?,
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val theme = PlMailTheme.values
+    // For this list only: ticking it puts no calendar back on the screen.
+    var showsHidden by remember { mutableStateOf(false) }
+    val listed = calendars.filter {
+        showsHidden || it.isVisible || it.uid == current || it.uid == selected
+    }
 
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = theme.colors.surface) {
         SheetTitle(stringResource(R.string.calendar_field_calendar))
@@ -124,7 +138,7 @@ internal fun CalendarSheet(
                     .navigationBarsPadding()
                     .padding(bottom = theme.spacing.medium)
         ) {
-            calendars.forEach { calendar ->
+            listed.forEach { calendar ->
                 val isSelected = calendar.uid == selected
 
                 Row(
@@ -150,6 +164,14 @@ internal fun CalendarSheet(
                         color = theme.colors.ink,
                         modifier = Modifier.weight(1f),
                     )
+                    if (!calendar.isVisible) {
+                        Icon(
+                            imageVector = Icons.Outlined.VisibilityOff,
+                            contentDescription = stringResource(R.string.calendar_is_hidden),
+                            tint = theme.colors.inkFaint,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                     if (isSelected) {
                         Icon(
                             imageVector = Icons.Filled.Check,
@@ -157,6 +179,29 @@ internal fun CalendarSheet(
                             tint = theme.colors.accent,
                         )
                     }
+                }
+            }
+
+            if (showsHidden || listed.size < calendars.size) {
+                Row(
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .toggleable(
+                                value = showsHidden,
+                                role = Role.Checkbox,
+                                onValueChange = { showsHidden = it },
+                            )
+                            .heightIn(min = theme.spacing.touchTarget)
+                            .padding(horizontal = theme.spacing.gutter),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(theme.spacing.medium),
+                ) {
+                    Checkbox(checked = showsHidden, onCheckedChange = null)
+                    Text(
+                        text = stringResource(R.string.calendar_show_hidden),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = theme.colors.inkSoft,
+                    )
                 }
             }
         }

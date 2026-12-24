@@ -709,7 +709,7 @@ constructor(
                 // have to answer, so an account whose Identity/get failed never
                 // had its Inbox binding stored -- and its inbox was paged as the
                 // whole mailbox. The composer keeps the identities it had.
-                mail.replaceMailboxes(accountKey, boxes.list)
+                mail.replaceMailboxes(accountKey, boxes.list, boxes.state)
                 results.resultOrNull(identities)?.let {
                     mail.replaceIdentities(accountKey, it.list)
                 }

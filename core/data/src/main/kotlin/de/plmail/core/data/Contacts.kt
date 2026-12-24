@@ -64,12 +64,29 @@ data class ContactBook(val books: List<AddressBook>, val cards: List<ContactCard
     /** Whether [card] may be changed: a card in a read-only book is shown and never written. */
     fun mayWrite(card: ContactCard): Boolean = book(card.addressBookId)?.mayWrite == true
 
-    /** The books a new contact can go in, the default first. */
+    /**
+     * The books a new contact can go in, the default first.
+     *
+     * plMail's own is among them only while it is the default. With **Only save to synced address
+     * books** on (#267) the server gives that to another book, or to none, and refuses new contacts
+     * in this one; `mayWrite` stays true because the contacts already there can still be changed.
+     */
     val writable: List<AddressBook>
         get() =
-            books.filter { it.mayWrite }.sortedWith(compareBy({ !it.isDefault }, { it.sortOrder }))
+            books
+                .filter { it.mayWrite && (it.id != LOCAL_BOOK || it.isDefault) }
+                .sortedWith(compareBy({ !it.isDefault }, { it.sortOrder }))
+
+    /** Whether new contacts have nowhere to go until a synced address book that takes them. */
+    val needsSyncedBook: Boolean
+        get() = writable.isEmpty() && books.any { it.id == LOCAL_BOOK }
 
     fun card(id: ContactId): ContactCard? = cards.firstOrNull { it.id == id }
+
+    companion object {
+        /** The id the server gives plMail's own book, the one no sync stands behind. */
+        const val LOCAL_BOOK = "plmail"
+    }
 
     /** The contact with [address] among their emails — the reader's "open the sender" — if any. */
     fun byAddress(address: String): ContactCard? = sorted.firstOrNull { it.hasAddress(address) }

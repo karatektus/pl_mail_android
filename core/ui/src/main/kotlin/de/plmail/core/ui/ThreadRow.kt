@@ -3,6 +3,7 @@ package de.plmail.core.ui
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -15,13 +16,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,8 +48,10 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,6 +63,9 @@ import de.plmail.core.database.ThreadEntity
 import de.plmail.core.designsystem.LocalPlMailTheme
 import de.plmail.core.designsystem.PlMailLabelChip
 import de.plmail.core.designsystem.PlMailLabelColor
+import de.plmail.core.designsystem.PlMailListAttachments
+import de.plmail.core.designsystem.PlMailListLabels
+import de.plmail.core.designsystem.PlMailListStyle
 import de.plmail.core.designsystem.PlMailSurface
 import de.plmail.core.designsystem.PlMailSurfaceKind
 import de.plmail.core.designsystem.PlMailUnreadEmphasis
@@ -189,6 +199,11 @@ fun ThreadRow(
      */
     account: AccountEntity? = null,
     /**
+     * Whom a shared mailbox's conversation is given to (#255), by name. First among the chips, with
+     * a person in front of it, so it cannot be taken for a label.
+     */
+    assignee: String? = null,
+    /**
      * Told the moment a finger lands on the row, before it lifts.
      *
      * A tap takes a hundred milliseconds or more from press to release, and the conversation can
@@ -205,6 +220,11 @@ fun ThreadRow(
      */
     subject: AnnotatedString? = null,
     preview: AnnotatedString? = null,
+    /**
+     * Stars or unstars the conversation, where the person wants the star on every row (#257). Null
+     * where it cannot be done from here: a search result, a shared mailbox that is only read.
+     */
+    onStar: (() -> Unit)? = null,
 ) {
     PlMailSurface(PlMailSurfaceKind.LIST) {
         ThreadRowContent(
@@ -219,9 +239,11 @@ fun ThreadRow(
             today = today,
             showsAccount = showsAccount,
             account = account,
+            assignee = assignee,
             onPress = onPress,
             subjectOverride = subject,
             previewOverride = preview,
+            onStar = onStar,
         )
     }
 }
@@ -270,15 +292,39 @@ private fun ThreadRowContent(
     today: LocalDate,
     showsAccount: Boolean,
     account: AccountEntity?,
+    assignee: String?,
     onPress: () -> Unit,
     subjectOverride: AnnotatedString?,
     previewOverride: AnnotatedString?,
+    onStar: (() -> Unit)?,
 ) {
     val theme = LocalPlMailTheme.current
     val colors = theme.colors
     val spacing = theme.spacing
     val list = theme.list
-    val spoken = thread.spoken(labels, hiddenLabels, isNew)
+    val showsLabels = list.labels != PlMailListLabels.HIDDEN
+    val spoken =
+        thread.spoken(
+            labels = if (showsLabels) labels else emptyList(),
+            hiddenLabels = if (showsLabels) hiddenLabels else 0,
+            isNew = isNew,
+            assignee = assignee,
+            list = list,
+        )
+
+    // The labels after the preview: none where they are before the subject, or nowhere.
+    val tail = if (list.labels == PlMailListLabels.LINE) labels else emptyList()
+    val dots = if (list.labels == PlMailListLabels.DOTS) labels else emptyList()
+    val more = if (showsLabels) hiddenLabels else 0
+
+    val star = onStar?.takeIf { list.starAlways }
+    val starWord =
+        stringResource(if (thread.isFlagged) R.string.a11y_unstar else R.string.a11y_star)
+
+    val files =
+        if (list.attachments == PlMailListAttachments.CHIPS)
+            thread.attachmentNames.lines().filter { it.isNotBlank() }
+        else emptyList()
 
     val presses = remember { MutableInteractionSource() }
     val pressed by rememberUpdatedState(onPress)
@@ -358,7 +404,18 @@ private fun ThreadRowContent(
                 // Read out of composition rather than built inside the semantics
                 // block, which is not a composable scope and cannot reach a
                 // resource from within itself.
-                .clearAndSetSemantics { contentDescription = spoken },
+                .clearAndSetSemantics {
+                    contentDescription = spoken
+                    star?.let { tap ->
+                        customActions =
+                            listOf(
+                                CustomAccessibilityAction(starWord) {
+                                    tap()
+                                    true
+                                }
+                            )
+                    }
+                },
         horizontalArrangement = Arrangement.spacedBy(spacing.medium),
         verticalAlignment = Alignment.Top,
     ) {
@@ -396,8 +453,7 @@ private fun ThreadRowContent(
                 if (isNew) NewBadge()
 
                 Text(
-                    text =
-                        thread.participantsSummary.ifBlank { stringResource(R.string.no_sender) },
+                    text = thread.senderLine(list).ifBlank { stringResource(R.string.no_sender) },
                     style = MaterialTheme.typography.bodyLarge,
                     // Bold *and* a full step up the ink scale. Weight alone was
                     // the mistake: at the same colour, Medium against SemiBold
@@ -411,7 +467,7 @@ private fun ThreadRowContent(
                     modifier = Modifier.weight(1f, fill = false),
                 )
 
-                if (thread.messageCount > 1) {
+                if (list.messageCount && thread.messageCount > 1) {
                     // The count sits with the sender rather than in the right
                     // column: it describes the conversation, and the right
                     // column is when-and-what-kind.
@@ -439,21 +495,20 @@ private fun ThreadRowContent(
                 }
             }
 
-            Text(
-                // "(no subject)" rather than an empty line: a blank row looks
-                // like a rendering failure, and mail genuinely arrives without
-                // a subject.
+            SubjectLine(
                 text =
                     subjectOverride
                         ?: AnnotatedString(
+                            // "(no subject)" rather than an empty line: a blank row
+                            // looks like a rendering failure, and mail genuinely
+                            // arrives without a subject.
                             thread.subject?.takeIf { it.isNotBlank() }
                                 ?: stringResource(R.string.no_subject)
                         ),
-                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (thread.isUnread) FontWeight.Bold else FontWeight.Normal,
                 color = if (thread.isUnread) unreadInk else colors.inkSoft,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                isReplied = list.replied && thread.isReplied,
+                labels = if (list.labels == PlMailListLabels.INLINE) labels else emptyList(),
             )
 
             // Chips share the snippet's line rather than taking one of their
@@ -518,7 +573,7 @@ private fun ThreadRowContent(
                     )
                 }
 
-                if (labels.isNotEmpty() || hiddenLabels > 0) {
+                if (tail.isNotEmpty() || dots.isNotEmpty() || more > 0 || assignee != null) {
                     Row(
                         // A budget for the cluster, not just for each chip. Two
                         // long names -- "Wohnung/Nebenkosten", "Steuer 2025" --
@@ -576,13 +631,23 @@ private fun ThreadRowContent(
                         // which is worse than either name being short. An equal
                         // share can starve a chip down to about six characters
                         // and never below it.
-                        labels.forEach { chip ->
+                        assignee?.let { name ->
+                            PlMailLabelChip(
+                                text = name,
+                                icon = Icons.Outlined.PersonOutline,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                        }
+
+                        tail.forEach { chip ->
                             PlMailLabelChip(
                                 text = chip.name,
                                 color = chip.color,
                                 modifier = Modifier.weight(1f, fill = false),
                             )
                         }
+
+                        dots.forEach { LabelDot(it.color) }
 
                         // Unweighted, so it is measured before the name that
                         // gives way and always at its full width: "+4"
@@ -591,12 +656,14 @@ private fun ThreadRowContent(
                         // Uncoloured, always. It stands for several labels of
                         // possibly several colours, and borrowing one of them
                         // would say the hidden labels are all that colour.
-                        if (hiddenLabels > 0) {
-                            PlMailLabelChip(text = "+$hiddenLabels")
+                        if (more > 0) {
+                            PlMailLabelChip(text = "+$more")
                         }
                     }
                 }
             }
+
+            if (files.isNotEmpty()) AttachmentChips(files)
         }
 
         Column(
@@ -604,7 +671,9 @@ private fun ThreadRowContent(
             verticalArrangement = Arrangement.spacedBy(spacing.tiny),
         ) {
             Text(
-                text = thread.latestReceivedAt.asListDate(today = today),
+                text =
+                    if (list.fullDate) thread.latestReceivedAt.asFullListDate(today = today)
+                    else thread.latestReceivedAt.asListDate(today = today),
                 style = MaterialTheme.typography.labelSmall,
                 // Promoted up the ink scale and one weight step, rather than
                 // accented. See the note on this composable for why the accent
@@ -649,7 +718,13 @@ private fun ThreadRowContent(
                     )
                 }
 
-                if (thread.hasAttachment) {
+                // The clip stands in for chips whose names this phone does not
+                // hold: a conversation caches one message until it is opened.
+                if (
+                    thread.hasAttachment &&
+                        files.isEmpty() &&
+                        list.attachments != PlMailListAttachments.HIDDEN
+                ) {
                     Icon(
                         imageVector = Icons.Outlined.AttachFile,
                         contentDescription = null,
@@ -658,12 +733,24 @@ private fun ThreadRowContent(
                     )
                 }
 
-                if (thread.isFlagged) {
+                if (thread.isFlagged || star != null) {
                     Icon(
-                        imageVector = Icons.Filled.Star,
+                        imageVector =
+                            if (thread.isFlagged) Icons.Filled.Star else Icons.Outlined.StarOutline,
                         contentDescription = null,
-                        modifier = Modifier.size(AFFORDANCE),
-                        tint = colors.warning,
+                        // Its touch target reaches past the mark by itself: Compose
+                        // widens a small clickable to 48dp where nothing else is.
+                        modifier =
+                            Modifier.size(AFFORDANCE).let { mark ->
+                                if (star == null) mark
+                                else
+                                    mark.clickable(
+                                        interactionSource = null,
+                                        indication = null,
+                                        onClick = star,
+                                    )
+                            },
+                        tint = if (thread.isFlagged) colors.warning else colors.inkFaint,
                     )
                 }
             }
@@ -684,6 +771,104 @@ private fun ThreadRowContent(
         }
     }
 }
+
+/** Whom a row names: everybody in the conversation, or the newest sender alone (#257). */
+private fun ThreadEntity.senderLine(list: PlMailListStyle): String =
+    latestSender?.takeIf { list.latestSenderOnly } ?: participantsSummary
+
+/** The subject, and what the person has put in front of it: the answered arrow, the labels. */
+@Composable
+private fun SubjectLine(
+    text: AnnotatedString,
+    fontWeight: FontWeight,
+    color: Color,
+    isReplied: Boolean,
+    labels: List<RowChip>,
+) {
+    val theme = LocalPlMailTheme.current
+    val line =
+        @Composable { modifier: Modifier ->
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = fontWeight,
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = modifier,
+            )
+        }
+
+    if (!isReplied && labels.isEmpty()) {
+        line(Modifier)
+        return
+    }
+
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(theme.spacing.tiny),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (isReplied) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.Reply,
+                contentDescription = null,
+                modifier = Modifier.size(AFFORDANCE),
+                tint = theme.colors.inkFaint,
+            )
+        }
+
+        labels.forEach { chip ->
+            PlMailLabelChip(
+                text = chip.name,
+                color = chip.color,
+                modifier = Modifier.widthIn(max = INLINE_CHIP),
+            )
+        }
+
+        line(Modifier.weight(1f))
+    }
+}
+
+/** A label as its colour alone; one without a colour is the ink's. */
+@Composable
+private fun LabelDot(color: PlMailLabelColor?) {
+    val colors = LocalPlMailTheme.current.colors
+
+    Box(
+        modifier =
+            Modifier.size(DOT)
+                .clip(CircleShape)
+                .background(color?.let { colors.labelColor(it) } ?: colors.inkFaint)
+    )
+}
+
+/** The files a conversation carries, by name, on a line of their own: two, then how many more. */
+@Composable
+private fun AttachmentChips(names: List<String>) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(LocalPlMailTheme.current.spacing.tiny),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        names.take(MAX_FILES).forEach { name ->
+            PlMailLabelChip(
+                text = name,
+                icon = Icons.Outlined.AttachFile,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
+
+        if (names.size > MAX_FILES) PlMailLabelChip(text = "+${names.size - MAX_FILES}")
+    }
+}
+
+/**
+ * How many files a row names before it counts the rest. The web names three; on a phone's width
+ * three are two letters each.
+ */
+private const val MAX_FILES = 2
+
+/** The widest a label before the subject may be, so two of them leave the subject its line. */
+private val INLINE_CHIP = 72.dp
 
 /**
  * One chip on a row: its name, and the colour its label carries.
@@ -878,6 +1063,8 @@ private fun ThreadEntity.spoken(
     labels: List<RowChip>,
     hiddenLabels: Int,
     isNew: Boolean,
+    assignee: String?,
+    list: PlMailListStyle,
 ): String {
     val separator = stringResource(R.string.a11y_separator)
 
@@ -888,15 +1075,18 @@ private fun ThreadEntity.spoken(
             // of fifty rows, does not say new what.
             if (isNew) add(stringResource(R.string.a11y_new))
             if (isUnread) add(stringResource(R.string.a11y_unread))
-            add(participantsSummary.ifBlank { stringResource(R.string.no_sender) })
+            add(senderLine(list).ifBlank { stringResource(R.string.no_sender) })
             add(subject?.takeIf { it.isNotBlank() } ?: stringResource(R.string.no_subject))
-            if (messageCount > 1)
+            if (list.replied && isReplied) add(stringResource(R.string.a11y_replied))
+            if (list.messageCount && messageCount > 1)
                 add(pluralStringResource(R.plurals.a11y_message_count, messageCount, messageCount))
             if (hasDraft) add(stringResource(R.string.a11y_has_draft))
             if (isEncrypted) add(stringResource(R.string.a11y_encrypted))
-            if (hasAttachment) add(stringResource(R.string.a11y_has_attachment))
+            if (hasAttachment && list.attachments != PlMailListAttachments.HIDDEN)
+                add(stringResource(R.string.a11y_has_attachment))
             if (isFlagged) add(stringResource(R.string.a11y_starred))
             if (isPinned) add(stringResource(R.string.a11y_pinned))
+            assignee?.let { add(stringResource(R.string.a11y_assigned_to, it)) }
             // The names only. A colour is not something a screen reader can
             // usefully say — "Work, blue" describes the chip rather than the
             // conversation — and the same label is the same label whatever it

@@ -124,6 +124,31 @@ class StateChangeApplierTest {
         assertEquals(0, transport.calls)
     }
 
+    /** A label made on the web moves the folders and no mail. */
+    @Test
+    fun `a Mailbox state ahead of the device syncs even when the mail cursor is current`() =
+        runTest {
+            database.seedAccount(emailState = "s5", mailboxState = "m1")
+
+            val transport = quiet()
+            applier(transport)
+                .apply(mapOf(TEST_ACCOUNT_ID to mapOf("Email" to "s5", "Mailbox" to "m2")))
+
+            val api = transport.requests.filter { it.url.endsWith("/jmap/api") }
+            assertTrue(api.first().body!!.decodeToString().contains("Mailbox/changes"))
+        }
+
+    @Test
+    fun `a Mailbox state the device already has does not undo the skip`() = runTest {
+        database.seedAccount(emailState = "s5", mailboxState = "m2")
+
+        val transport = quiet()
+        applier(transport)
+            .apply(mapOf(TEST_ACCOUNT_ID to mapOf("Email" to "s5", "Mailbox" to "m2")))
+
+        assertEquals(0, transport.calls)
+    }
+
     /** Every account names the type when the unified inboxes move; one read answers them all. */
     @Test
     fun `the unified inboxes are read once however many accounts name them`() = runTest {

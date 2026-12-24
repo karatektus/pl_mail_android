@@ -31,6 +31,9 @@
     <string name="calendar_field_location">Locatie</string>
     <string name="calendar_field_description">Beschrijving</string>
     <string name="calendar_field_calendar">Agenda</string>
+    <string name="calendar_choose">Kies een agenda</string>
+    <string name="calendar_show_hidden">Verborgen agenda’s tonen</string>
+    <string name="calendar_is_hidden">Verborgen</string>
     <string name="calendar_field_status">Status</string>
     <string name="calendar_status_tentative">Voorlopig</string>
     <string name="calendar_status_cancelled">Afgelast</string>

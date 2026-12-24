@@ -133,6 +133,16 @@ constructor(
             }
             .distinctUntilChanged()
 
+    /** The person's own accounts whose labels are listed under them (#108). */
+    fun observeAccountsListingLabels(): Flow<Set<String>> =
+        database
+            .accounts()
+            .observeAll()
+            .map { accounts ->
+                accounts.filter { !it.isShared && it.labelsByAccount }.map { it.uid }.toSet()
+            }
+            .distinctUntilChanged()
+
     /**
      * Whether this server classifies mail into inbox categories, so far as this device can tell.
      *
@@ -365,9 +375,9 @@ constructor(
 
         val request = RequestBuilder()
         val handle = request.add(MailboxGet(AccountId(account.accountId)))
-        val mailboxes = client.send(request).result(handle).list
+        val mailboxes = client.send(request).result(handle)
 
-        mail.replaceMailboxes(accountKey, mailboxes)
+        mail.replaceMailboxes(accountKey, mailboxes.list, mailboxes.state)
     }
 
     private companion object {

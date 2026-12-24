@@ -159,6 +159,18 @@ class WriteMethodsTest {
         assertEquals(JsonNull, nowhere["moveTo"]?.jsonObject?.get("fromMailboxId"))
     }
 
+    /** Nobody and gone are both said with a null, which has to be sent and not left out (#255). */
+    @Test
+    fun `an assignee and a presence are sent, null included`() {
+        assertEquals("7", ThreadPatch.assignee("7").toJson()["assigneeId"]?.jsonPrimitive?.content)
+        assertEquals(JsonNull, ThreadPatch.assignee(null).toJson()["assigneeId"])
+        assertEquals(
+            "reading",
+            ThreadPatch.presence("reading").toJson()["presence"]?.jsonPrimitive?.content,
+        )
+        assertEquals(JsonNull, ThreadPatch.presence(null).toJson()["presence"])
+    }
+
     /** Only the one sentence an old server says. A malformed move is a refusal, not a fallback. */
     @Test
     fun `an old server's refusal of moveTo is told apart from a refused move`() {

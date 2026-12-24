@@ -1,5 +1,6 @@
 package de.plmail.feature.settings
 
+import de.plmail.core.designsystem.PlMailClock
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -18,7 +19,8 @@ import java.time.format.FormatStyle
  * German, where the month names are long.
  */
 internal fun asAbsoluteTime(epochMillis: Long): String =
-    FORMATTER.format(Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()))
+    PlMailClock.dateTime(FormatStyle.SHORT, FormatStyle.MEDIUM)
+        .format(Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()))
 
 /**
  * A date with no time on it.
@@ -28,9 +30,6 @@ internal fun asAbsoluteTime(epochMillis: Long): String =
  */
 internal fun asAbsoluteDate(epochMillis: Long): String =
     DATE_FORMATTER.format(Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()))
-
-private val FORMATTER: DateTimeFormatter =
-    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT, FormatStyle.MEDIUM)
 
 private val DATE_FORMATTER: DateTimeFormatter =
     DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)

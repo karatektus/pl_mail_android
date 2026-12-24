@@ -4,6 +4,7 @@ import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
+import de.plmail.core.designsystem.PlMailClock
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -27,7 +28,7 @@ import java.util.Locale
 internal fun rememberCalendarFormats(): CalendarFormats {
     val configuration = LocalConfiguration.current
 
-    return remember(configuration) {
+    return remember(configuration, PlMailClock.choice) {
         val locale = Locale.getDefault()
 
         fun best(skeleton: String) =
@@ -40,7 +41,9 @@ internal fun rememberCalendarFormats(): CalendarFormats {
             monthAndDay = best("MMMd"),
             weekday = best("EEE"),
             weekdayFull = best("EEEE"),
-            hour = best("j"),
+            hour =
+                PlMailClock.hourPattern(locale)?.let { DateTimeFormatter.ofPattern(it, locale) }
+                    ?: best("j"),
         )
     }
 }

@@ -67,6 +67,10 @@ constructor(
         viewModelScope.launch { shadeActions.setSecond(action) }
     }
 
+    fun setReplyButton(offered: Boolean) {
+        viewModelScope.launch { shadeActions.setReply(offered) }
+    }
+
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
     }

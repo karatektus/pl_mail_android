@@ -14,6 +14,8 @@
     <string name="compose_cc">참조</string>
     <string name="compose_bcc">숨은참조</string>
     <string name="compose_show_copy_fields">참조 / 숨은참조</string>
+    <string name="compose_reply_to">회신 주소</string>
+    <string name="compose_show_reply_to">회신 주소 설정</string>
     <string name="compose_subject">제목</string>
     <string name="compose_summary_subject">제목:</string>
     <string name="compose_body_hint">메일을 작성하세요</string>

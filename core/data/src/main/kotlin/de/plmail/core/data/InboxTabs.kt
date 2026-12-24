@@ -9,6 +9,7 @@ import de.plmail.core.database.ThreadEntity
 import de.plmail.jmap.client.JmapClient
 import de.plmail.jmap.mail.EmailFilter
 import de.plmail.jmap.mail.InboxTab
+import de.plmail.jmap.mail.Keyword
 import de.plmail.jmap.methods.EmailQuery
 import de.plmail.jmap.methods.EmailQueryResult
 import de.plmail.jmap.methods.InboxTabChanges
@@ -23,6 +24,7 @@ import de.plmail.jmap.protocol.RequestBuilder
 import de.plmail.jmap.protocol.StateToken
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -205,7 +207,82 @@ constructor(
     private val database: PlMailDatabase,
     private val clients: AccountClients,
     private val mail: MailRepository,
+    private val preferences: ServerPreferencesRepository,
 ) : InboxTabRefresh {
+
+    /**
+     * How many conversations are unread, by account and then by tab (#257); empty where the person
+     * does not want the numbers. As [countUnread] last heard them.
+     */
+    val unread: Flow<Map<String, Map<String, Int>>> =
+        combine(database.inboxTabs().observeAll(), wantsCounts()) { rows, wanted ->
+                if (!wanted) emptyMap()
+                else
+                    rows
+                        .groupBy { it.accountKey }
+                        .mapValues { (_, tabs) -> tabs.associate { it.tabId to it.unread } }
+            }
+            .distinctUntilChanged()
+
+    fun wantsCounts(): Flow<Boolean> =
+        preferences.prefs.map { it.list.tabUnreadCount }.distinctUntilChanged()
+
+    /**
+     * Asks how many conversations are unread in each tab of every account.
+     *
+     * The server's count, because the phone's own is only of the mail it has paged. One account
+     * that does not answer keeps the numbers it had.
+     */
+    suspend fun countUnread() {
+        database.accounts().all().forEach { account ->
+            try {
+                countUnread(account.uid, AccountId(account.accountId))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Its numbers stay as they were.
+            }
+        }
+    }
+
+    private suspend fun countUnread(accountKey: String, accountId: AccountId) {
+        val tabs = database.inboxTabs().forAccount(accountKey).filter { it.isEnabled }
+        val inbox = database.mailboxes().byRole(accountKey, INBOX_ROLE)?.mailboxId
+        if (tabs.isEmpty() || inbox == null) return
+
+        val client = clients.forAccount(accountKey) ?: return
+
+        tabs.chunked(MAX_TAB_PROBES).forEach { some ->
+            val request = RequestBuilder(using = Capability.USING_INBOX_TABS)
+            val counts = some.map { tab ->
+                val unreadInTab =
+                    EmailFilter.And(
+                        listOf(
+                            EmailFilter.InMailbox(MailboxId(inbox)),
+                            EmailFilter.ThreadInboxTab(tab.tabId),
+                            EmailFilter.NotKeyword(Keyword.SEEN),
+                        )
+                    )
+
+                tab.uid to
+                    request.add(
+                        EmailQuery(
+                            accountId,
+                            filter = unreadInTab,
+                            limit = 1,
+                            collapseThreads = true,
+                        )
+                    )
+            }
+            val results = client.send(request)
+
+            counts.forEach { (uid, handle) ->
+                results.resultOrNull(handle)?.total?.let {
+                    database.inboxTabs().setUnread(uid, it)
+                }
+            }
+        }
+    }
 
     /**
      * Every tab, switched-off ones included, collapsed across accounts, in the reader's order.

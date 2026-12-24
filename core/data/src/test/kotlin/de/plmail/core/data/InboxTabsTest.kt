@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import de.plmail.core.database.PlMailDatabase
 import de.plmail.core.database.StoreKey
+import de.plmail.core.datastore.ServerListLook
+import de.plmail.core.datastore.ServerPreferences
+import de.plmail.core.datastore.ServerPreferencesStore
 import de.plmail.jmap.client.HttpResponse
 import de.plmail.jmap.testing.RecordingTransport
 import kotlin.test.assertEquals
@@ -452,6 +455,43 @@ class InboxTabsTest {
         assertEquals(emptyList(), repository.movable.first())
     }
 
+    /** The server's numbers, and only where the person wants them (#257). */
+    @Test
+    fun `the unread count of each tab is the server's`() = runTest {
+        seedTabbedInbox()
+        val transport =
+            serving(TABBED_SESSION) { sent ->
+                val calls = Regex("Email/query").findAll(sent).count()
+                val answers =
+                    (0 until calls).joinToString(",") {
+                        """["Email/query",{"accountId":"$TEST_ACCOUNT_ID","ids":[],"total":$it},"c$it"]"""
+                    }
+                """{"sessionState":"s","methodResponses":[$answers]}"""
+            }
+        val store = ServerPreferencesStore(InMemoryPreferences())
+        val clients = testClients(transport)
+        val tabs =
+            InboxTabRepository(
+                database,
+                clients,
+                MailRepository(database),
+                ServerPreferencesRepository(clients, store),
+            )
+
+        tabs.countUnread()
+
+        assertEquals(emptyMap(), tabs.unread.first())
+
+        store.set(ServerPreferences(list = ServerListLook(tabUnreadCount = true)))
+
+        val counts = tabs.unread.first().getValue(testAccountKey)
+        assertEquals(5, counts["c12"])
+        assertEquals(0, counts["primary"])
+        val sent = transport.requests.last().body!!.decodeToString()
+        assertTrue(sent.contains("\"notKeyword\":\"\$seen\""), sent)
+        assertTrue(sent.contains("\"inMailbox\":\"1\""), sent)
+    }
+
     /** A push naming a new `InboxTab` state re-reads the tabs; the state already held does not. */
     @Test
     fun `a push re-reads the tabs only when their state moved`() = runTest {
@@ -521,7 +561,14 @@ class InboxTabsTest {
         )
 
     private suspend fun repository(transport: RecordingTransport) =
-        InboxTabRepository(database, testClients(transport), MailRepository(database))
+        testClients(transport).let { clients ->
+            InboxTabRepository(
+                database,
+                clients,
+                MailRepository(database),
+                ServerPreferencesRepository(clients, ServerPreferencesStore(InMemoryPreferences())),
+            )
+        }
 
     /** A `Thread/set` that accepted the move, or refused it the way the server refuses a key. */
     private fun threadSet(updated: Boolean): String {

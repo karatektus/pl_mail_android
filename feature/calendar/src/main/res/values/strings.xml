@@ -58,6 +58,9 @@
     <string name="calendar_field_location">Location</string>
     <string name="calendar_field_description">Description</string>
     <string name="calendar_field_calendar">Calendar</string>
+    <string name="calendar_choose">Choose a calendar</string>
+    <string name="calendar_show_hidden">Show hidden calendars</string>
+    <string name="calendar_is_hidden">Hidden</string>
     <string name="calendar_field_status">Status</string>
     <string name="calendar_status_tentative">Tentative</string>
     <string name="calendar_status_cancelled">Called off</string>

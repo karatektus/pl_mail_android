@@ -6,6 +6,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
@@ -13,12 +15,17 @@ import kotlinx.serialization.json.putJsonObject
 /**
  * `UserSettings/get`: every setting of the web, described so it can be drawn without knowing it
  * (#234, pl_mail#1030). One list per person, so there is no `accountId`.
+ *
+ * [ids] asks for those settings alone; null for all of them.
  */
-class UserSettingsGet : JmapMethod<UserSettingsGetResult> {
+class UserSettingsGet(private val ids: List<String>? = null) : JmapMethod<UserSettingsGetResult> {
 
     override val name = "UserSettings/get"
 
-    override fun arguments(): JsonObject = buildJsonObject { put("ids", JsonNull) }
+    override fun arguments(): JsonObject = buildJsonObject {
+        if (ids == null) put("ids", JsonNull)
+        else put("ids", buildJsonArray { ids.forEach { add(it) } })
+    }
 
     override fun decode(json: Json, arguments: JsonObject): UserSettingsGetResult =
         json.decodeFromJsonElement(UserSettingsGetResult.serializer(), arguments)

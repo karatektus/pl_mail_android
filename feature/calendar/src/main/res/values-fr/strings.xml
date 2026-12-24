@@ -31,6 +31,9 @@
     <string name="calendar_field_location">Lieu</string>
     <string name="calendar_field_description">Description</string>
     <string name="calendar_field_calendar">Agenda</string>
+    <string name="calendar_choose">Choisir un agenda</string>
+    <string name="calendar_show_hidden">Afficher les agendas masqués</string>
+    <string name="calendar_is_hidden">Masqué</string>
     <string name="calendar_field_status">Statut</string>
     <string name="calendar_status_tentative">Provisoire</string>
     <string name="calendar_status_cancelled">Annulé</string>

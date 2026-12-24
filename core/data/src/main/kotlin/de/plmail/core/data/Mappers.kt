@@ -126,11 +126,13 @@ fun Identity.toEntity(accountKey: String, sortIndex: Int = 0): IdentityEntity =
         sortIndex = sortIndex,
         mayDelete = mayDelete,
         bccInherited = bccInherited,
-        bcc =
-            bcc.orEmpty()
-                .mapNotNull { it.email?.trim()?.takeIf(String::isNotEmpty) }
-                .joinToString(","),
+        bcc = bcc.commaSeparated(),
+        replyTo = replyTo.commaSeparated(),
+        replyToInherited = replyToInherited,
     )
+
+private fun List<EmailAddress>?.commaSeparated(): String =
+    orEmpty().mapNotNull { it.email?.trim()?.takeIf(String::isNotEmpty) }.joinToString(",")
 
 /**
  * The same message in the shape a notification is built from.
@@ -290,6 +292,8 @@ fun MailThread.toEntity(
      * arrives — writes the truth.
      */
     inboxKey: String? = null,
+    /** The files of [messages], by name. */
+    attachmentNames: List<String> = emptyList(),
 ): ThreadEntity {
     // A reaction is a message of the conversation to the server but a chip on
     // another message to the reader (#237): it gives the row neither its
@@ -360,6 +364,10 @@ fun MailThread.toEntity(
         // carries -- that is what the sidebar's count says and what browsing the
         // label shows, so a row that disagreed would be the odd one out.
         labelKeys = carried,
+        assigneeId = assigneeId,
+        latestSender = newest?.let { it.fromName?.takeIf(String::isNotBlank) ?: it.fromAddress },
+        isReplied = newest?.isAnswered == true,
+        attachmentNames = attachmentNames.joinToString("\n") { it.replace('\n', ' ') },
     )
 }
 
@@ -445,6 +453,7 @@ internal fun ThreadEntity.carryConversationFacts(stored: ThreadEntity?): ThreadE
             category = it.category,
             inboxTab = it.inboxTab,
             isNew = it.isNew,
+            assigneeId = it.assigneeId,
             binnedCount = it.binnedCount,
             binnedReceivedAt = it.binnedReceivedAt,
             // Of the whole conversation as well (#248): a body download holds

@@ -286,9 +286,11 @@
     <string name="notifications_labels_explains">Switch a label on to be told about mail that lands there, even when a rule on your server kept it out of the inbox.</string>
     <string name="notifications_no_labels">No labels have been synced to this device yet.</string>
     <string name="notifications_buttons">Buttons</string>
-    <string name="notifications_buttons_explains">The two buttons a mail notification shows beside Reply. On this phone only.</string>
+    <string name="notifications_buttons_explains">The buttons a mail notification shows. On this phone only.</string>
     <string name="notifications_button_first">First button</string>
     <string name="notifications_button_second">Second button</string>
+    <string name="notifications_button_reply">Reply</string>
+    <string name="notifications_button_reply_explains">Answer from the notification without opening the app.</string>
     <string name="notifications_button_none">No button</string>
     <string name="notifications_button_read">Mark read</string>
     <string name="notifications_button_star">Star</string>
@@ -393,6 +395,14 @@
     <string name="addresses_bcc_same_hint_to">As set for the whole account: currently to %1$s.</string>
     <string name="addresses_bcc_own_explains">Only for this address, instead of the account’s setting.</string>
     <string name="addresses_bcc_none_explains">No copy, even if the account has one.</string>
+    <string name="addresses_reply_to">Replies to %1$s</string>
+    <string name="addresses_reply_to_choice">Where replies go (Reply-To)</string>
+    <string name="addresses_reply_to_own">Reply-To for this address</string>
+    <string name="addresses_reply_to_own_hint">Separated by commas. Empty: replies go to this address.</string>
+    <string name="addresses_reply_to_same_hint">As set for the whole account.</string>
+    <string name="addresses_reply_to_same_hint_to">As set for the whole account: currently to %1$s.</string>
+    <string name="addresses_reply_to_own_explains">Filled in when you write from this address. You can change it for a single message.</string>
+    <string name="addresses_reply_to_none_explains">Replies go to this address, even if the account has others.</string>
     <string name="addresses_more">More</string>
     <string name="addresses_close">Close</string>
     <string name="addresses_bold">Bold</string>

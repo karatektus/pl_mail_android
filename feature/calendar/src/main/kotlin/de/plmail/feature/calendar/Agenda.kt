@@ -2,6 +2,7 @@ package de.plmail.feature.calendar
 
 import androidx.compose.ui.graphics.Color
 import de.plmail.core.database.AgendaRow
+import de.plmail.core.designsystem.PlMailClock
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -140,4 +141,5 @@ private const val MINUTES_IN_HOUR = 60L
  */
 internal val DAY_HEADER: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)
 
-internal val CLOCK: DateTimeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+internal val CLOCK: DateTimeFormatter
+    get() = PlMailClock.time()

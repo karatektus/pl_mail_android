@@ -38,6 +38,23 @@ class UserSettingsMethodsTest {
     }
 
     @Test
+    fun `some settings are asked for by name, and all of them by null`() {
+        assertEquals(obj("""{"ids":["clock"]}"""), UserSettingsGet(listOf("clock")).arguments())
+        assertEquals(obj("""{"ids":null}"""), UserSettingsGet().arguments())
+    }
+
+    /** Never is a null, and an older server's silence is not one. */
+    @Test
+    fun `mark read tells never from not said`() {
+        fun read(json: String) =
+            PreferencesGet().decode(JSON, obj("""{"list":[$json]}""")).list.single().markReadAfter
+
+        assertNull(read("""{"markReadAfter":null}"""))
+        assertEquals(0, read("{}"))
+        assertEquals(5, read("""{"markReadAfter":5}"""))
+    }
+
+    @Test
     fun `a set carries the value as it was put, null included`() {
         assertEquals(
             obj("""{"update":{"pinDurationDays":{"value":null}}}"""),

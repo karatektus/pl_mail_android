@@ -14,6 +14,7 @@ import de.plmail.core.data.AiService
 import de.plmail.core.data.BlobStore
 import de.plmail.core.data.ComposeRepository
 import de.plmail.core.data.ConversationOrderRepository
+import de.plmail.core.data.ConversationTeam
 import de.plmail.core.data.DecryptedContent
 import de.plmail.core.data.DecryptedFiles
 import de.plmail.core.data.DecryptedHtml
@@ -42,11 +43,14 @@ import de.plmail.core.database.StoreKey
 import de.plmail.crypto.EncryptedMessages
 import de.plmail.jmap.mail.EmailAddress
 import de.plmail.jmap.mail.ReactionChip
+import de.plmail.jmap.mail.ThreadPresence
 import de.plmail.jmap.methods.Integration
 import de.plmail.jmap.protocol.EmailId
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -55,6 +59,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -327,12 +332,15 @@ enum class FailedAt {
     REACT,
     /** A reaction from the "More" field that was not one emoji (#237). */
     REACT_NOT_EMOJI,
+    /** The server would not give the conversation to that person (#255). */
+    ASSIGN,
 }
 
 private data class OpenedThread(val accountKey: String, val threadId: String)
 
 /** Long enough to outlive a rotation, short enough not to observe a reader nobody is looking at. */
-private const val STOP_TIMEOUT_MILLIS = 5_000L
+private const val MILLIS = 1_000L
+const val STOP_TIMEOUT_MILLIS = 5_000L
 
 /**
  * One conversation, opened.
@@ -355,6 +363,7 @@ constructor(
     private val remoteImageChoices: RemoteImagesRepository,
     private val integrations: IntegrationsRepository,
     private val reactions: Reactions,
+    private val team: ConversationTeam,
     serverPreferences: ServerPreferencesRepository,
     conversationOrder: ConversationOrderRepository,
     ai: AiService,
@@ -364,6 +373,19 @@ constructor(
 
     private val _state = MutableStateFlow(ReaderUiState())
     val state: StateFlow<ReaderUiState> = _state.asStateFlow()
+
+    /**
+     * How long a message is open before it counts as read (#257), or null for never — and until the
+     * setting has been read, so a message is not marked on the way to finding out it should not be.
+     */
+    val readAfterMillis: StateFlow<Long?> =
+        serverPreferences.prefs
+            .map { it.markReadAfter?.times(MILLIS) }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+                initialValue = null,
+            )
 
     /**
      * Whether the conversation is drawn newest first (#192), or null until the preference has been
@@ -449,6 +471,10 @@ constructor(
                             isPinned = thread?.isPinned == true,
                             labels = known.filter { it.key in carried && !it.isSystem },
                             snoozedUntil = thread?.snoozedUntil,
+                            assignment =
+                                accounts
+                                    .firstOrNull { it.uid == target.accountKey }
+                                    ?.let { assignmentOf(it, thread?.assigneeId) },
                             messageCount = thread?.messagesShown(fromBin) ?: 0,
                             accountName =
                                 accounts
@@ -464,6 +490,55 @@ constructor(
                 initialValue = ReaderHeaderState(),
             )
 
+    /** Who else is here and who wrote what, in a shared mailbox (#255). */
+    private val _working = MutableStateFlow(WorkingTogether())
+    val working: StateFlow<WorkingTogether> = _working.asStateFlow()
+
+    /**
+     * Says that this person is reading, and learns who else is, until cancelled. The screen runs it
+     * while it is in front: a conversation left open in a pocket is being read by nobody.
+     */
+    suspend fun beHere(accountKey: String, threadId: String) = coroutineScope {
+        launch {
+            state
+                .map { state ->
+                    state.messages
+                        .map { it.email }
+                        .filter { it.accountKey == accountKey && it.threadId == threadId }
+                        .map { it.emailId }
+                }
+                .distinctUntilChanged()
+                .collect { ids ->
+                    val writers = team.writers(accountKey, ids)
+                    if (writers.isNotEmpty()) _working.update { it.copy(writers = writers) }
+                }
+        }
+
+        try {
+            team.hold(accountKey, threadId, ThreadPresence.READING) { others ->
+                _working.update { it.copy(others = others) }
+            }
+        } finally {
+            // Nobody is known to be here once nothing asks.
+            _working.update { it.copy(others = emptyList()) }
+        }
+    }
+
+    /** Gives the open conversation to [personId], or to nobody. */
+    fun assign(personId: String?) {
+        val thread = opened.value ?: return
+
+        viewModelScope.launch {
+            try {
+                team.assign(thread.accountKey, thread.threadId, personId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (refused: Exception) {
+                announce(FailedAt.ASSIGN, refused)
+            }
+        }
+    }
+
     fun open(
         accountKey: String,
         threadId: String,
@@ -472,6 +547,7 @@ constructor(
         emailId: String? = null,
     ) {
         _state.update { ReaderUiState(subject = subject, isLoading = true) }
+        _working.value = WorkingTogether()
         this.fromBin = fromBin
         this.onlyEmail = emailId
         opened.value = OpenedThread(accountKey, threadId)

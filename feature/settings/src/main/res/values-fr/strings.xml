@@ -127,9 +127,11 @@
     <string name="notifications_labels_explains">Activez un libellé pour être prévenu du courrier qui y arrive, même quand une règle de votre serveur l’a tenu hors de la boîte de réception.</string>
     <string name="notifications_no_labels">Aucun libellé n’a encore été synchronisé sur cet appareil.</string>
     <string name="notifications_buttons">Boutons</string>
-    <string name="notifications_buttons_explains">Les deux boutons qu’une notification de courrier affiche à côté de Répondre. Sur ce téléphone uniquement.</string>
+    <string name="notifications_buttons_explains">Les boutons qu’une notification de courrier affiche. Sur ce téléphone uniquement.</string>
     <string name="notifications_button_first">Premier bouton</string>
     <string name="notifications_button_second">Deuxième bouton</string>
+    <string name="notifications_button_reply">Répondre</string>
+    <string name="notifications_button_reply_explains">Répondre depuis la notification sans ouvrir l’application.</string>
     <string name="notifications_button_none">Aucun bouton</string>
     <string name="notifications_button_read">Marquer comme lu</string>
     <string name="notifications_button_star">Suivre</string>
@@ -226,6 +228,14 @@
     <string name="addresses_bcc_same_hint_to">Comme pour tout le compte : actuellement à %1$s.</string>
     <string name="addresses_bcc_own_explains">Pour cette adresse seulement, au lieu du réglage du compte.</string>
     <string name="addresses_bcc_none_explains">Aucune copie, même si le compte en prévoit une.</string>
+    <string name="addresses_reply_to">Réponses à %1$s</string>
+    <string name="addresses_reply_to_choice">Où vont les réponses (Répondre à)</string>
+    <string name="addresses_reply_to_own">Répondre à pour cette adresse</string>
+    <string name="addresses_reply_to_own_hint">Séparées par des virgules. Vide : les réponses vont à cette adresse.</string>
+    <string name="addresses_reply_to_same_hint">Comme défini pour tout le compte.</string>
+    <string name="addresses_reply_to_same_hint_to">Comme défini pour tout le compte : actuellement à %1$s.</string>
+    <string name="addresses_reply_to_own_explains">Rempli quand vous écrivez depuis cette adresse. Modifiable pour un seul message.</string>
+    <string name="addresses_reply_to_none_explains">Les réponses vont à cette adresse, même si le compte en a d’autres.</string>
     <string name="addresses_more">Plus</string>
     <string name="addresses_close">Fermer</string>
     <string name="addresses_bold">Gras</string>

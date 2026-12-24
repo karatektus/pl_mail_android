@@ -32,4 +32,30 @@ data class JmapPreferences(
     val replyAllByDefault: Boolean? = null,
     /** Which message of an open conversation comes first (pl_mail#976). */
     val newestFirst: Boolean? = null,
+    /**
+     * Seconds until an open message counts as read: 0 at once, null never. An older server leaves
+     * it out, which reads as at once.
+     */
+    val markReadAfter: Int? = 0,
+    /** Whether a forward starts with the original folded away. */
+    val forwardQuoteFolded: Boolean? = null,
+    val messageList: JmapMessageList? = null,
+)
+
+/** How the conversation list draws a row, in the server's words. */
+@Serializable
+data class JmapMessageList(
+    val tabUnreadCount: Boolean = false,
+    /** `hidden`, `icon` or `chips`. */
+    val attachments: String? = null,
+    /** `inline`, `line`, `dots` or `hidden`. */
+    val labels: String? = null,
+    /** `everyone` or `latest`. */
+    val sender: String? = null,
+    /** `smart` or `full`. */
+    val date: String? = null,
+    val messageCount: Boolean = true,
+    val replied: Boolean = false,
+    /** `hover` or `always`. */
+    val star: String? = null,
 )

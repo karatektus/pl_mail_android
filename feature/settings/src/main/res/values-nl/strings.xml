@@ -126,9 +126,11 @@
     <string name="notifications_labels_explains">Schakel een label in om een melding te krijgen van mail die daar terechtkomt, ook als een regel op je server die buiten Postvak IN hield.</string>
     <string name="notifications_no_labels">Er zijn nog geen labels naar dit apparaat gesynchroniseerd.</string>
     <string name="notifications_buttons">Knoppen</string>
-    <string name="notifications_buttons_explains">De twee knoppen die een mailmelding naast Beantwoorden toont. Alleen op deze telefoon.</string>
+    <string name="notifications_buttons_explains">De knoppen die een mailmelding toont. Alleen op deze telefoon.</string>
     <string name="notifications_button_first">Eerste knop</string>
     <string name="notifications_button_second">Tweede knop</string>
+    <string name="notifications_button_reply">Beantwoorden</string>
+    <string name="notifications_button_reply_explains">Antwoord vanuit de melding, zonder de app te openen.</string>
     <string name="notifications_button_none">Geen knop</string>
     <string name="notifications_button_read">Markeren als gelezen</string>
     <string name="notifications_button_star">Ster toevoegen</string>
@@ -225,6 +227,14 @@
     <string name="addresses_bcc_same_hint_to">Zoals ingesteld voor het hele account: nu naar %1$s.</string>
     <string name="addresses_bcc_own_explains">Alleen voor dit adres, in plaats van de instelling van het account.</string>
     <string name="addresses_bcc_none_explains">Geen kopie, ook niet als het account er een heeft.</string>
+    <string name="addresses_reply_to">Antwoorden naar %1$s</string>
+    <string name="addresses_reply_to_choice">Waar antwoorden heen gaan (antwoordadres)</string>
+    <string name="addresses_reply_to_own">Antwoordadres voor dit adres</string>
+    <string name="addresses_reply_to_own_hint">Gescheiden door komma’s. Leeg: antwoorden gaan naar dit adres.</string>
+    <string name="addresses_reply_to_same_hint">Zoals ingesteld voor het hele account.</string>
+    <string name="addresses_reply_to_same_hint_to">Zoals ingesteld voor het hele account: nu naar %1$s.</string>
+    <string name="addresses_reply_to_own_explains">Wordt ingevuld als je vanaf dit adres schrijft. Je kunt het voor één bericht wijzigen.</string>
+    <string name="addresses_reply_to_none_explains">Antwoorden gaan naar dit adres, ook als het account andere heeft.</string>
     <string name="addresses_more">Meer</string>
     <string name="addresses_close">Sluiten</string>
     <string name="addresses_bold">Vet</string>

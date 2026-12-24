@@ -37,6 +37,11 @@ data class Identity(
      * Null from a server that does not say — and then cannot take a Bcc in `Identity/set` either.
      */
     val bccInherited: Boolean? = null,
+    /**
+     * plMail's (#264): true when [replyTo] is the account's default Reply-To rather than this
+     * address's own. Null from a server without them, which drops a draft's Reply-To as well.
+     */
+    val replyToInherited: Boolean? = null,
 ) {
     val display: String
         get() = name?.takeIf { it.isNotBlank() }?.let { "$it <$email>" } ?: email

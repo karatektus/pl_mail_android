@@ -1,5 +1,6 @@
 package de.plmail.feature.calendar
 
+import android.text.format.DateFormat.is24HourFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -59,6 +61,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.plmail.core.database.CalendarEntity
 import de.plmail.core.designsystem.PaneTone
+import de.plmail.core.designsystem.PlMailClock
 import de.plmail.core.designsystem.PlMailPane
 import de.plmail.core.designsystem.PlMailTheme
 import de.plmail.jmap.calendar.EventColor
@@ -106,8 +109,7 @@ internal fun EventEditorScreen(
     LaunchedEffect(session, writable) {
         viewModel.open(
             session = session,
-            defaultCalendarKey =
-                writable.firstOrNull { it.isDefault }?.uid ?: writable.firstOrNull()?.uid,
+            defaultCalendarKey = calendarForNewEvent(writable)?.uid,
         )
     }
 
@@ -256,6 +258,7 @@ internal fun EventEditorScreen(
                 CalendarField(
                     // An event moves only within its own account: the others
                     // are different servers' calendars, or another person's.
+                    current = form.savedCalendarKey,
                     calendars =
                         if (request is EditorRequest.Edit) {
                             val account =
@@ -506,7 +509,12 @@ private fun DateDialog(date: LocalDate, onDismiss: () -> Unit, onPicked: (LocalD
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TimeDialog(time: LocalTime, onDismiss: () -> Unit, onPicked: (LocalTime) -> Unit) {
-    val state = rememberTimePickerState(initialHour = time.hour, initialMinute = time.minute)
+    val state =
+        rememberTimePickerState(
+            initialHour = time.hour,
+            initialMinute = time.minute,
+            is24Hour = PlMailClock.is24Hour(is24HourFormat(LocalContext.current)),
+        )
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -560,6 +568,8 @@ private fun DeleteMenu(isEnabled: Boolean, onDelete: () -> Unit) {
 @Composable
 private fun CalendarField(
     calendars: List<CalendarEntity>,
+    /** The calendar the event is on already, which is listed even when it is hidden. */
+    current: String?,
     selected: CalendarEntity?,
     onSelect: (String) -> Unit,
 ) {
@@ -568,6 +578,7 @@ private fun CalendarField(
     if (isOpen) {
         CalendarSheet(
             calendars = calendars,
+            current = current,
             selected = selected?.uid,
             onSelect = onSelect,
             onDismiss = { isOpen = false },
@@ -576,7 +587,7 @@ private fun CalendarField(
 
     EditorRow(
         label = stringResource(R.string.calendar_field_calendar),
-        value = selected?.name.orEmpty(),
+        value = selected?.name ?: stringResource(R.string.calendar_choose),
         onClick = { isOpen = true }.takeIf { calendars.size > 1 },
         leading = { ColorDot(selected.tint()) },
     )

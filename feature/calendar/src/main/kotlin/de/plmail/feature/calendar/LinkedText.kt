@@ -11,6 +11,7 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
+import de.plmail.core.data.WebAddresses
 import de.plmail.core.designsystem.PlMailTheme
 
 /** A run of a description, and where it leads when it is a link. */
@@ -21,47 +22,49 @@ data class TextPiece(val text: String, val url: String? = null)
  *
  * Invitations write a link as `the words<https://…>`, which is how a mail program flattens HTML:
  * the words are shown and lead there, and the address is not. An address on its own is a link to
- * itself. Lines that are nothing but a rule of underscores are dropped, since on a phone they wrap
- * into three.
+ * itself, found by the same rules as in mail ([WebAddresses], #266). Lines that are nothing but a
+ * rule of underscores are dropped, since on a phone they wrap into three.
  */
 fun linkPieces(text: String): List<TextPiece> {
     val source = text.lines().filterNot(RULE::matches).joinToString("\n").trim()
     val pieces = mutableListOf<TextPiece>()
     var from = 0
 
-    LINK.findAll(source).forEach { match ->
-        val bracketed = match.groups[BRACKETED]?.value
-
-        if (bracketed != null) {
-            val before = source.substring(from, match.range.first)
-            // The words on the same line, after the bar that separates one link
-            // from the next, or the colon that introduces it.
-            val words =
-                before.substringAfterLast('\n').substringAfterLast('|').substringAfterLast(": ")
-            val label = words.trim()
-
-            pieces += TextPiece(before.dropLast(words.length))
-            if (label.isEmpty()) {
-                pieces += TextPiece(words)
-                // `https://x<https://x>` is one link, already written.
-                if (before.isNotEmpty() || pieces.none { it.url == bracketed }) {
-                    pieces += TextPiece(bracketed, bracketed)
-                }
-            } else {
-                pieces += TextPiece(words.takeWhile(Char::isWhitespace))
-                pieces += TextPiece(label, bracketed)
+    /** Up to [end], with the addresses on their own as links to themselves. */
+    fun plain(end: Int) {
+        WebAddresses.find(source.substring(from, end)).let { found ->
+            val offset = from
+            found.forEach { address ->
+                pieces += TextPiece(source.substring(from, offset + address.start))
+                pieces += TextPiece(address.text, address.href)
+                from = offset + address.end
             }
-            from = match.range.last + 1
-        } else {
-            // The full stop ending the sentence is not part of the address.
-            val url = match.value.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '\'', '"')
-
-            pieces += TextPiece(source.substring(from, match.range.first))
-            pieces += TextPiece(url, url)
-            from = match.range.first + url.length
         }
+        pieces += TextPiece(source.substring(from, end))
+        from = end
     }
-    pieces += TextPiece(source.substring(from))
+
+    BRACKETED.findAll(source).forEach { match ->
+        val url = match.groupValues[1]
+        val before = source.substring(from, match.range.first)
+        // The words on the same line, after the bar that separates one link
+        // from the next, or the colon that introduces it.
+        val words = before.substringAfterLast('\n').substringAfterLast('|').substringAfterLast(": ")
+        val label = words.trim()
+        // `https://x<https://x>` is one link, already written.
+        val isWritten = label == url
+
+        plain(match.range.first - if (isWritten) 0 else words.length)
+        if (label.isEmpty()) {
+            pieces += TextPiece(words)
+            pieces += TextPiece(url, url)
+        } else if (!isWritten) {
+            pieces += TextPiece(words.takeWhile(Char::isWhitespace))
+            pieces += TextPiece(label, url)
+        }
+        from = match.range.last + 1
+    }
+    plain(source.length)
 
     return pieces.filter { it.text.isNotEmpty() }
 }
@@ -90,8 +93,6 @@ internal fun LinkedText(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-private const val BRACKETED = 1
-
-private val LINK = Regex("""<(https?://[^\s<>]+)>|https?://[^\s<>]+""", RegexOption.IGNORE_CASE)
+private val BRACKETED = Regex("""<(https?://[^\s<>]+)>""", RegexOption.IGNORE_CASE)
 
 private val RULE = Regex("""\s*[_\-=*~]{5,}\s*""")

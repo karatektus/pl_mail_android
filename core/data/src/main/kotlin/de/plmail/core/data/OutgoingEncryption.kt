@@ -213,6 +213,7 @@ constructor(
             to = draft.to.toMailAddresses(),
             cc = draft.cc.toMailAddresses(),
             bcc = draft.bcc.toMailAddresses(),
+            replyTo = draft.replyTo.toMailAddresses(),
             subject = draft.subject,
             html = draft.bodyHtml,
             text = DecryptedHtml.toText(draft.bodyHtml),

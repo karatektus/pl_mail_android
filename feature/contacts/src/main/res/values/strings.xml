@@ -65,6 +65,7 @@
     <string name="contacts_photo_pick">Choose photo</string>
     <string name="contacts_photo_remove">Remove photo</string>
     <string name="contacts_save_to">Save to</string>
+    <string name="contacts_needs_synced_book">New contacts are only saved to synced address books, and none of yours takes them. Connect one on the web, or change this under Settings → Contacts.</string>
     <string name="contacts_discard_title">Discard your changes?</string>
     <string name="contacts_discard">Discard</string>
     <string name="contacts_keep_editing">Keep editing</string>

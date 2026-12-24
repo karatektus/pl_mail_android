@@ -11,6 +11,9 @@ import de.plmail.jmap.methods.EmailChangesResult
 import de.plmail.jmap.methods.EmailGet
 import de.plmail.jmap.methods.EmailSubmissionChanges
 import de.plmail.jmap.methods.EmailSubmissionChangesResult
+import de.plmail.jmap.methods.MailboxChanges
+import de.plmail.jmap.methods.MailboxChangesResult
+import de.plmail.jmap.methods.MailboxGet
 import de.plmail.jmap.methods.ThreadChanges
 import de.plmail.jmap.methods.ThreadChangesResult
 import de.plmail.jmap.methods.ThreadGet
@@ -184,6 +187,10 @@ constructor(
                         account.threadState?.let {
                             request.add(ThreadChanges(accountId, StateToken(it)))
                         },
+                    folders =
+                        account.mailboxState?.let {
+                            request.add(MailboxChanges(accountId, StateToken(it)))
+                        },
                     // The scheduled-send check every settled account makes, asked
                     // here too so a quiet account needs no request of its own.
                     submissions =
@@ -195,7 +202,16 @@ constructor(
 
             val results = client.send(request)
 
-            calls.forEach { (account, emails, threads, submissions) ->
+            calls.forEach { (account, emails, threads, folders, submissions) ->
+                folders?.let {
+                    followFolders(
+                        client,
+                        AccountId(account.accountId),
+                        account.uid,
+                        results.resultOrNull(it),
+                    )
+                }
+
                 val email = results.resultOrNull(emails) ?: return@forEach
                 val thread = threads?.let { results.resultOrNull(it) ?: return@forEach }
 
@@ -253,6 +269,7 @@ constructor(
                     accountKey,
                     StateToken(since),
                     account.threadState?.let(::StateToken),
+                    account.mailboxState?.let(::StateToken),
                 )
 
             settled(accountKey, outcome)
@@ -324,6 +341,7 @@ constructor(
         accountKey: String,
         since: StateToken,
         threadSince: StateToken?,
+        folderSince: StateToken?,
     ): SyncResult {
         var cursor = since
         var threadCursor = threadSince
@@ -335,9 +353,19 @@ constructor(
             val request = RequestBuilder()
             val changes = request.add(EmailChanges(accountId, cursor))
             val threadChanges = threadCursor?.let { request.add(ThreadChanges(accountId, it)) }
+            // The first round only: the folders are read whole when they moved.
+            val folderChanges =
+                folderSince
+                    ?.takeIf { rounds == 0 }
+                    ?.let { request.add(MailboxChanges(accountId, it)) }
             val results = client.send(request)
             val result = results.result(changes)
             val threadResult = threadChanges?.let { results.result(it) }
+
+            // Before the hydration, which files messages by the folders it knows.
+            folderChanges?.let {
+                followFolders(client, accountId, accountKey, results.resultOrNull(it))
+            }
 
             // Conversations that lost a message this round. Read before the
             // delete, because the delete is what forgets which ones they were.
@@ -399,6 +427,46 @@ constructor(
 
         return if (fetched == 0 && destroyed == 0) SyncResult.UpToDate
         else SyncResult.Updated(fetched, destroyed)
+    }
+
+    /**
+     * Reads the account's folders again when the server says they moved: one the server made for
+     * the first message put in Trash, or a label created, renamed or deleted on the web.
+     *
+     * Read whole rather than by id, because [MailRepository.replaceMailboxes] is what takes a
+     * deleted one out. A null [changes] is a log the server could not answer from, and the same
+     * read answers that too.
+     *
+     * Never the reason a sync fails. The cursor only moves with the folders, so a read that failed
+     * is made again by the next sync.
+     */
+    private suspend fun followFolders(
+        client: JmapClient,
+        accountId: AccountId,
+        accountKey: String,
+        changes: MailboxChangesResult?,
+    ) {
+        val isQuiet =
+            changes != null &&
+                changes.created.isEmpty() &&
+                changes.updated.isEmpty() &&
+                changes.destroyed.isEmpty() &&
+                !changes.hasMoreChanges
+
+        if (isQuiet) {
+            mail.recordMailboxState(accountKey, changes.newState)
+            return
+        }
+
+        try {
+            val request = RequestBuilder()
+            val get = request.add(MailboxGet(accountId))
+            val folders = client.send(request).result(get)
+
+            mail.replaceMailboxes(accountKey, folders.list, folders.state)
+        } catch (cancellation: kotlinx.coroutines.CancellationException) {
+            throw cancellation
+        } catch (_: Exception) {}
     }
 
     /**
@@ -657,12 +725,13 @@ constructor(
         val account: AccountEntity,
         val emails: MethodHandle<EmailChangesResult>,
         val threads: MethodHandle<ThreadChangesResult>?,
+        val folders: MethodHandle<MailboxChangesResult>?,
         val submissions: MethodHandle<EmailSubmissionChangesResult>,
     )
 
     private companion object {
-        /** Mail, threads and scheduled sends: the calls [unchanged] makes per account. */
-        const val CALLS_PER_ACCOUNT = 3
+        /** Mail, threads, folders and scheduled sends: what [unchanged] asks per account. */
+        const val CALLS_PER_ACCOUNT = 4
 
         /**
          * 100, not the permitted 500.

@@ -75,6 +75,7 @@ fun MailShell(
     val tabs by viewModel.tabs.collectAsStateWithLifecycle()
     val populatedTabs by viewModel.populatedTabs.collectAsStateWithLifecycle()
     val newTabs by viewModel.newTabs.collectAsStateWithLifecycle()
+    val tabUnread by viewModel.tabUnread.collectAsStateWithLifecycle()
     val wantsTabs by viewModel.wantsTabs.collectAsStateWithLifecycle()
     val inboxes by viewModel.inboxes.collectAsStateWithLifecycle()
     val mayCreateLabels by viewModel.mayCreateLabels.collectAsStateWithLifecycle()
@@ -149,6 +150,7 @@ fun MailShell(
                 accountLabels = accountLabels,
                 populatedTabs = populatedTabs,
                 newTabs = newTabs,
+                tabUnread = tabUnread,
                 selected = selected,
                 onSelect = { view ->
                     selectedKey = view.toKey()

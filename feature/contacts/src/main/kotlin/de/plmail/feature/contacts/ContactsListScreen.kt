@@ -93,7 +93,7 @@ internal fun ContactsListScreen(
             )
         },
         floatingActionButton = {
-            if (book != null && book.writable.isNotEmpty()) {
+            if (book != null && (book.writable.isNotEmpty() || book.needsSyncedBook)) {
                 val label = stringResource(R.string.contacts_new)
 
                 ExtendedFloatingActionButton(

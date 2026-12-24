@@ -62,6 +62,20 @@ class OutgoingMessagesTest {
         assertFalse(Regex("[^\r]\n").containsMatchIn(raw))
     }
 
+    /**
+     * Where answers go has to be readable outside: the other side's program answers by it (#264).
+     */
+    @Test
+    fun `a reply-to is on the outside`() {
+        val asked = content().copy(replyTo = listOf(MailAddress("office@example.org", "Office")))
+        val raw = OutgoingMessages.seal(asked, listOf(grace()), own).toString(Charsets.UTF_8)
+
+        assertTrue(
+            "\r\nReply-To: Office <office@example.org>\r\n" in raw.substringBefore("\r\n\r\n"),
+            raw.take(600),
+        )
+    }
+
     @Test
     fun `the protected headers sit on top of the inner entity, marked`() {
         val entity =

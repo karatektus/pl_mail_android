@@ -6,6 +6,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /**
  * The sidebar, split into the three groups it draws.
@@ -24,7 +26,22 @@ data class SidebarSections(
     val inbox: Label?,
     val important: List<Label>,
     val other: List<Label>,
-)
+    /** The folders the person keeps behind "More" (#257). */
+    val more: List<Label> = emptyList(),
+) {
+    /**
+     * Without the labels that are listed under their account instead (#108). The folders stay, and
+     * so does every label on an account that is not in [accounts]: a mailbox shared with somebody
+     * has a list of its own too, and that is no reason to take theirs out of this one.
+     */
+    fun withoutLabelsListedUnder(accounts: Set<String>): SidebarSections =
+        copy(
+            other =
+                other.filterNot { label ->
+                    label.role == null && label.bindings.all { it.accountKey in accounts }
+                }
+        )
+}
 
 /**
  * Which group a label falls in, given what the user has said.
@@ -64,13 +81,32 @@ private val DEFAULT_IMPORTANT_ROLES = setOf("flagged", "trash", "junk", "sent", 
  * user's own alphabetically. Sorting again here would mean two places deciding, and pinning a label
  * would silently reorder the ones around it.
  */
-internal fun List<Label>.sidebarSections(prefs: SidebarPrefs): SidebarSections {
+internal fun List<Label>.sidebarSections(
+    prefs: SidebarPrefs,
+    /** The server's names for the folders behind "More". */
+    behindMore: Set<String> = emptySet(),
+): SidebarSections {
     val inbox = firstOrNull { it.role == INBOX_ROLE }
     val rest = filter { it.role != INBOX_ROLE }
-    val (important, other) = rest.partition(prefs::isImportant)
+    val (more, shown) = rest.partition { prefs.isBehindMore(it, behindMore) }
+    val (important, other) = shown.partition(prefs::isImportant)
 
-    return SidebarSections(inbox = inbox, important = important, other = other)
+    return SidebarSections(inbox = inbox, important = important, other = other, more = more)
 }
+
+/**
+ * Whether a folder is behind "More", which only the server's setting puts it. A star given or taken
+ * on this phone is the later word: a folder somebody moved here stays where they moved it.
+ */
+private fun SidebarPrefs.isBehindMore(label: Label, behindMore: Set<String>): Boolean =
+    label.key !in pinned &&
+        label.key !in unpinned &&
+        when (label.role) {
+            null -> false
+            "flagged" -> "starred" in behindMore
+            "junk" -> "spam" in behindMore
+            else -> label.role in behindMore
+        }
 
 private const val INBOX_ROLE = "inbox"
 
@@ -83,7 +119,12 @@ private const val INBOX_ROLE = "inbox"
  * persistence detail. What the ViewModel gets is a flow of groups and one method to move a row.
  */
 @Singleton
-class SidebarSettings @Inject constructor(private val store: SidebarPrefsStore) {
+class SidebarSettings
+@Inject
+constructor(
+    private val store: SidebarPrefsStore,
+    private val preferences: ServerPreferencesRepository,
+) {
 
     /**
      * The groups, recomputed whenever the labels or the user's choices change.
@@ -93,7 +134,13 @@ class SidebarSettings @Inject constructor(private val store: SidebarPrefsStore) 
      * has to take its share of the unread count with it.
      */
     fun sections(labels: Flow<List<Label>>): Flow<SidebarSections> =
-        combine(labels, store.prefs) { all, prefs -> all.sidebarSections(prefs) }
+        combine(
+            labels,
+            store.prefs,
+            preferences.prefs.map { it.foldersBehindMore }.distinctUntilChanged(),
+        ) { all, prefs, behindMore ->
+            all.sidebarSections(prefs, behindMore)
+        }
 
     suspend fun setImportant(label: Label, important: Boolean) =
         store.setImportant(label.key, important)

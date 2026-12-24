@@ -288,6 +288,19 @@ class SidebarScreenshotTest {
 
     // -- plumbing ------------------------------------------------------------
 
+    /** Folders behind "More" and a count on each tab (#257), as somebody has it on the web. */
+    @Test
+    fun withFoldersBehindMoreAndCounts() {
+        val (behind, important) = sections.important.partition { it.role in setOf("trash", "junk") }
+
+        capture("sidebar-more") {
+            Sidebar(
+                sections = sections.copy(important = important, more = behind),
+                tabUnread = mapOf(MailCategory.PRIMARY.wire to 12, MailCategory.UPDATES.wire to 4),
+            )
+        }
+    }
+
     /**
      * Renders a case in both schemes.
      *
@@ -323,7 +336,12 @@ class SidebarScreenshotTest {
     }
 
     @Composable
-    private fun Sidebar(showCategories: Boolean = true, isEditing: Boolean = false) {
+    private fun Sidebar(
+        showCategories: Boolean = true,
+        isEditing: Boolean = false,
+        sections: SidebarSections = this.sections,
+        tabUnread: Map<String, Int> = emptyMap(),
+    ) {
         LabelSidebar(
             sections = sections,
             showCategories = showCategories,
@@ -344,6 +362,7 @@ class SidebarScreenshotTest {
             onImportantChange = { _, _ -> },
             onCalendar = {},
             onSettings = {},
+            tabUnread = tabUnread,
             modifier = Modifier.fillMaxWidth(),
         )
     }

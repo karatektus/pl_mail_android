@@ -133,6 +133,27 @@ class ThreadPatch private constructor(private val fields: Map<String, JsonElemen
         fun inboxTab(tab: String): ThreadPatch =
             ThreadPatch(mapOf("inboxTab" to kotlinx.serialization.json.JsonPrimitive(tab)))
 
+        /**
+         * Gives a shared mailbox's conversation to [personId], or to nobody (#255). Takes a send
+         * right, and somebody who has one too; anything else is `invalidProperties`.
+         */
+        fun assignee(personId: String?): ThreadPatch =
+            ThreadPatch(
+                mapOf(
+                    "assigneeId" to
+                        (personId?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: JsonNull)
+                )
+            )
+
+        /** The beat of an open conversation (#255): `reading`, `replying`, or null on leaving. */
+        fun presence(state: String?): ThreadPatch =
+            ThreadPatch(
+                mapOf(
+                    "presence" to
+                        (state?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: JsonNull)
+                )
+            )
+
         fun snoozedUntil(utcDateTime: String?): ThreadPatch =
             ThreadPatch(
                 mapOf(

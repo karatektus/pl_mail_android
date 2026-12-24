@@ -184,6 +184,7 @@ fun ContactsScreen(
                 prefillName = page.name,
                 prefillAddress = page.address,
                 books = state.book?.writable.orEmpty(),
+                needsSyncedBook = page.id == null && state.book?.needsSyncedBook == true,
                 isSaving = state.isSaving,
                 snackbars = snackbars,
                 kept = viewModel.draft(editor),

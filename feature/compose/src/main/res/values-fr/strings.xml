@@ -14,6 +14,8 @@
     <string name="compose_cc">Cc</string>
     <string name="compose_bcc">Cci</string>
     <string name="compose_show_copy_fields">Cc / Cci</string>
+    <string name="compose_reply_to">Répondre à</string>
+    <string name="compose_show_reply_to">Choisir où vont les réponses</string>
     <string name="compose_subject">Objet</string>
     <string name="compose_summary_subject">Objet :</string>
     <string name="compose_body_hint">Rédigez votre message</string>

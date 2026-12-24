@@ -12,8 +12,9 @@ import kotlinx.coroutines.flow.map
  * A button on a mail notification (#93).
  *
  * Two of these beside Reply, because Android draws three actions on a notification and no more;
- * Reply keeps its place since it is the one that needs the shade's own text field. Each is a
- * [MailAction] the conversation list already knows how to apply and undo.
+ * Reply keeps its place since it is the one that needs the shade's own text field, unless somebody
+ * turned it off (#265). Each is a [MailAction] the conversation list already knows how to apply and
+ * undo.
  */
 enum class ShadeAction(val wire: String) {
     NONE("none"),
@@ -42,6 +43,8 @@ enum class ShadeAction(val wire: String) {
 data class ShadeActions(
     val first: ShadeAction = ShadeAction.ARCHIVE,
     val second: ShadeAction = ShadeAction.MARK_READ,
+    /** Whether Reply is offered too. Off is for a thumb that keeps hitting it (#265). */
+    val reply: Boolean = true,
 ) {
     /** The buttons to draw, in order, without "none" and without the same one twice. */
     val shown: List<ShadeAction>
@@ -60,6 +63,8 @@ class ShadeActionsRepository @Inject constructor(private val store: ShadeActions
     suspend fun setFirst(action: ShadeAction) = store.setFirst(action.wire)
 
     suspend fun setSecond(action: ShadeAction) = store.setSecond(action.wire)
+
+    suspend fun setReply(offered: Boolean) = store.setReply(offered)
 }
 
 internal fun StoredShadeActions.asActions(): ShadeActions {
@@ -68,5 +73,6 @@ internal fun StoredShadeActions.asActions(): ShadeActions {
     return ShadeActions(
         first = ShadeAction.fromWire(first) ?: defaults.first,
         second = ShadeAction.fromWire(second) ?: defaults.second,
+        reply = reply ?: defaults.reply,
     )
 }

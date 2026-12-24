@@ -9,6 +9,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -50,8 +51,8 @@ data class IdentityGetResult(
  * (#119).
  *
  * plMail keeps a signature in the same per-address setting its web settings panel reads, so an edit
- * here is the signature the browser signs with too. It refuses `replyTo` and `bcc` rather than
- * dropping them, and `email` is create-only, so nothing here can send either.
+ * here is the signature the browser signs with too. `email` is create-only, and a new address takes
+ * neither `bcc` nor `replyTo`: both start as the account's.
  */
 class IdentitySet(
     private val accountId: AccountId,
@@ -97,23 +98,32 @@ data class NewIdentity(val email: String, val name: String = "", val htmlSignatu
  * Only what was changed: a name edit must not rewrite a signature the editor never touched.
  *
  * [bcc] is the address's own Always Bcc, an empty list for nobody; [inheritBcc] puts the account's
- * back instead. Both plMail's (#931), and only for a server that reports `bccInherited`.
+ * back instead. Both plMail's (#931), and only for a server that reports `bccInherited`. [replyTo]
+ * and [inheritReplyTo] are the address's default Reply-To in the same way (#264), where an empty
+ * list means replies go to the address itself.
  */
 data class IdentityPatch(
     val name: String? = null,
     val htmlSignature: String? = null,
     val bcc: List<String>? = null,
     val inheritBcc: Boolean = false,
+    val replyTo: List<String>? = null,
+    val inheritReplyTo: Boolean = false,
 ) {
     fun toJson(): JsonObject = buildJsonObject {
         name?.let { put("name", it) }
         htmlSignature?.let { put("htmlSignature", it) }
-        if (inheritBcc) {
-            put("bccInherited", true)
+        putList("bcc", bcc, inheritBcc)
+        putList("replyTo", replyTo, inheritReplyTo)
+    }
+
+    private fun JsonObjectBuilder.putList(property: String, own: List<String>?, inherit: Boolean) {
+        if (inherit) {
+            put("${property}Inherited", true)
         } else {
-            bcc?.let { list ->
+            own?.let { list ->
                 put(
-                    "bcc",
+                    property,
                     buildJsonArray { list.forEach { add(buildJsonObject { put("email", it) }) } },
                 )
             }
@@ -121,7 +131,7 @@ data class IdentityPatch(
     }
 
     val isEmpty: Boolean
-        get() = name == null && htmlSignature == null && bcc == null && !inheritBcc
+        get() = toJson().isEmpty()
 }
 
 @Serializable

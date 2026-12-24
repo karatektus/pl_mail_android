@@ -27,6 +27,8 @@ data class ComposeUiState(
     val identities: List<SendIdentity> = emptyList(),
     /** New mail, a reply or a forward: how it is signed, whoever it is from (#247). */
     val kind: MailKind = MailKind.NEW,
+    /** The conversation this answers, for telling a shared mailbox's others so (#255). */
+    val answeringIn: AnsweringIn? = null,
     /** The domains any address may be typed at, by account key (#246). Empty for a reply. */
     val catchAllDomains: Map<String, List<String>> = emptyMap(),
     /**
@@ -72,6 +74,8 @@ data class ComposeUiState(
      */
     val bodyLoads: Int = 0,
     val isShowingCopyFields: Boolean = false,
+    /** Whether the Reply-To row under From is open (#264). */
+    val isShowingReplyTo: Boolean = false,
     val isLoading: Boolean = true,
     /** Whether everything on screen has reached the server. Shown, never assumed. */
     val isSaved: Boolean = false,
@@ -442,3 +446,6 @@ internal fun Long.asFileSize(): String =
         this < 1_024 * 1_024 -> "${this / 1_024} KB"
         else -> "%.1f MB".format(this / (1_024.0 * 1_024.0))
     }
+
+/** A conversation a reply is being written in. */
+data class AnsweringIn(val accountKey: String, val threadId: String)

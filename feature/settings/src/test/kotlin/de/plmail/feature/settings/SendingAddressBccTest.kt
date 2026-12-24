@@ -10,9 +10,9 @@ class SendingAddressBccTest {
     fun `typed addresses are split, trimmed, lowercased and kept once`() {
         assertEquals(
             listOf("a@x.org", "b@y.org"),
-            bccList(" A@x.org; b@y.org,\na@x.org  "),
+            addressList(" A@x.org; b@y.org,\na@x.org  "),
         )
-        assertEquals(emptyList(), bccList(" , "))
+        assertEquals(emptyList(), addressList(" , "))
     }
 
     @Test

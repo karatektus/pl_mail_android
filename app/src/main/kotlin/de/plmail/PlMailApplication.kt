@@ -59,6 +59,8 @@ class PlMailApplication : Application(), SingletonImageLoader.Factory {
 
     @Inject lateinit var widgets: WidgetUpdater
 
+    @Inject lateinit var clock: ClockSync
+
     @Inject lateinit var senderPictures: SenderPictures
 
     @Inject lateinit var contacts: ContactsRepository
@@ -109,6 +111,7 @@ class PlMailApplication : Application(), SingletonImageLoader.Factory {
 
         ProcessLifecycleOwner.get().lifecycle.addObserver(presence)
 
+        clock.start()
         icons.start()
         shortcuts.start()
         notifications.start()

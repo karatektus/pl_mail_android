@@ -77,6 +77,7 @@ import de.plmail.core.data.MailAction
 import de.plmail.core.data.MailView
 import de.plmail.core.data.SwipeActions
 import de.plmail.core.data.messagesShown
+import de.plmail.core.data.people
 import de.plmail.core.data.receivedShown
 import de.plmail.core.data.rowLabels
 import de.plmail.core.data.within
@@ -672,6 +673,13 @@ internal fun ThreadList(
     // one per row, fifty times a scroll, is not.
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val labelSlots = rowLabelSlots(maxWidth)
+        // Who is on each shared mailbox, for whom its conversations are given to (#255).
+        val people =
+            remember(accounts) {
+                accounts.mapValues { (_, account) ->
+                    account.people().associate { it.id to it.name }
+                }
+            }
         val scope = rememberCoroutineScope()
 
         // Whether the bundles are off the top of the viewport, which is the one
@@ -777,18 +785,36 @@ internal fun ThreadList(
                                     latestReceivedAt = thread.receivedShown(inBin),
                                     hasDraft =
                                         thread.hasDraft && !inBin && viewing?.role != DRAFTS_ROLE,
+                                    // These two name whom the mail is with, never one's own.
+                                    latestSender =
+                                        thread.latestSender.takeUnless {
+                                            viewing?.role == DRAFTS_ROLE ||
+                                                viewing?.role == SENT_ROLE
+                                        },
                                 )
                             },
                         isSelected = thread.uid in selection,
                         showsAccount = isMerged,
                         account = accounts[thread.accountKey],
+                        assignee =
+                            thread.assigneeId?.let {
+                                people[thread.accountKey]?.get(it)?.substringBefore(' ')
+                            },
                         isNew = thread.uid in badgedNew || thread.isNew,
                         // Resolved per row rather than precomputed for the page:
                         // it is a set intersection over a list the sidebar already
                         // holds in memory, and doing it here means a label renamed
                         // or deleted while the list is on screen corrects itself on
                         // the next frame.
-                        labels = thread.rowLabels(labels, viewing, limit = labelSlots),
+                        // One fewer beside an assignee's chip, so a row holds the same number.
+                        labels =
+                            thread.rowLabels(
+                                labels,
+                                viewing,
+                                limit =
+                                    if (thread.assigneeId == null) labelSlots
+                                    else (labelSlots - 1).coerceAtLeast(1),
+                            ),
                         // While a selection is open, tapping extends it rather than
                         // opening a conversation -- otherwise the only way to add a
                         // second row is another long press.
@@ -803,6 +829,7 @@ internal fun ThreadList(
                         swipes = swipes.within(accounts[thread.accountKey]),
                         // "Not spam" rather than archive, in Spam (#110).
                         inSpam = viewing?.role == JUNK_ROLE,
+                        mayStar = accounts[thread.accountKey]?.mayFlag != false,
                     )
 
                     // Between rows, never after the last one. Indented past the
@@ -1195,6 +1222,8 @@ private const val TRASH_ROLE = "trash"
 private const val JUNK_ROLE = "junk"
 
 private const val DRAFTS_ROLE = "drafts"
+
+private const val SENT_ROLE = "sent"
 
 /**
  * What the banner over the list says about an account that has stopped working (#121), and for a

@@ -36,6 +36,8 @@ data class OutgoingContent(
     val to: List<MailAddress> = emptyList(),
     val cc: List<MailAddress> = emptyList(),
     val bcc: List<MailAddress> = emptyList(),
+    /** Where answers go instead of [from]. Nobody here is encrypted to. */
+    val replyTo: List<MailAddress> = emptyList(),
     val subject: String = "",
     /** The body as HTML, or null for a text-only message. */
     val html: String? = null,
@@ -356,6 +358,7 @@ object OutgoingMessages {
         val out = StringBuilder()
 
         header(out, "From", address(content.from))
+        addressList(content.replyTo.map(::address))?.let { header(out, "Reply-To", it) }
         addressList(content.to.map(::address))?.let { header(out, "To", it) }
         addressList(content.cc.map(::address))?.let { header(out, "Cc", it) }
         addressList(content.bcc.map(::address))?.let { header(out, "Bcc", it) }

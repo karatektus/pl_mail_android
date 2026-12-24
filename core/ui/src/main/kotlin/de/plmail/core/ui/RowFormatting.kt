@@ -1,5 +1,6 @@
 package de.plmail.core.ui
 
+import de.plmail.core.designsystem.PlMailClock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -32,7 +33,7 @@ fun Long.asListDate(
     val date = moment.toLocalDate()
 
     return when {
-        date == today -> TIME.format(moment)
+        date == today -> clock().format(moment)
         // Six days, not seven: a message from exactly one week ago would
         // otherwise be labelled with the same weekday as one from today.
         date.isAfter(today.minusDays(6)) && date.isBefore(today) ->
@@ -43,6 +44,21 @@ fun Long.asListDate(
 }
 
 private val TIME = DateTimeFormatter.ofPattern("HH:mm")
+
+private fun clock(): DateTimeFormatter = PlMailClock.time { TIME }
+
+/** The day and the time, on every row alike: what the list writes where the person asked for it. */
+fun Long.asFullListDate(
+    zone: ZoneId = ZoneId.systemDefault(),
+    today: LocalDate = LocalDate.now(zone),
+): String {
+    if (this <= 0) return ""
+
+    val moment = Instant.ofEpochMilli(this).atZone(zone)
+    val day = if (moment.year == today.year) listPatterns().dayAndMonth else listPatterns().withYear
+
+    return "${day.format(moment)}, ${clock().format(moment)}"
+}
 
 /**
  * The patterns that spell a word out, in [locale]'s order: Korean writes the month before the day.

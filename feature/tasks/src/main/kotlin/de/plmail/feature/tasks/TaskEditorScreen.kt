@@ -1,5 +1,6 @@
 package de.plmail.feature.tasks
 
+import android.text.format.DateFormat.is24HourFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +57,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -66,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.plmail.core.data.TaskEdit
 import de.plmail.core.database.TaskEntity
+import de.plmail.core.designsystem.PlMailClock
 import de.plmail.core.designsystem.PlMailTheme
 import de.plmail.jmap.tasks.Task
 import java.time.Instant
@@ -462,7 +465,7 @@ private fun Due(draft: TaskEdit, enabled: Boolean, onEdit: ((TaskEdit) -> TaskEd
                     )
                 } else {
                     ClearableChip(
-                        text = time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)),
+                        text = time.format(PlMailClock.time()),
                         icon = { Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp)) },
                         enabled = enabled,
                         clearLabel = stringResource(R.string.tasks_editor_clear_time),
@@ -511,10 +514,7 @@ private fun Reminder(draft: TaskEdit, enabled: Boolean, onEdit: ((TaskEdit) -> T
             )
         } else {
             ClearableChip(
-                text =
-                    at.format(
-                        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-                    ),
+                text = at.format(PlMailClock.dateTime()),
                 icon = { Icon(Icons.Outlined.Alarm, null, Modifier.size(18.dp)) },
                 enabled = enabled,
                 clearLabel = stringResource(R.string.tasks_editor_clear_reminder),
@@ -699,7 +699,12 @@ private fun DateDialog(date: LocalDate, onDismiss: () -> Unit, onPicked: (LocalD
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TimeDialog(time: LocalTime, onDismiss: () -> Unit, onPicked: (LocalTime) -> Unit) {
-    val state = rememberTimePickerState(initialHour = time.hour, initialMinute = time.minute)
+    val state =
+        rememberTimePickerState(
+            initialHour = time.hour,
+            initialMinute = time.minute,
+            is24Hour = PlMailClock.is24Hour(is24HourFormat(LocalContext.current)),
+        )
 
     AlertDialog(
         onDismissRequest = onDismiss,

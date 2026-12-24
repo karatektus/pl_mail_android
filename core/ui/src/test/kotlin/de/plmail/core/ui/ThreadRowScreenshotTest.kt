@@ -10,6 +10,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import de.plmail.core.database.ThreadEntity
+import de.plmail.core.designsystem.PlMailLabelColor
+import de.plmail.core.designsystem.PlMailListAttachments
+import de.plmail.core.designsystem.PlMailListLabels
+import de.plmail.core.designsystem.PlMailListStyle
 import de.plmail.core.designsystem.PlMailTheme
 import de.plmail.core.designsystem.PlMailThemeChoice
 import java.time.ZonedDateTime
@@ -188,18 +192,70 @@ class ThreadRowScreenshotTest {
         capture("labels-overflow", thread(), labels = listOf(RowChip("Work")), hiddenLabels = 4)
     }
 
+    /** A shared mailbox's conversation, given to somebody (#255), and labelled as well. */
+    @Test
+    fun assigned() {
+        capture("assigned", thread(), labels = listOf(RowChip("Work")), assignee = "Grace")
+    }
+
+    /** Everything the web lets somebody add to a row (#257), at once. */
+    @Test
+    fun withEverythingTurnedOn() {
+        capture(
+            "look-full",
+            thread(messageCount = 4, participants = "Ada Lovelace, Me", hasAttachment = true)
+                .copy(
+                    latestSender = "Grace Hopper",
+                    isReplied = true,
+                    attachmentNames = "figures.xlsx\nnotes.pdf\nscan-1.jpg\nscan-2.jpg",
+                ),
+            labels = listOf(RowChip("Work"), RowChip("Steuer")),
+            list =
+                PlMailListStyle(
+                    attachments = PlMailListAttachments.CHIPS,
+                    labels = PlMailListLabels.INLINE,
+                    latestSenderOnly = true,
+                    fullDate = true,
+                    replied = true,
+                    starAlways = true,
+                ),
+        )
+    }
+
+    /** And as little as it can show, with the labels as their colours. */
+    @Test
+    fun withTheLeast() {
+        capture(
+            "look-least",
+            thread(messageCount = 4, hasAttachment = true),
+            labels =
+                listOf(
+                    RowChip("Work", PlMailLabelColor.fromWire("blue")),
+                    RowChip("Steuer", PlMailLabelColor.fromWire("amber")),
+                ),
+            list =
+                PlMailListStyle(
+                    attachments = PlMailListAttachments.HIDDEN,
+                    labels = PlMailListLabels.DOTS,
+                    messageCount = false,
+                ),
+        )
+    }
+
     private fun capture(
         name: String,
         thread: ThreadEntity,
         labels: List<RowChip> = emptyList(),
         hiddenLabels: Int = 0,
+        assignee: String? = null,
+        list: PlMailListStyle = PlMailListStyle(),
     ) {
         // The scheme is state inside one composition rather than two calls to
         // setContent: the rule allows exactly one per test, and recomposing is
         // in any case closer to what a user switching themes actually does.
         val scheme = mutableStateOf(PlMailThemeChoice.LIGHT)
 
-        compose.setContent { Row(thread, scheme.value, labels, hiddenLabels) }
+        compose.setContent { Row(thread, scheme.value, labels, hiddenLabels, assignee, list) }
 
         listOf(PlMailThemeChoice.LIGHT, PlMailThemeChoice.DARK).forEach { choice ->
             scheme.value = choice
@@ -219,11 +275,13 @@ class ThreadRowScreenshotTest {
         scheme: PlMailThemeChoice,
         labels: List<RowChip>,
         hiddenLabels: Int,
+        assignee: String?,
+        list: PlMailListStyle,
     ) {
         // reduceMotion, because the alternative is asking a Robolectric
         // ContentResolver for a system setting it has no answer for -- and a
         // screenshot has nothing to animate anyway.
-        PlMailTheme(theme = scheme, reduceMotion = true) {
+        PlMailTheme(theme = scheme, reduceMotion = true, list = list) {
             // A fixed width so the baseline does not move with the device
             // qualifiers; the row's own layout is what is under test.
             Surface(
@@ -235,6 +293,8 @@ class ThreadRowScreenshotTest {
                     onClick = {},
                     labels = labels,
                     hiddenLabels = hiddenLabels,
+                    assignee = assignee,
+                    onStar = {},
                 )
             }
         }

@@ -136,7 +136,8 @@ class ContactsViewModel @Inject constructor(private val contacts: ContactsReposi
         viewModelScope.launch {
             _state.update { it.copy(isSaving = true) }
             val result = runCatching {
-                if (original == null) contacts.create(draft, addressBookId ?: LOCAL_BOOK)
+                if (original == null)
+                    contacts.create(draft, addressBookId ?: ContactBook.LOCAL_BOOK)
                 else contacts.update(original, draft)
             }
             _state.update { it.copy(isSaving = false) }
@@ -226,9 +227,4 @@ class ContactsViewModel @Inject constructor(private val contacts: ContactsReposi
             is JmapError.RequestRejected -> error.detail
             else -> null
         }
-
-    private companion object {
-        /** plMail's own book, for a server that lists none writable — which it never does. */
-        const val LOCAL_BOOK = "plmail"
-    }
 }

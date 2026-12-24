@@ -1,5 +1,6 @@
 package de.plmail.jmap.protocol
 
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -10,7 +11,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * is, and what this person may do in it.
  *
  * Only on accounts that are not the person's own (`isPersonal: false`); its absence means the
- * account is theirs. The rest of the entry (sending, addresses, people) is #193's.
+ * account is theirs. The rest of the entry (sending, addresses) is #193's.
  *
  * **[owner] may be null.** An organisation mailbox (pl_mail#1092) belongs to nobody: the server
  * keeps a hidden holder for it, never names that holder, and sends `owner: null` with
@@ -32,6 +33,11 @@ data class SharedMailboxCapability(
     val maySend: Boolean = false,
     /** `none`, `draft`, `on_behalf` or `as`. */
     val send: String? = null,
+    /**
+     * Everyone on the mailbox, the owner first (#255, pl_mail#1070): the names behind presence,
+     * assignment and who wrote a message.
+     */
+    val people: List<Person> = emptyList(),
 ) {
     /** Archive, delete, move, label. */
     val mayOrganize: Boolean
@@ -39,6 +45,9 @@ data class SharedMailboxCapability(
 
     /** The mailbox's owner, as the server names them. [name] is never blank. */
     data class Owner(val id: String, val name: String, val email: String)
+
+    /** Somebody on the mailbox. [mayBeAssigned] is whom `Thread/set assigneeId` accepts. */
+    data class Person(val id: String, val name: String, val mayBeAssigned: Boolean)
 
     /** What to say about whose mailbox this is. Never a blank name. */
     sealed interface Ownership {
@@ -69,7 +78,18 @@ data class SharedMailboxCapability(
                 mayDraft = json["mayDraft"]?.flag() ?: false,
                 maySend = json["maySend"]?.flag() ?: false,
                 send = json["send"]?.text(),
+                people =
+                    (json["people"] as? JsonArray)
+                        ?.mapNotNull { (it as? JsonObject)?.let(::person) }
+                        .orEmpty(),
             )
+
+        private fun person(json: JsonObject): Person? {
+            val id = json["id"]?.text() ?: return null
+            val name = json["name"]?.text() ?: return null
+
+            return Person(id, name, json["mayBeAssigned"]?.flag() ?: false)
+        }
 
         /** An owner with neither a name nor an address is no owner to show. */
         private fun owner(json: JsonObject): Owner? {

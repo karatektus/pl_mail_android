@@ -102,6 +102,8 @@ internal fun ContactEditorScreen(
     prefillName: String?,
     prefillAddress: String?,
     books: List<AddressBook>,
+    /** Whether a new contact has no book to go in, which the form then says (#267). */
+    needsSyncedBook: Boolean,
     isSaving: Boolean,
     snackbars: SnackbarHostState,
     /** What was typed before the screen was built again, a rotation ago. */
@@ -120,7 +122,9 @@ internal fun ContactEditorScreen(
     val holder: Kept<ContactDraft> =
         remember(original?.id) { Kept(mutableStateOf(kept ?: start), onDraft) }
     var draft: ContactDraft by holder
-    var bookId by rememberSaveable { mutableStateOf(books.firstOrNull()?.id) }
+    var chosenBook by rememberSaveable { mutableStateOf<String?>(null) }
+    // The default until one is chosen: opened from a mail, the form is there before the books.
+    val bookId = chosenBook ?: books.firstOrNull()?.id
     var hasStoredPhoto by remember(original?.id) { mutableStateOf(false) }
     var askDiscard by remember { mutableStateOf(false) }
     var showErrors by remember { mutableStateOf(false) }
@@ -182,7 +186,8 @@ internal fun ContactEditorScreen(
                             onClick = {
                                 if (!draft.hasName || !draft.isBirthdayValid) showErrors = true
                                 else onSave(draft, if (original == null) bookId else null)
-                            }
+                            },
+                            enabled = !needsSyncedBook,
                         ) {
                             Text(stringResource(R.string.contacts_save))
                         }
@@ -206,6 +211,15 @@ internal fun ContactEditorScreen(
                         .padding(bottom = theme.spacing.xxLarge),
                 verticalArrangement = Arrangement.spacedBy(theme.spacing.small),
             ) {
+                if (needsSyncedBook) {
+                    Text(
+                        text = stringResource(R.string.contacts_needs_synced_book),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = theme.colors.danger,
+                        modifier = Modifier.padding(top = theme.spacing.small),
+                    )
+                }
+
                 NameHeader(
                     original = original,
                     draft = draft,
@@ -235,7 +249,7 @@ internal fun ContactEditorScreen(
                 )
 
                 if (original == null && books.size > 1) {
-                    BookChoice(books, bookId) { bookId = it }
+                    BookChoice(books, bookId) { chosenBook = it }
                 }
 
                 EditorRow(stringResource(R.string.contacts_emails), wide) {
