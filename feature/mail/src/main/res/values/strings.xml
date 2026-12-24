@@ -204,6 +204,11 @@
     -->
     <string name="attachment_download_failed">Could not download that attachment.</string>
     <string name="attachment_save_failed">Could not save that attachment.</string>
+    <string name="attachments_missing">These attachments are not on this phone. Try again when you are online.</string>
+    <plurals name="attachments_title">
+        <item quantity="one">Attachment</item>
+        <item quantity="other">%1$d attachments</item>
+    </plurals>
 
     <!-- "Source" rather than "original": the reader already has a "show original" for rendering. -->
     <string name="source_show">View source</string>

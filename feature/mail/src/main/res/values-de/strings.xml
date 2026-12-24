@@ -157,6 +157,11 @@
     <string name="attachment_open_with">Öffnen mit</string>
     <string name="attachment_download_failed">Der Anhang konnte nicht geladen werden.</string>
     <string name="attachment_save_failed">Der Anhang konnte nicht gespeichert werden.</string>
+    <string name="attachments_missing">Diese Anhänge sind nicht auf diesem Gerät. Versuche es noch einmal, wenn du online bist.</string>
+    <plurals name="attachments_title">
+        <item quantity="one">Anhang</item>
+        <item quantity="other">%1$d Anhänge</item>
+    </plurals>
 
     <string name="source_show">Quelltext anzeigen</string>
     <string name="sender_contact">Absender in Kontakten</string>

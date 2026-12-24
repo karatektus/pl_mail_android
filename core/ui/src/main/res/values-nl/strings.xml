@@ -9,6 +9,7 @@
     <string name="a11y_has_draft">Bevat een concept dat je nog niet hebt verzonden</string>
     <string name="a11y_encrypted">end-to-end versleuteld</string>
     <string name="a11y_has_attachment">heeft bijlage</string>
+    <string name="a11y_show_attachments">Bijlagen tonen</string>
     <string name="a11y_starred">met ster</string>
     <string name="a11y_star">Ster toevoegen</string>
     <string name="a11y_unstar">Ster verwijderen</string>

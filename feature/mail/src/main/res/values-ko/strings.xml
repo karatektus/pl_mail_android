@@ -139,6 +139,10 @@
     <string name="attachment_open_with">다른 앱으로 열기</string>
     <string name="attachment_download_failed">첨부파일을 다운로드하지 못했습니다.</string>
     <string name="attachment_save_failed">첨부파일을 저장하지 못했습니다.</string>
+    <string name="attachments_missing">이 첨부파일은 휴대전화에 없습니다. 온라인일 때 다시 시도하세요.</string>
+    <plurals name="attachments_title">
+        <item quantity="other">첨부파일 %1$d개</item>
+    </plurals>
     <string name="source_show">소스 보기</string>
     <string name="sender_contact">연락처에서 발신자 보기</string>
     <string name="source_close">닫기</string>

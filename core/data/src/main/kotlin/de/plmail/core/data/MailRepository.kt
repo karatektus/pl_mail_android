@@ -475,6 +475,17 @@ class MailRepository @Inject constructor(private val database: PlMailDatabase) {
     }
 
     /**
+     * The files a list row's chips stand for, oldest message first: the conversation's, or with
+     * [emailId] that one email's. Not [attachments], which leaves out what the body shows: every
+     * chip has to be in here.
+     */
+    suspend fun rowAttachments(
+        accountKey: String,
+        threadId: String,
+        emailId: String? = null,
+    ): List<AttachmentEntity> = database.emails().rowAttachments(accountKey, threadId, emailId)
+
+    /**
      * Stores the Email state a page was read at.
      *
      * Only ever moves from *absent* to set here; delta sync owns it afterwards. That sentence was

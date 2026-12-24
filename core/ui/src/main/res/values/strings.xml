@@ -37,6 +37,7 @@
     <string name="a11y_has_draft">Holds a draft you have not sent</string>
     <string name="a11y_encrypted">end-to-end encrypted</string>
     <string name="a11y_has_attachment">has attachment</string>
+    <string name="a11y_show_attachments">Show attachments</string>
     <string name="a11y_starred">starred</string>
     <string name="a11y_star">Star</string>
     <string name="a11y_unstar">Remove star</string>
