@@ -65,6 +65,7 @@
     <string name="contacts_photo_pick">Foto kiezen</string>
     <string name="contacts_photo_remove">Foto verwijderen</string>
     <string name="contacts_save_to">Opslaan in</string>
+    <string name="contacts_needs_synced_book">Nieuwe contacten worden alleen in gesynchroniseerde adresboeken bewaard, en geen van die van jou neemt ze aan. Koppel er een op het web, of wijzig dit onder Instellingen → Contacten.</string>
     <string name="contacts_discard_title">Je wijzigingen weggooien?</string>
     <string name="contacts_discard">Weggooien</string>
     <string name="contacts_keep_editing">Verder bewerken</string>

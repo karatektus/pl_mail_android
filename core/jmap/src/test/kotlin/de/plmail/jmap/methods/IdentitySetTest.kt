@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 
-/** #119: what `Identity/set` sends — never `bcc` or `replyTo`, which plMail refuses. */
+/** #119: what `Identity/set` sends. */
 class IdentitySetTest {
 
     @Test
@@ -42,6 +42,20 @@ class IdentitySetTest {
             IdentityPatch(bcc = listOf("ignored@b.c"), inheritBcc = true).toJson().toString(),
         )
         assertTrue(!IdentityPatch(bcc = emptyList()).isEmpty)
+    }
+
+    /** #264: the default Reply-To, the same three ways and beside a Bcc. */
+    @Test
+    fun `a Reply-To patch says which of the three it means`() {
+        assertEquals(
+            """{"bccInherited":true,"replyTo":[{"email":"a@b.c"}]}""",
+            IdentityPatch(inheritBcc = true, replyTo = listOf("a@b.c")).toJson().toString(),
+        )
+        assertEquals("""{"replyTo":[]}""", IdentityPatch(replyTo = emptyList()).toJson().toString())
+        assertEquals(
+            """{"replyToInherited":true}""",
+            IdentityPatch(inheritReplyTo = true).toJson().toString(),
+        )
     }
 
     @Test

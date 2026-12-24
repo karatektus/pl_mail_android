@@ -69,7 +69,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import coil3.compose.rememberAsyncImagePainter
 import com.mohamedrejeb.richeditor.annotation.ExperimentalRichTextApi
 import com.mohamedrejeb.richeditor.model.ImageData
@@ -136,6 +139,16 @@ fun ComposeScreen(
     var isWritingBody by remember { mutableStateOf(false) }
 
     LaunchedEffect(request) { viewModel.open(request, strings) }
+
+    // While it is in front: a reply left lying is not being written.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(state.answeringIn, lifecycle) {
+        state.answeringIn?.let { conversation ->
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                viewModel.beReplying(conversation)
+            }
+        }
+    }
 
     // One direction only. The editor owns the text; the ViewModel is told about
     // it. Writing state back into the editor on every recomposition would move
@@ -443,6 +456,8 @@ fun ComposeScreen(
                     onTo = viewModel::setTo,
                     onCc = viewModel::setCc,
                     onBcc = viewModel::setBcc,
+                    onReplyTo = viewModel::setReplyTo,
+                    onShowReplyTo = viewModel::showReplyTo,
                     onSubject = viewModel::setSubject,
                     onShowCopyFields = viewModel::showCopyFields,
                     onQueryChanged = viewModel::suggest,

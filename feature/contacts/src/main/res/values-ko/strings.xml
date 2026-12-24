@@ -65,6 +65,7 @@
     <string name="contacts_photo_pick">사진 선택</string>
     <string name="contacts_photo_remove">사진 제거</string>
     <string name="contacts_save_to">저장 위치</string>
+    <string name="contacts_needs_synced_book">새 연락처는 동기화된 주소록에만 저장되는데, 새 연락처를 받는 주소록이 없습니다. 웹에서 주소록을 연결하거나 설정 → 연락처에서 변경하세요.</string>
     <string name="contacts_discard_title">변경사항을 버릴까요?</string>
     <string name="contacts_discard">버리기</string>
     <string name="contacts_keep_editing">계속 작성</string>

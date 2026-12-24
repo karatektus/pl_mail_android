@@ -246,6 +246,124 @@ class DeltaSyncTest {
     }
 
     /**
+     * The server makes Trash when the first message is thrown away, and the web makes and deletes
+     * labels. No mail changes with either, and the sidebar used to wait for the next start.
+     */
+    @Test
+    fun `a folder made on the server is there after the next sync`() = runTest {
+        database.seedAccount(emailState = "s5", mailboxState = "m5")
+        database.seedInbox()
+        database.mailboxes().upsert(listOf(gone()))
+
+        val transport = folders(FOLDERS_MOVED, folders = TWO_FOLDERS)
+
+        assertEquals(
+            listOf<SyncResult>(SyncResult.UpToDate),
+            syncStack(database, transport).syncAll(),
+        )
+        assertEquals(
+            setOf("inbox", "trash"),
+            database.mailboxes().forAccount(testAccountKey).map { it.role }.toSet(),
+            "Trash arrived and the label deleted on the web left",
+        )
+        assertEquals("m7", database.accounts().byUid(testAccountKey)?.mailboxState)
+    }
+
+    @Test
+    fun `an account synced on its own follows its folders too`() = runTest {
+        database.seedAccount(emailState = "s5", mailboxState = "m5")
+        database.seedInbox()
+
+        syncStack(database, folders(FOLDERS_MOVED, folders = TWO_FOLDERS)).sync(testAccountKey)
+
+        assertNotNull(database.mailboxes().byRole(testAccountKey, "trash"))
+    }
+
+    @Test
+    fun `folders that did not move are not read again`() = runTest {
+        database.seedAccount(emailState = "s5", mailboxState = "m5")
+        database.seedInbox()
+
+        val transport = folders(FOLDERS_QUIET, folders = TWO_FOLDERS)
+        syncStack(database, transport).syncAll()
+
+        assertEquals(1, transport.requests.count { it.url.endsWith("/jmap/api") })
+        assertEquals("m6", database.accounts().byUid(testAccountKey)?.mailboxState)
+    }
+
+    @Test
+    fun `a folder log the server cannot answer from reads them whole`() = runTest {
+        database.seedAccount(emailState = "s5", mailboxState = "m5")
+        database.seedInbox()
+
+        val lost = """["error",{"type":"cannotCalculateChanges"},"c1"]"""
+        syncStack(database, folders(lost, folders = TWO_FOLDERS)).syncAll()
+
+        assertNotNull(database.mailboxes().byRole(testAccountKey, "trash"))
+        assertEquals("m7", database.accounts().byUid(testAccountKey)?.mailboxState)
+    }
+
+    /** The mail is what the sync is for; the folders are asked for again by the next one. */
+    @Test
+    fun `a folder read that fails keeps the folders and its place`() = runTest {
+        database.seedAccount(emailState = "s5", mailboxState = "m5")
+        database.seedInbox()
+
+        val refused = """["error",{"type":"serverFail"},"c0"]"""
+        val results = syncStack(database, folders(FOLDERS_MOVED, folders = refused)).syncAll()
+
+        assertEquals(listOf<SyncResult>(SyncResult.UpToDate), results)
+        assertNotNull(database.mailboxes().byRole(testAccountKey, "inbox"))
+        assertEquals("m5", database.accounts().byUid(testAccountKey)?.mailboxState)
+    }
+
+    private fun gone() =
+        de.plmail.core.database.MailboxEntity(
+            uid = StoreKey.objectKey(testAccountKey, "77"),
+            accountKey = testAccountKey,
+            mailboxId = "77",
+            name = "Deleted on the web",
+        )
+
+    /**
+     * No mail moved; [changes] is what the folder log says and [folders] what reading them says.
+     */
+    private fun folders(changes: String, folders: String) = RecordingTransport { request ->
+        val asked = request.body?.decodeToString().orEmpty()
+        val body =
+            when {
+                request.url.endsWith("/.well-known/jmap") -> TEST_SESSION
+                "Mailbox/get" in asked -> """{"sessionState":"s","methodResponses":[$folders]}"""
+                else ->
+                    """
+                    {"sessionState":"s","methodResponses":[
+                      ["Email/changes",
+                       {"accountId":"$TEST_ACCOUNT_ID","oldState":"s5","newState":"s5",
+                        "hasMoreChanges":false,"created":[],"updated":[],"destroyed":[]},"c0"],
+                      $changes,
+                      ["EmailSubmission/changes",
+                       {"accountId":"$TEST_ACCOUNT_ID","oldState":"0","newState":"q1",
+                        "hasMoreChanges":false,"created":[],"updated":[],"destroyed":[]},"c2"]]}
+                    """
+            }
+
+        HttpResponse(200, mapOf("Content-Type" to "application/json"), body.encodeToByteArray())
+    }
+
+    private companion object {
+        const val FOLDERS_MOVED =
+            """["Mailbox/changes",{"accountId":"13","oldState":"m5","newState":"m6",
+                "hasMoreChanges":false,"created":["9"],"updated":[],"destroyed":["77"]},"c1"]"""
+        const val FOLDERS_QUIET =
+            """["Mailbox/changes",{"accountId":"13","oldState":"m5","newState":"m6",
+                "hasMoreChanges":false,"created":[],"updated":[],"destroyed":[]},"c1"]"""
+        const val TWO_FOLDERS =
+            """["Mailbox/get",{"accountId":"13","state":"m7","notFound":[],"list":[
+                {"id":"$INBOX_MAILBOX_ID","name":"Inbox","role":"inbox"},
+                {"id":"9","name":"Trash","role":"trash"}]},"c0"]"""
+    }
+
+    /**
      * #131: a conversation moved into one of the reader's tabs on the web. The server records the
      * Thread alone, so `Email/changes` is empty — and the shared check used to call that quiet,
      * step the thread cursor over the move and leave the conversation in Primary for good.

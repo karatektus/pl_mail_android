@@ -125,9 +125,11 @@
     <string name="notifications_labels_explains">라벨을 켜면 서버 규칙에 따라 받은편지함을 건너뛴 메일이라도 해당 라벨에 도착할 때 알려 줍니다.</string>
     <string name="notifications_no_labels">아직 이 기기로 동기화된 라벨이 없습니다.</string>
     <string name="notifications_buttons">버튼</string>
-    <string name="notifications_buttons_explains">메일 알림에서 답장 옆에 표시되는 버튼 두 개입니다. 이 휴대전화에만 적용됩니다.</string>
+    <string name="notifications_buttons_explains">메일 알림에 표시되는 버튼입니다. 이 휴대전화에만 적용됩니다.</string>
     <string name="notifications_button_first">첫 번째 버튼</string>
     <string name="notifications_button_second">두 번째 버튼</string>
+    <string name="notifications_button_reply">답장</string>
+    <string name="notifications_button_reply_explains">앱을 열지 않고 알림에서 바로 답장합니다.</string>
     <string name="notifications_button_none">버튼 없음</string>
     <string name="notifications_button_read">읽음으로 표시</string>
     <string name="notifications_button_star">별표 표시</string>
@@ -224,6 +226,14 @@
     <string name="addresses_bcc_same_hint_to">계정 전체 설정을 따릅니다. 현재 %1$s에게 보냅니다.</string>
     <string name="addresses_bcc_own_explains">계정 설정 대신 이 주소에만 적용됩니다.</string>
     <string name="addresses_bcc_none_explains">계정에 설정되어 있어도 사본을 보내지 않습니다.</string>
+    <string name="addresses_reply_to">회신 주소 %1$s</string>
+    <string name="addresses_reply_to_choice">답장을 받을 주소(회신 주소)</string>
+    <string name="addresses_reply_to_own">이 주소의 회신 주소</string>
+    <string name="addresses_reply_to_own_hint">쉼표로 구분합니다. 비워 두면 이 주소로 답장이 옵니다.</string>
+    <string name="addresses_reply_to_same_hint">계정 전체 설정을 따릅니다.</string>
+    <string name="addresses_reply_to_same_hint_to">계정 전체 설정을 따릅니다. 현재 %1$s.</string>
+    <string name="addresses_reply_to_own_explains">이 주소로 작성할 때 채워집니다. 메시지마다 바꿀 수 있습니다.</string>
+    <string name="addresses_reply_to_none_explains">계정에 다른 주소가 있어도 답장은 이 주소로 옵니다.</string>
     <string name="addresses_more">더보기</string>
     <string name="addresses_close">닫기</string>
     <string name="addresses_bold">굵게</string>

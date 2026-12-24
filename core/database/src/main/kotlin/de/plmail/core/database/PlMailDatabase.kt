@@ -62,7 +62,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             TaskEntity::class,
             CollectionStateEntity::class,
         ],
-    version = 28,
+    version = 29,
     exportSchema = true,
     autoMigrations =
         [
@@ -95,6 +95,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             AutoMigration(from = 26, to = 27, spec = PlMailDatabase.FromV26::class),
             // Shared mailboxes and what one may do in them (#193).
             AutoMigration(from = 27, to = 28),
+            // An address's default Reply-To (#264), and who has a conversation (#255).
+            AutoMigration(from = 28, to = 29, spec = PlMailDatabase.FromV28::class),
         ],
 )
 abstract class PlMailDatabase : RoomDatabase() {
@@ -202,6 +204,16 @@ abstract class PlMailDatabase : RoomDatabase() {
      * so a list is now paged again when it has no cursor of its own, and this takes them all.
      */
     class FromV26 : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) {
+            db.execSQL("DELETE FROM feed_cursors")
+        }
+    }
+
+    /**
+     * From schema version 28: whom a conversation is given to (#255), and its newest sender, answer
+     * and files (#257). They arrive empty on every row, so the lists are paged again.
+     */
+    class FromV28 : AutoMigrationSpec {
         override fun onPostMigrate(db: SupportSQLiteDatabase) {
             db.execSQL("DELETE FROM feed_cursors")
         }

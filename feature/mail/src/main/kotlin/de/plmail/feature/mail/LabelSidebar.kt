@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -181,6 +182,8 @@ fun LabelSidebar(
     accountLabels: List<AccountLabels>? = null,
     /** False where a policy keeps the person from making labels (#193). */
     mayCreateLabels: Boolean = true,
+    /** Each tab's unread count, where the person wants it (#257); empty for the dot alone. */
+    tabUnread: Map<String, Int> = emptyMap(),
 ) {
     // The user's sidebar density, where they have chosen one that differs from the
     // overall setting. Wrapping the whole drawer rather than its rows: the group
@@ -208,6 +211,7 @@ fun LabelSidebar(
             modifier = modifier,
             accountLabels = accountLabels,
             mayCreateLabels = mayCreateLabels,
+            tabUnread = tabUnread,
         )
     }
 }
@@ -233,6 +237,7 @@ private fun SidebarContent(
     inboxes: List<SidebarInbox>,
     accountLabels: List<AccountLabels>?,
     mayCreateLabels: Boolean,
+    tabUnread: Map<String, Int>,
 ) {
     val theme = PlMailTheme.values
 
@@ -240,6 +245,10 @@ private fun SidebarContent(
     // across a rotation, and every one closed to begin with so the drawer opens
     // as short as it was.
     var openAccounts by rememberSaveable { mutableStateOf(listOf<String>()) }
+
+    // Whether the folders behind "More" are out (#257). Open by itself while one
+    // of them is the list on screen, so where you are is always in the drawer.
+    var showsMore by rememberSaveable { mutableStateOf(false) }
 
     // Before the first sync there is no list to draw, and an empty drawer with a
     // "New label" button under it reads as an account with no mailboxes rather
@@ -279,12 +288,11 @@ private fun SidebarContent(
                     onClick = { onSelect(tab.view) },
                     icon = tab.icon(),
                     text = tab.displayName(),
-                    // No count: the only number this device could show is how
-                    // many unread of that category it has *paged*, and a badge
-                    // that disagreed with the web's would be worse than no badge
-                    // — the server publishes no per-category total over JMAP.
-                    // What it shows instead is a dot for mail that has arrived
-                    // and not been looked at, which is a claim it can keep.
+                    // The server's count where the person asked for it, and
+                    // otherwise a dot for mail that has arrived and not been
+                    // looked at. Never the count of what this phone has paged,
+                    // which would disagree with the web's.
+                    badge = tabUnread[tab.key] ?: 0,
                     hasNew = tab.key in newTabs,
                 )
             }
@@ -322,6 +330,39 @@ private fun SidebarContent(
                 isImportant = true,
                 onImportantChange = onImportantChange,
             )
+        }
+
+        // While the drawer is being arranged they are out like every other row:
+        // a folder has to be in sight to be starred.
+        if (sections.more.isNotEmpty()) {
+            val isOpen = isEditing || showsMore || sections.more.any { selected.selects(it) }
+
+            item(key = "more") {
+                if (isEditing) GroupHeading(stringResource(R.string.sidebar_more))
+                else
+                    SidebarRow(
+                        selected = false,
+                        onClick = { showsMore = !isOpen },
+                        icon = if (isOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                        text = stringResource(R.string.sidebar_more),
+                        stateDescription =
+                            stringResource(
+                                if (isOpen) R.string.sidebar_more_open_a11y
+                                else R.string.sidebar_more_closed_a11y
+                            ),
+                    )
+            }
+
+            if (isOpen) {
+                labelRows(
+                    labels = sections.more,
+                    selected = selected,
+                    onSelect = onSelect,
+                    isEditing = isEditing,
+                    isImportant = false,
+                    onImportantChange = onImportantChange,
+                )
+            }
         }
 
         if (sections.other.isNotEmpty()) {
@@ -526,6 +567,7 @@ private fun LazyListScope.inboxRows(
                     onClick = { onSelect(view) },
                     icon = tab.icon(),
                     text = tab.displayName(),
+                    badge = entry.tabUnread[tab.key] ?: 0,
                     hasNew = tab.key in entry.newTabs,
                     indent = PlMailTheme.spacing.large,
                 )
@@ -735,6 +777,8 @@ private fun SidebarRow(
      * screen reader. Beside the count rather than in its place.
      */
     sharedMark: String? = null,
+    /** What a screen reader adds to a row that opens and closes. */
+    stateDescription: String? = null,
 ) {
     val theme = PlMailTheme.values
     val colored = tint?.let { theme.colors.labelColor(it) }
@@ -757,6 +801,7 @@ private fun SidebarRow(
                 .clip(RoundedCornerShape(percent = 50))
                 .background(if (selected) theme.colors.accentSoft else Color.Transparent)
                 .clickable(onClick = onClick)
+                .semantics { stateDescription?.let { this.stateDescription = it } }
                 .heightIn(min = theme.density.sidebarRowHeight)
                 .padding(horizontal = theme.spacing.large),
         verticalAlignment = Alignment.CenterVertically,
@@ -838,7 +883,7 @@ private fun MailView.selects(label: Label): Boolean =
 
 /** Nothing to draw yet, which is not the same as an account with no mailboxes. */
 private val SidebarSections.isEmpty: Boolean
-    get() = inbox == null && important.isEmpty() && other.isEmpty()
+    get() = inbox == null && important.isEmpty() && other.isEmpty() && more.isEmpty()
 
 /**
  * The glyph for a label.

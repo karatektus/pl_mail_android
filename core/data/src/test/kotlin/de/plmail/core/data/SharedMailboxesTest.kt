@@ -8,6 +8,7 @@ import de.plmail.core.database.PlMailDatabase
 import de.plmail.core.database.StoreKey
 import de.plmail.core.datastore.AccountPrefsStore
 import de.plmail.core.datastore.CredentialStore
+import de.plmail.core.datastore.SidebarPrefs
 import de.plmail.jmap.protocol.Session
 import de.plmail.jmap.testing.RecordingTransport
 import kotlin.test.assertEquals
@@ -125,6 +126,30 @@ class SharedMailboxesTest {
         val listed = labels.observeLabelsByAccount().first()!!.single()
         assertEquals("Support", listed.name)
         assertEquals(listOf("Sent", "Invoices"), listed.labels.map { it.name })
+    }
+
+    /** Having a mailbox shared with them took every label of their own out of the drawer. */
+    @Test
+    fun `the person's own labels stay in the drawer beside a shared mailbox`() = runTest {
+        store(session(ON_BEHALF))
+        folder(own, "1", "Sent", "sent")
+        folder(own, "4", "Travel", null)
+        folder(support, "3", "Invoices", null)
+        val labels = LabelRepository(database, clients(), mail(), accounts())
+
+        suspend fun drawer() =
+            labels
+                .observeOwnLabels()
+                .first()
+                .sidebarSections(SidebarPrefs())
+                .withoutLabelsListedUnder(labels.observeAccountsListingLabels().first())
+                .let { sections -> (sections.important + sections.other).map { it.name } }
+
+        assertEquals(listOf("Sent", "Travel"), drawer())
+
+        val account = database.accounts().byUid(own)!!
+        database.accounts().upsert(listOf(account.copy(labelsByAccount = true)))
+        assertEquals(listOf("Sent"), drawer(), "listed under its account instead")
     }
 
     @Test

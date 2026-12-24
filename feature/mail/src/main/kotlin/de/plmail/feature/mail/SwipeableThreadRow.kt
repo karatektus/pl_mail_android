@@ -84,6 +84,8 @@ fun SwipeableThreadRow(
     showsAccount: Boolean = false,
     /** The row's account, for the colour of that mark. See [ThreadRow]'s `account`. */
     account: AccountEntity? = null,
+    /** Whom it is given to (#255); see [ThreadRow]'s `assignee`. */
+    assignee: String? = null,
     /**
      * Whether the row carries a **New** badge.
      *
@@ -99,6 +101,8 @@ fun SwipeableThreadRow(
     inSpam: Boolean = false,
     /** A finger has landed on the row; see [de.plmail.core.ui.ThreadRow]'s `onPress`. */
     onPress: () -> Unit = {},
+    /** Whether this account's mail may be starred: a shared mailbox may be there to read only. */
+    mayStar: Boolean = true,
 ) {
     // Scoped to the conversation, not to the position in the list.
     //
@@ -229,6 +233,7 @@ fun SwipeableThreadRow(
                     onPress = onPress,
                     showsAccount = showsAccount,
                     account = account,
+                    assignee = assignee,
                     onLongClick = onLongClick,
                     isSelected = isSelected,
                     // The one place the server's colour token becomes a colour
@@ -241,6 +246,9 @@ fun SwipeableThreadRow(
                         },
                     hiddenLabels = labels.hidden,
                     isNew = isNew,
+                    onStar =
+                        if (mayStar) ({ onAction(MailAction.Star(flagged = !thread.isFlagged)) })
+                        else null,
                 )
 
                 // Anchored to the row it is about, so the times open where the

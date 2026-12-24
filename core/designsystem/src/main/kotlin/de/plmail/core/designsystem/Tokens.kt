@@ -460,7 +460,43 @@ data class PlMailListStyle(
      * than one account at once, and the row cannot know whether it is in one. See `ThreadRow`.
      */
     val accountCorner: Boolean = true,
+    val attachments: PlMailListAttachments = PlMailListAttachments.ICON,
+    val labels: PlMailListLabels = PlMailListLabels.LINE,
+    /** Only the newest message's sender, rather than everybody in the conversation. */
+    val latestSenderOnly: Boolean = false,
+    /** The day and the time on every row, rather than the shorter of the two. */
+    val fullDate: Boolean = false,
+    val messageCount: Boolean = true,
+    /** An arrow before the subject where the newest message was answered. */
+    val replied: Boolean = false,
+    /** A star on every row to tap, rather than only on a starred one. */
+    val starAlways: Boolean = false,
 )
+
+/** What a row shows of the files its conversation carries. */
+enum class PlMailListAttachments(val wire: String) {
+    HIDDEN("hidden"),
+    ICON("icon"),
+    CHIPS("chips");
+
+    companion object {
+        fun fromWire(wire: String?): PlMailListAttachments =
+            entries.firstOrNull { it.wire == wire } ?: ICON
+    }
+}
+
+/** Where a row shows its labels: before the subject, after the preview, as colours, or nowhere. */
+enum class PlMailListLabels(val wire: String) {
+    INLINE("inline"),
+    LINE("line"),
+    DOTS("dots"),
+    HIDDEN("hidden");
+
+    companion object {
+        fun fromWire(wire: String?): PlMailListLabels =
+            entries.firstOrNull { it.wire == wire } ?: LINE
+    }
+}
 
 /**
  * The whole appearance choice, resolved.

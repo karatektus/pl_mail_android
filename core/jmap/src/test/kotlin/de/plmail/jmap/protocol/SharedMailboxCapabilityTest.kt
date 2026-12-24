@@ -68,6 +68,23 @@ class SharedMailboxCapabilityTest {
         assertEquals(SharedMailboxCapability.Ownership.Unnamed, parse("{}").ownership)
     }
 
+    @Test
+    fun `everyone on the mailbox is named, and who can be given a conversation`() {
+        val shared =
+            parse(
+                """{"people":[{"id":"7","name":"Ada","mayBeAssigned":true},
+                {"id":"8","name":"Grace","mayBeAssigned":false}]}"""
+            )
+
+        assertEquals(
+            listOf(
+                SharedMailboxCapability.Person("7", "Ada", true),
+                SharedMailboxCapability.Person("8", "Grace", false),
+            ),
+            shared.people,
+        )
+    }
+
     /** A server that sends something unexpected gets a mailbox drawn as shared, not a crash. */
     @Test
     fun `malformed values fall back rather than throw`() {

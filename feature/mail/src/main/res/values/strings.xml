@@ -91,6 +91,9 @@
     -->
     <string name="sidebar_important">Important</string>
     <string name="sidebar_labels">Labels</string>
+    <string name="sidebar_more">More</string>
+    <string name="sidebar_more_open_a11y">Expanded</string>
+    <string name="sidebar_more_closed_a11y">Collapsed</string>
     <string name="sidebar_customize">Edit</string>
     <string name="sidebar_customize_done">Done</string>
     <string name="sidebar_customize_a11y">Choose which labels are important</string>
@@ -445,6 +448,18 @@
     <string name="reaction_too_late">Too late: the reaction has been sent.</string>
     <string name="reaction_undo_failed">The reaction could not be taken back.</string>
     <string name="reaction_failed">The reaction was not sent.</string>
+    <string name="assign">Assign</string>
+    <string name="assign_title">Assign this conversation</string>
+    <string name="assign_nobody">Nobody</string>
+    <string name="assign_no_access">no access</string>
+    <string name="assigned">Assigned</string>
+    <string name="assign_failed">The conversation could not be assigned.</string>
+    <string name="presence_reading">%1$s is reading this conversation.</string>
+    <string name="presence_replying">%1$s is writing a reply right now. Check before you answer too.</string>
+    <string name="draft_started_by">Started by %1$s</string>
+    <string name="draft_edited_by">last edited by %1$s</string>
+    <string name="answered_as">Answered by %1$s, as the mailbox · only members see this</string>
+    <string name="answered_on_behalf">Answered by %1$s, on behalf of the mailbox · only members see this</string>
     <string name="sidebar_shared_mailboxes">Shared mailboxes</string>
     <string name="shared_mailbox_revoked">You no longer have access to %1$s.</string>
     <string name="action_not_allowed">You may read mail in %1$s, but not sort it.</string>

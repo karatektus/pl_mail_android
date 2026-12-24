@@ -78,6 +78,8 @@ internal suspend fun PlMailDatabase.seedAccount(
     emailState: String? = "s5",
     /** Null by default: a canned transport then has only `Email/changes` to answer. */
     threadState: String? = null,
+    /** Null for the same reason. */
+    mailboxState: String? = null,
 ) {
     accounts()
         .upsert(
@@ -89,6 +91,7 @@ internal suspend fun PlMailDatabase.seedAccount(
                     name = "someone@example.com",
                     emailState = emailState,
                     threadState = threadState,
+                    mailboxState = mailboxState,
                 )
             )
         )

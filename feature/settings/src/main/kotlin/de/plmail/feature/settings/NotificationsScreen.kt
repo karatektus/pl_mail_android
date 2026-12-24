@@ -175,6 +175,12 @@ fun NotificationsScreen(onBack: () -> Unit, viewModel: NotificationsViewModel = 
                     label = { stringResource(it.label()) },
                     onChoose = viewModel::setSecondButton,
                 )
+                Toggle(
+                    title = stringResource(R.string.notifications_button_reply),
+                    body = stringResource(R.string.notifications_button_reply_explains),
+                    isOn = buttons.reply,
+                    onChange = viewModel::setReplyButton,
+                )
             }
         }
     }

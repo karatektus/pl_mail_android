@@ -28,6 +28,7 @@ import de.plmail.core.data.MessageLoader
 import de.plmail.core.data.Outbox
 import de.plmail.core.data.Pins
 import de.plmail.core.data.RecentMoves
+import de.plmail.core.data.ServerPreferencesRepository
 import de.plmail.core.data.ShownThreads
 import de.plmail.core.data.SwipeActions
 import de.plmail.core.data.SwipeActionsRepository
@@ -129,7 +130,13 @@ constructor(
     private val accounts: AccountsRepository,
     unifiedInboxes: UnifiedInboxRepository,
     private val pins: Pins,
+    preferences: ServerPreferencesRepository,
 ) : ViewModel() {
+
+    val autoAdvance: StateFlow<AutoAdvance> =
+        preferences.prefs
+            .map { AutoAdvance.fromWire(it.autoAdvance) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, AutoAdvance.LIST)
 
     /** Whether the server offers pins (#105); without them, pinning is hidden. */
     private val _pinsOffered = MutableStateFlow(false)

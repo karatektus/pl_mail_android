@@ -11,6 +11,7 @@ import de.plmail.core.data.CancelOutcome
 import de.plmail.core.data.ComposeDraft
 import de.plmail.core.data.ComposeRepository
 import de.plmail.core.data.ContactSuggestions
+import de.plmail.core.data.ConversationTeam
 import de.plmail.core.data.DecryptedContent
 import de.plmail.core.data.DecryptionResult
 import de.plmail.core.data.EncryptionBlock
@@ -32,7 +33,7 @@ import de.plmail.core.data.TemplateRepository
 import de.plmail.core.data.TemplateWrite
 import de.plmail.core.data.including
 import de.plmail.core.data.replySender
-import de.plmail.core.data.switchingBcc
+import de.plmail.core.data.switchingDefaults
 import de.plmail.core.data.typedSender
 import de.plmail.core.data.withDecrypted
 import de.plmail.feature.compose.templates.TemplateMarkup
@@ -41,6 +42,7 @@ import de.plmail.jmap.mail.Email
 import de.plmail.jmap.mail.EmailAddress
 import de.plmail.jmap.mail.Quotes
 import de.plmail.jmap.mail.Signatures
+import de.plmail.jmap.mail.ThreadPresence
 import de.plmail.jmap.methods.AiJob
 import de.plmail.jmap.methods.Integration
 import de.plmail.jmap.methods.IntegrationEntry
@@ -98,6 +100,7 @@ constructor(
     private val templates: TemplateRepository,
     private val integrations: IntegrationsRepository,
     private val ai: AiService,
+    private val team: ConversationTeam,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ComposeUiState())
@@ -177,6 +180,7 @@ constructor(
             // first keystroke replaced the draft's body with what it held.
             _state.update { it.copy(bodyLoads = it.bodyLoads + 1) }
 
+            readConversation(request)
             readSendWindow()
             readCatchAllDomains()
             readTemplates()
@@ -187,6 +191,25 @@ constructor(
             watchAttachmentSize()
         }
     }
+
+    /** The conversation a reply is written in, new or a draft gone back to (#255). */
+    private suspend fun readConversation(request: ComposeRequest) {
+        val (accountKey, emailId) =
+            when (request) {
+                is ComposeRequest.Reply -> request.accountKey to request.emailId
+                is ComposeRequest.Edit ->
+                    if (_state.value.draft.inReplyTo.isNullOrEmpty()) return
+                    else request.accountKey to request.emailId
+                else -> return
+            }
+        val threadId = team.conversationOf(accountKey, emailId) ?: return
+
+        _state.update { it.copy(answeringIn = AnsweringIn(accountKey, threadId)) }
+    }
+
+    /** Tells a shared mailbox's others that a reply is being written, until cancelled (#255). */
+    suspend fun beReplying(conversation: AnsweringIn) =
+        team.hold(conversation.accountKey, conversation.threadId, ThreadPresence.REPLYING)
 
     /**
      * Asks the server for every account's addresses again, for the From menu.
@@ -255,6 +278,8 @@ constructor(
 
     fun setBcc(addresses: List<EmailAddress>) = edit { it.copy(bcc = addresses) }
 
+    fun setReplyTo(addresses: List<EmailAddress>) = edit { it.copy(replyTo = addresses) }
+
     fun setSubject(subject: String) = edit { it.copy(subject = subject) }
 
     /**
@@ -271,6 +296,8 @@ constructor(
 
     fun showCopyFields() = _state.update { it.copy(isShowingCopyFields = true) }
 
+    fun showReplyTo() = _state.update { it.copy(isShowingReplyTo = true) }
+
     /**
      * Changes who the message comes from.
      *
@@ -285,11 +312,12 @@ constructor(
         // The signature follows the address. It is held beside the body, so the
         // swap cannot touch a word of what has been typed.
         _state.update { state ->
-            // The old address's always-Bcc goes, the new one's comes (#119).
-            val draft = state.draft.switchingBcc(state.identity, identity)
+            // The old address's always-Bcc and Reply-To go, the new one's come (#119, #264).
+            val draft = state.draft.switchingDefaults(state.identity, identity)
 
             state.copy(
                 isShowingCopyFields = state.isShowingCopyFields || identity.bcc.isNotEmpty(),
+                isShowingReplyTo = state.isShowingReplyTo || draft.replyTo.isNotEmpty(),
                 draft = draft.movingTo(identity.accountKey, identity.identityId),
                 // A signature a template named stays; see isSignaturePinned.
                 signatureHtml =
@@ -1292,10 +1320,11 @@ constructor(
                             accountKey = identity.accountKey,
                             identityId = identity.identityId,
                         )
-                        .switchingBcc(null, identity),
+                        .switchingDefaults(null, identity),
                 signatureHtml = identity.htmlSignature,
                 // An address that always copies somebody shows that it does (#119).
                 isShowingCopyFields = identity.bcc.isNotEmpty(),
+                isShowingReplyTo = identity.replyTo.isNotEmpty(),
                 isLoading = false,
             )
         }
@@ -1359,13 +1388,14 @@ constructor(
                             // answer too (#153) rather than as broken pictures.
                             attachments = original.attachments.inlineImagesIn(composed.quotedHtml),
                         )
-                        .switchingBcc(null, identity),
+                        .switchingDefaults(null, identity),
                 // Above the quote, which is where [outgoing] puts it. A sign-off
                 // under somebody else's message is a sign-off nobody reads.
                 kind = MailKind.REPLY,
                 signatureHtml = identity.signatureFor(MailKind.REPLY),
                 quotedHtml = composed.quotedHtml,
                 isShowingCopyFields = composed.cc.isNotEmpty() || identity.bcc.isNotEmpty(),
+                isShowingReplyTo = identity.replyTo.isNotEmpty(),
                 isLoading = false,
             )
         }
@@ -1397,6 +1427,7 @@ constructor(
                     return
                 }
 
+        val isFolded = compose.forwardStartsFolded()
         val composed =
             DraftComposer.forward(original, strings.forwardLabels, strings.date(original))
 
@@ -1420,11 +1451,13 @@ constructor(
                                     // And the images its text shows (#153).
                                     original.attachments.inlineImagesIn(composed.quotedHtml),
                         )
-                        .switchingBcc(null, identity),
+                        .switchingDefaults(null, identity),
                 kind = MailKind.FORWARD,
                 signatureHtml = identity.signatureFor(MailKind.FORWARD),
                 quotedHtml = composed.quotedHtml,
+                isQuoteExpanded = !isFolded,
                 isShowingCopyFields = identity.bcc.isNotEmpty(),
+                isShowingReplyTo = identity.replyTo.isNotEmpty(),
                 isLoading = false,
             )
         }
@@ -1503,7 +1536,7 @@ constructor(
                     return
                 }
 
-        val draft = request.asDraft(identity).switchingBcc(null, identity)
+        val draft = request.asDraft(identity).switchingDefaults(null, identity)
 
         _state.update {
             it.copy(
@@ -1513,6 +1546,7 @@ constructor(
                 // filled a Cc line the user cannot see is a share that copies
                 // somebody in silently.
                 isShowingCopyFields = draft.cc.isNotEmpty() || draft.bcc.isNotEmpty(),
+                isShowingReplyTo = draft.replyTo.isNotEmpty(),
                 error = request.refusal(),
                 isLoading = false,
             )
@@ -1544,6 +1578,7 @@ constructor(
         _state.update {
             it.copy(
                 draft = draft,
+                isShowingReplyTo = draft.replyTo.isNotEmpty(),
                 // A forward reopened cannot be told from new mail; a reply names what it answers.
                 kind =
                     if (reopened.draft.inReplyTo.isNullOrEmpty()) MailKind.NEW else MailKind.REPLY,

@@ -82,6 +82,8 @@ class MailRepository @Inject constructor(private val database: PlMailDatabase) {
                             session.wantsInboxTabs && session.sharedMailbox(id) == null,
                         conversationView = session.conversationView,
                         labelsByAccount = session.labelsByAccount,
+                        hasTeam =
+                            session.sharedMailbox(id) != null || session.isSharedWithOthers(id),
                     )
             }
 
@@ -141,8 +143,15 @@ class MailRepository @Inject constructor(private val database: PlMailDatabase) {
      * A full replace rather than an upsert because a label deleted on the server has to disappear
      * here; an upsert alone would leave it in the sidebar, and tapping it would query a binding
      * that no longer exists.
+     *
+     * [state] is where the server's folders stood when they were read: what the next sync asks for
+     * changes since.
      */
-    suspend fun replaceMailboxes(accountKey: String, mailboxes: List<Mailbox>) {
+    suspend fun replaceMailboxes(
+        accountKey: String,
+        mailboxes: List<Mailbox>,
+        state: String? = null,
+    ) {
         val fresh = mailboxes.map { it.toEntity(accountKey) }
 
         database.withTransaction {
@@ -151,6 +160,7 @@ class MailRepository @Inject constructor(private val database: PlMailDatabase) {
 
             database.mailboxes().upsert(fresh)
             database.mailboxes().delete(stale)
+            state?.let { recordMailboxState(accountKey, it) }
 
             // The Inbox binding arriving for an account that had none (#115).
             // Its inbox lists were paged without the mailbox condition until
@@ -167,6 +177,10 @@ class MailRepository @Inject constructor(private val database: PlMailDatabase) {
                 }
             }
         }
+    }
+
+    suspend fun recordMailboxState(accountKey: String, state: String) {
+        if (state.isNotBlank()) database.accounts().setMailboxState(accountKey, state)
     }
 
     /**
@@ -189,7 +203,10 @@ class MailRepository @Inject constructor(private val database: PlMailDatabase) {
             // of the sidebar in between would be a sidebar that jumps (#52).
             val fresh = tabs.map {
                 it.toEntity(accountKey).let { tab ->
-                    tab.copy(hasMail = existing[tab.uid]?.hasMail ?: false)
+                    tab.copy(
+                        hasMail = existing[tab.uid]?.hasMail ?: false,
+                        unread = existing[tab.uid]?.unread ?: 0,
+                    )
                 }
             }
             val stale = existing.keys - fresh.map { it.uid }.toSet()
@@ -319,7 +336,12 @@ class MailRepository @Inject constructor(private val database: PlMailDatabase) {
                         val (binned, kept) =
                             dated.partition { (boxes, _) -> isBinned(boxes, bin, inbox) }
 
-                        val summary = thread.toEntity(accountKey, cached, bindings, inboxKey)
+                        val files =
+                            if (cached.any { it.hasAttachment })
+                                database.emails().attachmentNames(accountKey, threadId)
+                            else emptyList()
+
+                        val summary = thread.toEntity(accountKey, cached, bindings, inboxKey, files)
                         val row =
                             summary.copy(
                                 binnedCount = binned.size,

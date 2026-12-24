@@ -65,6 +65,7 @@
     <string name="contacts_photo_pick">Foto wählen</string>
     <string name="contacts_photo_remove">Foto entfernen</string>
     <string name="contacts_save_to">Speichern in</string>
+    <string name="contacts_needs_synced_book">Neue Kontakte werden nur in synchronisierten Adressbüchern gespeichert, und keines deiner Adressbücher nimmt sie an. Verbinde eines im Web oder ändere das unter Einstellungen → Kontakte.</string>
     <string name="contacts_discard_title">Änderungen verwerfen?</string>
     <string name="contacts_discard">Verwerfen</string>
     <string name="contacts_keep_editing">Weiter bearbeiten</string>

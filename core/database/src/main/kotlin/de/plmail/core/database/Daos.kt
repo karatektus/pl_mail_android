@@ -209,6 +209,10 @@ interface ThreadDao {
     @Query("UPDATE threads SET inboxTab = :tab WHERE uid = :uid")
     suspend fun setInboxTab(uid: String, tab: String?)
 
+    /** Whom a shared mailbox's conversation is given to (#255). Writes nothing when it is so. */
+    @Query("UPDATE threads SET assigneeId = :person WHERE uid = :uid AND assigneeId IS NOT :person")
+    suspend fun setAssignee(uid: String, person: String?)
+
     @Query("DELETE FROM threads WHERE uid IN (:uids)") suspend fun delete(uids: List<String>)
 
     /**
@@ -445,6 +449,17 @@ interface EmailDao {
     @Query("SELECT * FROM attachments WHERE emailUid = :emailUid")
     suspend fun attachments(emailUid: String): List<AttachmentEntity>
 
+    /** The names of a conversation's files, oldest message first; what a row's chips say (#257). */
+    @Query(
+        """
+        SELECT a.name FROM attachments a JOIN emails e ON e.uid = a.emailUid
+        WHERE e.accountKey = :accountKey AND e.threadId = :threadId
+            AND a.isInline = 0 AND a.name IS NOT NULL
+        ORDER BY e.receivedAt, a.partId
+        """
+    )
+    suspend fun attachmentNames(accountKey: String, threadId: String): List<String>
+
     @Query("DELETE FROM emails WHERE uid IN (:uids)") suspend fun delete(uids: List<String>)
 
     /**
@@ -577,6 +592,13 @@ interface FeedDao {
             CASE WHEN e.uid IS NULL THEN t.isNew ELSE t.isNew AND NOT e.isSeen END AS isNew,
             t.isInInbox AS isInInbox,
             t.labelKeys AS labelKeys,
+            t.assigneeId AS assigneeId,
+            CASE WHEN e.uid IS NULL THEN t.latestSender ELSE NULL END AS latestSender,
+            CASE WHEN e.uid IS NULL THEN t.isReplied ELSE e.isAnswered END AS isReplied,
+            CASE WHEN e.uid IS NULL THEN t.attachmentNames ELSE COALESCE((
+                SELECT group_concat(a.name, char(10)) FROM attachments a
+                WHERE a.emailUid = e.uid AND a.isInline = 0
+            ), '') END AS attachmentNames,
             CASE WHEN e.uid IS NULL THEN t.isEncrypted ELSE e.isEncrypted END AS isEncrypted
         FROM feed_entries f
         JOIN threads t ON t.accountKey = f.accountKey AND t.threadId = f.threadId
@@ -1056,6 +1078,9 @@ interface InboxTabDao {
 
     @Query("UPDATE inbox_tabs SET hasMail = :hasMail WHERE uid = :uid")
     suspend fun setHasMail(uid: String, hasMail: Boolean)
+
+    @Query("UPDATE inbox_tabs SET unread = :unread WHERE uid = :uid")
+    suspend fun setUnread(uid: String, unread: Int)
 }
 
 @Dao

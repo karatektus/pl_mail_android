@@ -141,7 +141,20 @@ constructor(
                             account.threadState != null && it != account.threadState
                         } == true
 
-                    if (announced != null && announced == account.emailState && !threadMoved) {
+                    // And folders that changed with no mail in them: a label made or
+                    // renamed on the web is in the sidebar without waiting for the
+                    // next message.
+                    val foldersMoved =
+                        states[MAILBOX_TYPE]?.let {
+                            account.mailboxState != null && it != account.mailboxState
+                        } == true
+
+                    if (
+                        announced != null &&
+                            announced == account.emailState &&
+                            !threadMoved &&
+                            !foldersMoved
+                    ) {
                         return@forEach
                     }
 
@@ -167,6 +180,9 @@ constructor(
 
         /** The type a conversation that changed without its messages is announced under. */
         const val THREAD_TYPE = "Thread"
+
+        /** The type a folder or label made, renamed or deleted is announced under. */
+        const val MAILBOX_TYPE = "Mailbox"
 
         /** The type a change to the reader's inbox tabs is announced under. */
         const val INBOX_TAB_TYPE = "InboxTab"

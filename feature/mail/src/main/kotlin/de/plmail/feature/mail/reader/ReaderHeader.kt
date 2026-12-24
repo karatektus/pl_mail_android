@@ -40,16 +40,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.plmail.core.data.Label
+import de.plmail.core.designsystem.PlMailClock
 import de.plmail.core.designsystem.PlMailLabelColor
 import de.plmail.core.designsystem.PlMailTheme
 import de.plmail.feature.mail.R
 import de.plmail.feature.mail.SnoozeMenu
 import de.plmail.feature.mail.SnoozePicker
 import de.plmail.feature.mail.displayName
+import de.plmail.jmap.mail.ThreadPresence
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 /**
  * What the reader says about a conversation above its messages, beyond the subject.
@@ -66,6 +67,8 @@ data class ReaderHeaderState(
     /** The user's own labels on this conversation, in sidebar order. Never a system role. */
     val labels: List<Label> = emptyList(),
     val snoozedUntil: Long? = null,
+    /** Whom it is given to, in a shared mailbox (#255). Null everywhere else. */
+    val assignment: Assignment? = null,
     val messageCount: Int = 0,
     /**
      * The account this conversation is in, or null where there is only one.
@@ -109,6 +112,9 @@ internal fun ReaderHeader(
     onAddLabel: (() -> Unit)?,
     onSnooze: (Instant?) -> Unit,
     modifier: Modifier = Modifier,
+    /** The others who have it open (#255). */
+    others: List<ThreadPresence> = emptyList(),
+    onAssign: (String?) -> Unit = {},
 ) {
     val spacing = PlMailTheme.spacing
     val colors = PlMailTheme.colors
@@ -134,6 +140,8 @@ internal fun ReaderHeader(
         ) {
             ReaderFacts(state)
 
+            state.assignment?.let { AssigneeChip(assignment = it, onAssign = onAssign) }
+
             state.labels.forEach { label ->
                 ReaderLabelChip(
                     label = label,
@@ -146,6 +154,8 @@ internal fun ReaderHeader(
         }
 
         state.snoozedUntil?.let { until -> SnoozedLine(until = until, onSnooze = onSnooze) }
+
+        PresenceLines(others)
     }
 }
 
@@ -231,7 +241,7 @@ private fun AddLabelChip(onClick: () -> Unit) {
 }
 
 @Composable
-private fun Pill(accent: androidx.compose.ui.graphics.Color?, content: @Composable () -> Unit) {
+internal fun Pill(accent: androidx.compose.ui.graphics.Color?, content: @Composable () -> Unit) {
     val theme = PlMailTheme.values
     val shape = RoundedCornerShape(theme.radii.control)
 
@@ -329,4 +339,4 @@ private val SNOOZE_ICON = 18.dp
 
 /** The reader's locale decides the order and the words; this only says how much to show. */
 private val SNOOZED_UNTIL: DateTimeFormatter
-    get() = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+    get() = PlMailClock.dateTime()

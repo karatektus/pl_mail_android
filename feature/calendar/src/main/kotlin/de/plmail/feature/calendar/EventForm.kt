@@ -2,6 +2,7 @@ package de.plmail.feature.calendar
 
 import de.plmail.core.data.EventDraft
 import de.plmail.core.data.toDeviceClock
+import de.plmail.core.database.CalendarEntity
 import de.plmail.core.database.CalendarEventEntity
 import de.plmail.jmap.calendar.RecurrenceRule
 import java.time.Clock
@@ -210,4 +211,17 @@ data class EventFormState(
  */
 private fun LocalDateTime.plusWireDuration(iso: String?): LocalDateTime? = iso?.let {
     runCatching { plus(Duration.parse(it)) }.getOrNull()
+}
+
+/**
+ * Where a new event starts out: the default calendar, or the only one there is, and otherwise none,
+ * so that nobody finds an event later in a calendar they did not pick (#267).
+ *
+ * A calendar hidden from the views does not count while there is one that is shown: an event saved
+ * there would seem to have disappeared.
+ */
+internal fun calendarForNewEvent(writable: List<CalendarEntity>): CalendarEntity? {
+    val offered = writable.filter { it.isVisible }.ifEmpty { writable }
+
+    return offered.firstOrNull { it.isDefault } ?: offered.singleOrNull()
 }

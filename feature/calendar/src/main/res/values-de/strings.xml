@@ -38,6 +38,9 @@
     <string name="calendar_field_location">Ort</string>
     <string name="calendar_field_description">Beschreibung</string>
     <string name="calendar_field_calendar">Kalender</string>
+    <string name="calendar_choose">Kalender wählen</string>
+    <string name="calendar_show_hidden">Ausgeblendete Kalender anzeigen</string>
+    <string name="calendar_is_hidden">Ausgeblendet</string>
     <string name="calendar_field_status">Status</string>
     <string name="calendar_status_tentative">Mit Vorbehalt</string>
     <string name="calendar_status_cancelled">Abgesagt</string>

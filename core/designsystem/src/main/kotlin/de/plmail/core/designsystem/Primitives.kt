@@ -281,6 +281,8 @@ fun PlMailLabelChip(
     text: String,
     modifier: Modifier = Modifier,
     color: PlMailLabelColor? = null,
+    /** In front of the name, for a chip that is not a label. Smaller than the text's line. */
+    icon: ImageVector? = null,
 ) {
     val theme = LocalPlMailTheme.current
     val shape = RoundedCornerShape(theme.radii.control)
@@ -320,17 +322,30 @@ fun PlMailLabelChip(
                 // on each side without the box growing.
                 .padding(horizontal = theme.spacing.small)
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            color = theme.colors.inkMuted,
-            maxLines = 1,
-            // The end, not the middle. A label name is read left to right and
-            // its first word is nearly always the one that identifies it —
-            // unlike a nested *path* in the sidebar, where both ends matter.
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = CHIP_MAX_WIDTH),
-        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(theme.spacing.tiny),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            icon?.let {
+                Icon(
+                    imageVector = it,
+                    contentDescription = null,
+                    tint = theme.colors.inkMuted,
+                    modifier = Modifier.size(CHIP_ICON),
+                )
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelSmall,
+                color = theme.colors.inkMuted,
+                maxLines = 1,
+                // The end, not the middle. A label name is read left to right and
+                // its first word is nearly always the one that identifies it —
+                // unlike a nested *path* in the sidebar, where both ends matter.
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = CHIP_MAX_WIDTH),
+            )
+        }
     }
 }
 
@@ -345,4 +360,5 @@ fun PlMailLabelChip(
  * lives there — a chip drawn somewhere else should not inherit a bound that was reasoned about
  * against a thread row's snippet.
  */
+private val CHIP_ICON = 12.dp
 private val CHIP_MAX_WIDTH = 96.dp

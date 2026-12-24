@@ -81,11 +81,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import de.plmail.core.data.ImageTrust
 import de.plmail.core.data.Label
 import de.plmail.core.data.MailAction
 import de.plmail.core.data.UnreactOutcome
+import de.plmail.core.data.people
 import de.plmail.core.database.AccountEntity
 import de.plmail.core.database.AttachmentEntity
 import de.plmail.core.designsystem.PlMailDivider
@@ -100,6 +104,7 @@ import de.plmail.feature.mail.SnoozeMenu
 import de.plmail.feature.mail.SnoozePicker
 import de.plmail.jmap.mail.EmailAddress
 import de.plmail.jmap.methods.Integration
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -173,8 +178,14 @@ fun ReaderScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val header by viewModel.header.collectAsStateWithLifecycle()
+    val working by viewModel.working.collectAsStateWithLifecycle()
+    val people =
+        remember(account?.peopleJson) {
+            account?.people().orEmpty().associate { it.id to it.name }
+        }
     val ai by viewModel.ai.collectAsStateWithLifecycle()
     val replyAllFirst by viewModel.replyAllFirst.collectAsStateWithLifecycle()
+    val readAfterMillis by viewModel.readAfterMillis.collectAsStateWithLifecycle()
 
     // Opens at the first message that was unread (#58), once. The subject row
     // is item 0, so a message's item is its index plus one. Keyed on the uid,
@@ -223,6 +234,17 @@ fun ReaderScreen(
         viewModel.open(accountKey, threadId, subject, fromBin, emailId)
     }
 
+    // Who else has it open (#255), asked only where somebody else could and only while in front.
+    val hasTeam = account?.hasTeam == true
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(accountKey, threadId, hasTeam, lifecycle) {
+        if (hasTeam) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                viewModel.beHere(accountKey, threadId)
+            }
+        }
+    }
+
     // The attachment the save picker is currently being opened for. Held here
     // rather than passed through the launcher because `CreateDocument` hands
     // back a Uri and nothing else -- there is no room in the contract for
@@ -263,6 +285,7 @@ fun ReaderScreen(
                     FailedAt.INTEGRATION_SAVE -> R.string.attachment_save_to_failed
                     FailedAt.REACT -> R.string.reaction_failed
                     FailedAt.REACT_NOT_EMOJI -> R.string.reaction_not_emoji
+                    FailedAt.ASSIGN -> R.string.assign_failed
                 }
             )
 
@@ -408,6 +431,8 @@ fun ReaderScreen(
                         onRemoveLabel = { onAction(MailAction.SetLabel(it, applied = false)) },
                         onAddLabel = onLabel.takeIf { account?.mayOrganize != false },
                         onSnooze = { onAction(MailAction.Snooze(it?.toEpochMilli())) },
+                        others = working.others,
+                        onAssign = viewModel::assign,
                     )
                 }
 
@@ -475,6 +500,7 @@ fun ReaderScreen(
                                         viewModel.toggleOriginal(message.email.uid)
                                     },
                                     onDisplayed = { viewModel.markRead(accountKey, message.email) },
+                                    readAfterMillis = readAfterMillis,
                                     onOpenAttachment = viewModel::openAttachment,
                                     onSaveAttachment = { attachment ->
                                         saving = attachment
@@ -500,6 +526,12 @@ fun ReaderScreen(
                                         (if (next) onNext else onPrevious)?.invoke()
                                     },
                                     onReact = { emoji -> viewModel.react(message, emoji) },
+                                    writtenBy =
+                                        writersLine(
+                                            working.writers[message.email.emailId],
+                                            people,
+                                            message.email.isDraft,
+                                        ),
                                     translation =
                                         if (ai.canTranslate) {
                                             MessageTranslation(
@@ -892,6 +924,8 @@ private fun Message(
     onDistrustImages: () -> Unit,
     onToggleOriginal: () -> Unit,
     onDisplayed: () -> Unit,
+    /** How long it is open before [onDisplayed]; null for never. */
+    readAfterMillis: Long?,
     onOpenAttachment: (AttachmentEntity) -> Unit,
     onSaveAttachment: (AttachmentEntity) -> Unit,
     saveTargets: List<Integration>,
@@ -903,6 +937,8 @@ private fun Message(
     onRetryDecryption: () -> Unit,
     onSwipe: (next: Boolean) -> Unit,
     onReact: (String) -> Unit,
+    /** Which of a shared mailbox's people wrote it (#255), as a sentence. */
+    writtenBy: String? = null,
     translation: MessageTranslation? = null,
 ) {
     val context = LocalContext.current
@@ -915,8 +951,14 @@ private fun Message(
     // actually on screen rather than when the thread was loaded. Read-on-
     // prefetch would clear the unread badge on mail nobody has seen, and the
     // user cannot undo that because they no longer know what they missed.
-    LaunchedEffect(message.email.uid, message.isExpanded) {
-        if (message.isExpanded) onDisplayed()
+    //
+    // After as long as the person asked for (#257), counted while the message is
+    // on screen: closing it or scrolling it away starts the count again.
+    LaunchedEffect(message.email.uid, message.isExpanded, readAfterMillis) {
+        if (message.isExpanded && readAfterMillis != null) {
+            delay(readAfterMillis)
+            onDisplayed()
+        }
     }
 
     val spacing = PlMailTheme.spacing
@@ -1006,6 +1048,15 @@ private fun Message(
                         onToggle = { showsRecipients = !showsRecipients },
                     )
                 }
+                writtenBy
+                    ?.takeIf { message.isExpanded || message.email.isDraft }
+                    ?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.inkMuted,
+                        )
+                    }
                 if (!message.isExpanded) {
                     Text(
                         // An encrypted message's preview is blank by design: its

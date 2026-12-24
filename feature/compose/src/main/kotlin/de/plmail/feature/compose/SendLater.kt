@@ -17,14 +17,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import de.plmail.core.designsystem.PlMailClock
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.time.temporal.TemporalAdjusters
 
 /**
@@ -132,7 +131,12 @@ fun SendLaterPicker(latest: Instant, onDismiss: () -> Unit, onChosen: (Instant) 
     val selectable = remember(latest) { WithinWindow(now, latest, zone) }
 
     val dateState = rememberDatePickerState(selectableDates = selectable)
-    val timeState = rememberTimePickerState(initialHour = 8, initialMinute = 0, is24Hour = true)
+    val timeState =
+        rememberTimePickerState(
+            initialHour = 8,
+            initialMinute = 0,
+            is24Hour = PlMailClock.is24Hour(language = true),
+        )
 
     var date by remember { mutableStateOf<LocalDate?>(null) }
     val chosenDate = date
@@ -213,7 +217,4 @@ private class WithinWindow(
 
 /** A release time the way a person reads one, in their own zone. */
 internal fun Instant.asWhen(zone: ZoneId = ZoneId.systemDefault()): String =
-    RELEASE_FORMAT.format(atZone(zone))
-
-private val RELEASE_FORMAT: DateTimeFormatter =
-    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+    PlMailClock.dateTime().format(atZone(zone))

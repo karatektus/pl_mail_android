@@ -21,6 +21,8 @@ internal fun AccountEntity.withRights(
             sendMode = shared.send,
             mayCreateLabels = shared.mayOrganize,
             maySign = shared.manage,
+            hasTeam = true,
+            peopleJson = shared.people.encodePeople(),
         )
     }
 

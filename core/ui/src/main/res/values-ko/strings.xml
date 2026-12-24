@@ -10,6 +10,9 @@
     <string name="a11y_encrypted">종단간 암호화됨</string>
     <string name="a11y_has_attachment">첨부파일 있음</string>
     <string name="a11y_starred">별표 표시됨</string>
+    <string name="a11y_star">별표 표시</string>
+    <string name="a11y_unstar">별표 제거</string>
+    <string name="a11y_replied">답장함</string>
     <plurals name="a11y_message_count">
         <item quantity="other">메일 %1$d개</item>
     </plurals>
@@ -19,4 +22,5 @@
     </plurals>
     <string name="a11y_separator">,</string>
     <string name="a11y_pinned">고정됨</string>
+    <string name="a11y_assigned_to">담당: %1$s</string>
 </resources>

@@ -22,14 +22,18 @@ import de.plmail.core.data.UnifiedInboxRepository
 import de.plmail.core.data.withStarred
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -76,13 +80,18 @@ constructor(
                     }
                 }
 
-                combine(combine(perInbox) { it.toList() }, unifiedInboxes.unread) { tabs, unread ->
+                combine(
+                    combine(perInbox) { it.toList() },
+                    unifiedInboxes.unread,
+                    tabs.unread,
+                ) { tabs, unread, counts ->
                     list.mapIndexed { index, inbox ->
                         SidebarInbox(
                             inbox = inbox,
                             unread = unread[inbox.id] ?: 0,
                             populatedTabs = tabs[index].first,
                             newTabs = tabs[index].second,
+                            tabUnread = counts.filterKeys { it in inbox.accountKeys }.summed(),
                         )
                     }
                 }
@@ -137,13 +146,10 @@ constructor(
             )
 
     val sections: StateFlow<SidebarSections> =
-        combine(sidebar.sections(this.labels), labels.observeLabelsByAccount()) {
+        combine(sidebar.sections(this.labels), labels.observeAccountsListingLabels()) {
                 sections,
-                byAccount ->
-                // Listed under their accounts instead (#108): the merged list keeps
-                // the folders, and labels on no account, of which JMAP has none.
-                if (byAccount == null) sections
-                else sections.copy(other = sections.other.filter { it.role != null })
+                accounts ->
+                sections.withoutLabelsListedUnder(accounts)
             }
             .stateIn(
                 scope = viewModelScope,
@@ -212,6 +218,16 @@ constructor(
             initialValue = setOf(MailCategory.PRIMARY.wire),
         )
 
+    /** The unread count of each tab over every account, or empty where it is not wanted (#257). */
+    val tabUnread: StateFlow<Map<String, Int>> =
+        tabs.unread
+            .map { it.summed() }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+                initialValue = emptyMap(),
+            )
+
     /** Which tabs carry a new-mail dot, by key. */
     val newTabs: StateFlow<Set<String>> =
         digest.hasNew.stateIn(
@@ -223,7 +239,30 @@ constructor(
             initialValue = emptySet(),
         )
 
+    init {
+        // Asked again whenever an inbox's own unread count moves, which is what
+        // reading and arriving mail both do to it. A moment later rather than at
+        // once, so a run of rows read in a row is one question, and it is asked
+        // after the server was told.
+        viewModelScope.launch {
+            combine(
+                    tabs.wantsCounts(),
+                    labels.observeAccountInboxes().map { all -> all.map { it.unreadThreads } },
+                ) { wanted, unread ->
+                    unread.takeIf { wanted }
+                }
+                .distinctUntilChanged()
+                .collectLatest { unread ->
+                    if (unread != null) {
+                        delay(COUNT_AFTER_MILLIS)
+                        tabs.countUnread()
+                    }
+                }
+        }
+    }
+
     private companion object {
+        const val COUNT_AFTER_MILLIS = 1_500L
         const val STOP_TIMEOUT_MILLIS = 5_000L
     }
 }
@@ -238,7 +277,15 @@ data class SidebarInbox(
     val unread: Int,
     val populatedTabs: Set<String>,
     val newTabs: Set<String>,
+    /** The unread count of each tab, where the person wants the numbers (#257). */
+    val tabUnread: Map<String, Int> = emptyMap(),
 )
+
+private fun Map<String, Map<String, Int>>.summed(): Map<String, Int> =
+    values
+        .flatMap { it.entries }
+        .groupBy({ it.key }, { it.value })
+        .mapValues { (_, counts) -> counts.sum() }
 
 data class LabelEditorState(
     val isWorking: Boolean = false,

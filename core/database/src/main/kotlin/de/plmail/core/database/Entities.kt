@@ -143,6 +143,13 @@ data class AccountEntity(
     @ColumnInfo(defaultValue = "1") val mayCreateLabels: Boolean = true,
     /** Whether signatures are the person's to edit, rather than the organisation's. */
     @ColumnInfo(defaultValue = "1") val maySign: Boolean = true,
+    /**
+     * Whether other people work in this mailbox (#255): somebody else's shared with this person, or
+     * their own shared with others. Who has a conversation open is asked for only then.
+     */
+    @ColumnInfo(defaultValue = "0") val hasTeam: Boolean = false,
+    /** Everyone on a shared mailbox, as JSON: the names behind an assignee and a writer (#255). */
+    val peopleJson: String? = null,
     /** The person's unified inbox that lists this shared mailbox's mail too, by id. */
     val combinedInboxId: String? = null,
     val lastSyncedAt: Long? = null,
@@ -265,6 +272,14 @@ data class ThreadEntity(
      * is always still pending — nothing has to re-check the clock to know that.
      */
     val snoozedUntil: Long? = null,
+    /** The person on a shared mailbox this conversation was given to (#255), or null for nobody. */
+    val assigneeId: String? = null,
+    /** The newest message's sender alone, for a list that names only that one (#257). */
+    val latestSender: String? = null,
+    /** Whether the newest message was answered: the arrow before the subject (#257). */
+    @ColumnInfo(defaultValue = "0") val isReplied: Boolean = false,
+    /** The files of the messages this phone holds, a name a line, for the chips (#257). */
+    @ColumnInfo(defaultValue = "''") val attachmentNames: String = "",
     /**
      * Which Gmail-style inbox tab this conversation belongs to, as the server's own token, or null
      * when it has never been classified.
@@ -733,6 +748,10 @@ data class IdentityEntity(
     @ColumnInfo(defaultValue = "") val bcc: String = "",
     /** Whether [bcc] is the account's list; null from a server that cannot change it (#931). */
     val bccInherited: Boolean? = null,
+    /** Where replies to mail from this address go (#264), comma-separated; empty for itself. */
+    @ColumnInfo(defaultValue = "") val replyTo: String = "",
+    /** Whether [replyTo] is the account's list; null from a server without default Reply-Tos. */
+    val replyToInherited: Boolean? = null,
 )
 
 /**
@@ -768,6 +787,8 @@ data class InboxTabEntity(
      * in it, so a tab filled by a filter on the web was never listed, and so could never be opened.
      */
     val hasMail: Boolean = false,
+    /** How many conversations in it are unread, where the person wants the number (#257). */
+    @ColumnInfo(defaultValue = "0") val unread: Int = 0,
 )
 
 /**

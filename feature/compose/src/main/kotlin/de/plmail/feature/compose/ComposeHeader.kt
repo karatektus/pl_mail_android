@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -80,8 +81,23 @@ internal fun ComposeHeader(
     modifier: Modifier = Modifier,
     /** Text left in an address line that is not an address; see [RecipientField]. */
     onRejected: (String) -> Unit = {},
+    onReplyTo: (List<EmailAddress>) -> Unit = {},
+    onShowReplyTo: () -> Unit = {},
 ) {
     val toField = remember { FocusRequester() }
+    val replyToField = remember { FocusRequester() }
+
+    // The word on the From line is only ever tapped to type an address there.
+    // A row that opened by itself, over an address's default, takes no focus.
+    var focusReplyTo by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state.isShowingReplyTo, focusReplyTo) {
+        if (!state.isShowingReplyTo || !focusReplyTo) return@LaunchedEffect
+
+        focusReplyTo = false
+        withFrameNanos {}
+        replyToField.requestFocus()
+    }
 
     // Set by a tap on the summary and by nothing else. Expanding is also the
     // state the composer opens in, and focusing To there would raise the
@@ -122,7 +138,26 @@ internal fun ComposeHeader(
             onSelected = onIdentity,
             onTyped = onTypedSender,
             onRefresh = onRefreshIdentities,
+            onShowReplyTo = {
+                focusReplyTo = true
+                onShowReplyTo()
+            },
         )
+
+        if (state.isShowingReplyTo) {
+            RecipientField(
+                label = stringResource(R.string.compose_reply_to),
+                addresses = state.draft.replyTo,
+                onChanged = onReplyTo,
+                suggestions = state.suggestions,
+                onQueryChanged = onQueryChanged,
+                onRejected = onRejected,
+                focusRequester = replyToField,
+                // Where answers go while nothing is written here.
+                hint = state.identity?.email,
+            )
+        }
+
         PlMailDivider()
 
         RecipientField(
@@ -391,6 +426,7 @@ private fun FromRow(
     onSelected: (SendIdentity) -> Unit,
     onTyped: (accountKey: String, typed: String, domain: String) -> Unit,
     onRefresh: () -> Unit,
+    onShowReplyTo: () -> Unit,
 ) {
     var isOpen by remember { mutableStateOf(false) }
     var typingAt by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -414,7 +450,8 @@ private fun FromRow(
                 // Always, even with one address: the menu is also where a new
                 // one is asked for.
                 .clickable { isOpen = true }
-                .padding(horizontal = theme.spacing.gutter, vertical = theme.spacing.medium),
+                .heightIn(min = theme.spacing.touchTarget)
+                .padding(horizontal = theme.spacing.gutter),
         horizontalArrangement = Arrangement.spacedBy(theme.spacing.small),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -431,6 +468,24 @@ private fun FromRow(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+
+        // At the end of the line, as Cc / Bcc is on To's, and only where the
+        // server keeps what is written there.
+        if (state.identity?.takesReplyTo == true && !state.isShowingReplyTo) {
+            val label = stringResource(R.string.compose_show_reply_to)
+
+            TextButton(
+                onClick = onShowReplyTo,
+                contentPadding =
+                    PaddingValues(
+                        horizontal = theme.spacing.small,
+                        vertical = theme.spacing.tiny,
+                    ),
+                modifier = Modifier.semantics { contentDescription = label },
+            ) {
+                Text(stringResource(R.string.compose_reply_to))
+            }
+        }
 
         Icon(
             imageVector = Icons.Filled.MoreHoriz,

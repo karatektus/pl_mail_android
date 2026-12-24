@@ -111,6 +111,8 @@ internal fun RecipientField(
      * first piece of several, as on the web: one name is enough to find the line.
      */
     onRejected: (String) -> Unit = {},
+    /** What an empty line stands for, in grey: never an address the message carries. */
+    hint: String? = null,
 ) {
     var typed by remember { mutableStateOf("") }
     var isFocused by remember { mutableStateOf(false) }
@@ -227,51 +229,64 @@ internal fun RecipientField(
                 // chips onto a second line. Not weighted to fill the line: a weighted
                 // item is measured for its share before the chips are, and they
                 // wrapped early to leave it room.
-                BasicTextField(
-                    value = typed,
-                    onValueChange = { value ->
-                        // A separator the user typed, or a pasted list, is a commit;
-                        // see recipientEdit for which is which.
-                        when (val edit = recipientEdit(typed, value, addresses)) {
-                            is RecipientEdit.Commit -> apply(edit)
-                            is RecipientEdit.Typing -> {
-                                typed = edit.text
-                                onQueryChanged(edit.text)
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = theme.colors.ink),
-                    cursorBrush = SolidColor(theme.colors.accent),
-                    keyboardOptions =
-                        KeyboardOptions(
-                            keyboardType = KeyboardType.Email,
-                            imeAction = ImeAction.Done,
-                        ),
-                    keyboardActions = KeyboardActions(onDone = { commit(isExplicit = true) }),
-                    modifier =
-                        Modifier.then(
-                                // Exactly, rather than at least: a text field has
-                                // a minimum size of its own that "at least 1dp"
-                                // does not override, and it took a second line.
-                                // A point tall as well, for a line whose last chip
-                                // fills it and pushes even a point onto the next.
-                                if (isFocused || typed.isNotEmpty())
-                                    Modifier.widthIn(min = MIN_INPUT_WIDTH)
-                                        .padding(vertical = theme.spacing.small)
-                                else Modifier.size(1.dp)
-                            )
-                            .focusRequester(focusRequester)
-                            .onFocusChanged { focus ->
-                                isFocused = focus.isFocused
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (hint != null && addresses.isEmpty() && typed.isEmpty()) {
+                        Text(
+                            text = hint,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = theme.colors.inkFaint,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
 
-                                // Tapping Send from inside this field is the case
-                                // this exists for: without it the address being
-                                // typed is silently dropped and the mail goes to
-                                // whoever was already chipped, or to nobody.
-                                if (!focus.isFocused) commit(isExplicit = false)
-                            },
-                )
+                    BasicTextField(
+                        value = typed,
+                        onValueChange = { value ->
+                            // A separator the user typed, or a pasted list, is a commit;
+                            // see recipientEdit for which is which.
+                            when (val edit = recipientEdit(typed, value, addresses)) {
+                                is RecipientEdit.Commit -> apply(edit)
+                                is RecipientEdit.Typing -> {
+                                    typed = edit.text
+                                    onQueryChanged(edit.text)
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        textStyle =
+                            MaterialTheme.typography.bodyLarge.copy(color = theme.colors.ink),
+                        cursorBrush = SolidColor(theme.colors.accent),
+                        keyboardOptions =
+                            KeyboardOptions(
+                                keyboardType = KeyboardType.Email,
+                                imeAction = ImeAction.Done,
+                            ),
+                        keyboardActions = KeyboardActions(onDone = { commit(isExplicit = true) }),
+                        modifier =
+                            Modifier.then(
+                                    // Exactly, rather than at least: a text field has
+                                    // a minimum size of its own that "at least 1dp"
+                                    // does not override, and it took a second line.
+                                    // A point tall as well, for a line whose last chip
+                                    // fills it and pushes even a point onto the next.
+                                    if (isFocused || typed.isNotEmpty())
+                                        Modifier.widthIn(min = MIN_INPUT_WIDTH)
+                                            .padding(vertical = theme.spacing.small)
+                                    else Modifier.size(1.dp)
+                                )
+                                .focusRequester(focusRequester)
+                                .onFocusChanged { focus ->
+                                    isFocused = focus.isFocused
+
+                                    // Tapping Send from inside this field is the case
+                                    // this exists for: without it the address being
+                                    // typed is silently dropped and the mail goes to
+                                    // whoever was already chipped, or to nobody.
+                                    if (!focus.isFocused) commit(isExplicit = false)
+                                },
+                    )
+                }
             }
 
             // Beside the flow rather than in it, at the height of its first line:

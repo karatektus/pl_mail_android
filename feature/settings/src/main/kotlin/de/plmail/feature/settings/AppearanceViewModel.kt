@@ -4,11 +4,18 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.plmail.core.data.AppearanceRepository
+import de.plmail.core.data.ServerPreferencesRepository
+import de.plmail.core.datastore.ServerListLook
 import de.plmail.core.designsystem.PlMailAppearance
 import de.plmail.core.designsystem.PlMailLayout
+import de.plmail.core.designsystem.PlMailListAttachments
+import de.plmail.core.designsystem.PlMailListLabels
+import de.plmail.core.designsystem.PlMailListStyle
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -26,30 +33,36 @@ import kotlinx.coroutines.launch
  * resolver's *source* and nothing else, and this is the line where that turned out to be true.
  */
 @HiltViewModel
-class AppearanceViewModel @Inject constructor(private val appearances: AppearanceRepository) :
-    ViewModel() {
+class AppearanceViewModel
+@Inject
+constructor(
+    private val appearances: AppearanceRepository,
+    preferences: ServerPreferencesRepository,
+) : ViewModel() {
 
     val appearance: StateFlow<PlMailAppearance> =
-        appearances.settings
-            .map { settings ->
+        combine(appearances.settings, preferences.prefs.map { it.list }.distinctUntilChanged()) {
+                settings,
+                look ->
                 PlMailAppearance.of(
-                    theme = settings.theme,
-                    layout = settings.layout,
-                    density = settings.density,
-                    dynamicColor = settings.dynamicColor,
-                    reduceTransparency = settings.reduceTransparency,
-                    paneAlpha = settings.paneAlpha,
-                    syncWithServer = settings.syncWithServer,
-                    accountCorner = settings.accountCorner,
-                    listAvatars = settings.listAvatars,
-                    previewLines = settings.previewLines,
-                    unreadEmphasis = settings.unreadEmphasis,
-                    fontFamily = settings.fontFamily,
-                    fontScale = settings.fontScale,
-                    sidebarDensity = settings.sidebarDensity,
-                    listDensity = settings.listDensity,
-                    readingDensity = settings.readingDensity,
-                )
+                        theme = settings.theme,
+                        layout = settings.layout,
+                        density = settings.density,
+                        dynamicColor = settings.dynamicColor,
+                        reduceTransparency = settings.reduceTransparency,
+                        paneAlpha = settings.paneAlpha,
+                        syncWithServer = settings.syncWithServer,
+                        accountCorner = settings.accountCorner,
+                        listAvatars = settings.listAvatars,
+                        previewLines = settings.previewLines,
+                        unreadEmphasis = settings.unreadEmphasis,
+                        fontFamily = settings.fontFamily,
+                        fontScale = settings.fontScale,
+                        sidebarDensity = settings.sidebarDensity,
+                        listDensity = settings.listDensity,
+                        readingDensity = settings.readingDensity,
+                    )
+                    .let { it.copy(list = it.list.with(look)) }
             }
             .stateIn(
                 scope = viewModelScope,
@@ -94,3 +107,15 @@ class AppearanceViewModel @Inject constructor(private val appearances: Appearanc
         const val STOP_TIMEOUT_MILLIS = 5_000L
     }
 }
+
+/** The rest of how a row is drawn (#257), which comes with the settings and not the look. */
+internal fun PlMailListStyle.with(look: ServerListLook): PlMailListStyle =
+    copy(
+        attachments = PlMailListAttachments.fromWire(look.attachments),
+        labels = PlMailListLabels.fromWire(look.labels),
+        latestSenderOnly = look.sender == "latest",
+        fullDate = look.date == "full",
+        messageCount = look.messageCount,
+        replied = look.replied,
+        starAlways = look.star == "always",
+    )

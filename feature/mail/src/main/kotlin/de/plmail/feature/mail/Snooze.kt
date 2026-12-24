@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import de.plmail.core.designsystem.PlMailClock
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -121,7 +122,12 @@ fun SnoozeMenu(
 fun SnoozePicker(onDismiss: () -> Unit, onChosen: (Instant) -> Unit) {
     val zone = remember { ZoneId.systemDefault() }
     val dateState = rememberDatePickerState()
-    val timeState = rememberTimePickerState(initialHour = 8, initialMinute = 0, is24Hour = true)
+    val timeState =
+        rememberTimePickerState(
+            initialHour = 8,
+            initialMinute = 0,
+            is24Hour = PlMailClock.is24Hour(language = true),
+        )
 
     var date by remember { mutableStateOf<LocalDate?>(null) }
     val chosenDate = date

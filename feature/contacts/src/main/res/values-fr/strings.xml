@@ -65,6 +65,7 @@
     <string name="contacts_photo_pick">Choisir une photo</string>
     <string name="contacts_photo_remove">Retirer la photo</string>
     <string name="contacts_save_to">Enregistrer dans</string>
+    <string name="contacts_needs_synced_book">Les nouveaux contacts ne sont enregistrés que dans des carnets d’adresses synchronisés, et aucun des vôtres ne les accepte. Connectez-en un sur le web ou modifiez ce choix dans Paramètres → Contacts.</string>
     <string name="contacts_discard_title">Abandonner vos modifications ?</string>
     <string name="contacts_discard">Abandonner</string>
     <string name="contacts_keep_editing">Continuer</string>

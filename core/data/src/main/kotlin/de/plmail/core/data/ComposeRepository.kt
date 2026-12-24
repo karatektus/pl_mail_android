@@ -224,6 +224,8 @@ constructor(
                         email = it.email,
                         htmlSignature = it.htmlSignature,
                         replyHtmlSignature = it.replyHtmlSignature,
+                        replyTo = it.replyTo.orEmpty().mapNotNull { address -> address.email },
+                        takesReplyTo = it.replyToInherited != null,
                     )
                 }
 
@@ -317,6 +319,7 @@ constructor(
             to = email.to,
             cc = email.cc,
             bcc = email.bcc,
+            replyTo = email.replyTo,
             subject = email.subject.orEmpty(),
             bodyHtml = email.htmlContent ?: email.textContent.orEmpty(),
             inReplyTo = email.inReplyTo,
@@ -872,6 +875,9 @@ constructor(
     override suspend fun undoWindow(): UndoWindow =
         UndoWindow.of(serverPreferences.current().undoSendSeconds)
 
+    /** Whether a forward starts with the original folded away, as the person has it on the web. */
+    suspend fun forwardStartsFolded(): Boolean = serverPreferences.current().forwardQuoteFolded
+
     /**
      * The domains each account may write from any address of (#246), by account key. Read from the
      * session; an account without any, or a server that does not say, is left out.
@@ -1059,6 +1065,12 @@ constructor(
     }
 
     /**
+     * Whether the server keeps a draft's Reply-To (#264): it says so on the account's addresses.
+     */
+    private suspend fun keepsReplyTo(accountKey: String): Boolean =
+        database.identities().forAccount(accountKey).any { it.replyToInherited != null }
+
+    /**
      * Whether a save may name the draft's identity. See
      * [de.plmail.jmap.protocol.Session.draftsKeepIdentity].
      *
@@ -1117,7 +1129,11 @@ constructor(
                     update =
                         mapOf(
                             EmailId(draft.emailId!!) to
-                                draft.toPatch(attachments, keepsIdentity(client, accountId))
+                                draft.toPatch(
+                                    attachments,
+                                    keepsIdentity(client, accountId),
+                                    withReplyTo = keepsReplyTo(draft.accountKey),
+                                )
                         ),
                 )
             )
@@ -1436,6 +1452,7 @@ internal fun ComposeDraft.toWire(
         to = to,
         cc = cc,
         bcc = bcc,
+        replyTo = replyTo,
         subject = subject.ifBlank { null },
         htmlBody = bodyHtml,
         inReplyTo = inReplyTo,
@@ -1451,10 +1468,14 @@ internal fun ComposeDraft.toWire(
  * leaves the key out — the server reads an absent key as "leave them alone", and the array is
  * whole-value, so sending it unchanged would be a dozen blob ids per keystroke for no effect. An
  * *empty* list is different and is sent: that is how the last attachment is removed.
+ *
+ * [withReplyTo] only for a server that keeps a draft's Reply-To (#264): an older one refuses the
+ * whole patch over a property it does not know.
  */
 internal fun ComposeDraft.toPatch(
     attachments: List<DraftAttachment>?,
     withIdentity: Boolean = false,
+    withReplyTo: Boolean = false,
 ): EmailPatch = EmailPatch.build {
     // Every save, not only the one after the From menu closed: the patch
     // is the whole of what the composer owns, and a save that left the
@@ -1463,6 +1484,7 @@ internal fun ComposeDraft.toPatch(
     addresses("to", to)
     addresses("cc", cc)
     addresses("bcc", bcc)
+    if (withReplyTo) addresses("replyTo", replyTo)
     text("subject", subject)
     html(bodyHtml)
     inReplyTo?.let { strings("inReplyTo", it) }
@@ -1475,6 +1497,7 @@ internal fun ComposeDraft.sameContentAs(other: ComposeDraft): Boolean =
     to == other.to &&
         cc == other.cc &&
         bcc == other.bcc &&
+        replyTo == other.replyTo &&
         subject == other.subject &&
         bodyHtml == other.bodyHtml &&
         attachments == other.attachments &&
@@ -1514,6 +1537,8 @@ internal fun senders(
                 email = identity.email,
                 htmlSignature = identity.htmlSignature,
                 bcc = identity.bcc.split(',').filter { it.isNotBlank() },
+                replyTo = identity.replyTo.split(',').filter { it.isNotBlank() },
+                takesReplyTo = identity.replyToInherited != null,
                 replyHtmlSignature = identity.replyHtmlSignature,
                 sharedAs = SharedAs.of(account),
             )

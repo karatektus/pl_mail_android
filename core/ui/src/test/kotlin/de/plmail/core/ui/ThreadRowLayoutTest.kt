@@ -73,6 +73,7 @@ class ThreadRowLayoutTest {
                                     labels = case.labels,
                                     hiddenLabels = case.hidden,
                                     today = TODAY,
+                                    assignee = case.assignee,
                                 )
                             }
                         }
@@ -101,7 +102,12 @@ class ThreadRowLayoutTest {
      * The four cases the chip cluster has to survive, which are the four a mailbox actually
      * contains: unlabelled mail, one label, the cap, and past the cap.
      */
-    private data class Case(val tag: String, val labels: List<RowChip>, val hidden: Int)
+    private data class Case(
+        val tag: String,
+        val labels: List<RowChip>,
+        val hidden: Int,
+        val assignee: String? = null,
+    )
 
     private fun thread(): ThreadEntity =
         ThreadEntity(
@@ -123,6 +129,7 @@ class ThreadRowLayoutTest {
             listOf(
                 Case("none", emptyList(), 0),
                 Case("one", listOf(RowChip("Arbeit")), 0),
+                Case("assigned", emptyList(), 0, assignee = "Ada"),
                 Case("two", listOf(RowChip("Arbeit"), RowChip("Wohnung")), 0),
                 // A name at the per-chip cap beside a counter, which is the
                 // widest the cluster is allowed to get.

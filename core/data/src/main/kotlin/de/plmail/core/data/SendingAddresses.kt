@@ -28,6 +28,10 @@ data class SendingAddress(
      * cannot change it from here (#931), and it is shown, not edited.
      */
     val bccInherited: Boolean? = null,
+    /** Where replies to mail from it go (#264); empty for the address itself. */
+    val replyTo: List<String> = emptyList(),
+    /** As [bccInherited]; null on a server without default Reply-Tos. */
+    val replyToInherited: Boolean? = null,
 )
 
 /** The server said no, in its own words when it gave any. */
@@ -66,6 +70,8 @@ constructor(
                     mayDelete = it.mayDelete,
                     bcc = it.bcc.split(',').filter(String::isNotBlank),
                     bccInherited = it.bccInherited,
+                    replyTo = it.replyTo.split(',').filter(String::isNotBlank),
+                    replyToInherited = it.replyToInherited,
                 )
             }
         }

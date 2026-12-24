@@ -161,9 +161,11 @@
     <string name="notifications_labels_explains">Schalte ein Label ein, um über Post dort informiert zu werden — auch dann, wenn eine Regel auf deinem Server sie am Posteingang vorbeigeleitet hat.</string>
     <string name="notifications_no_labels">Auf dieses Gerät wurden noch keine Labels synchronisiert.</string>
     <string name="notifications_buttons">Schaltflächen</string>
-    <string name="notifications_buttons_explains">Die zwei Schaltflächen, die eine Mail-Benachrichtigung neben „Antworten“ zeigt. Nur auf diesem Telefon.</string>
+    <string name="notifications_buttons_explains">Die Schaltflächen, die eine Mail-Benachrichtigung zeigt. Nur auf diesem Telefon.</string>
     <string name="notifications_button_first">Erste Schaltfläche</string>
     <string name="notifications_button_second">Zweite Schaltfläche</string>
+    <string name="notifications_button_reply">Antworten</string>
+    <string name="notifications_button_reply_explains">Aus der Benachrichtigung antworten, ohne die App zu öffnen.</string>
     <string name="notifications_button_none">Keine Schaltfläche</string>
     <string name="notifications_button_read">Als gelesen markieren</string>
     <string name="notifications_button_star">Markieren</string>
@@ -262,6 +264,14 @@
     <string name="addresses_bcc_same_hint_to">Wie für das ganze Konto eingestellt: derzeit an %1$s.</string>
     <string name="addresses_bcc_own_explains">Nur für diese Adresse, statt der Einstellung des Kontos.</string>
     <string name="addresses_bcc_none_explains">Keine Kopie, auch wenn das Konto eine vorsieht.</string>
+    <string name="addresses_reply_to">Antworten an %1$s</string>
+    <string name="addresses_reply_to_choice">Wohin Antworten gehen (Antwort an)</string>
+    <string name="addresses_reply_to_own">Antwort an für diese Adresse</string>
+    <string name="addresses_reply_to_own_hint">Durch Kommas getrennt. Leer: Antworten gehen an diese Adresse.</string>
+    <string name="addresses_reply_to_same_hint">Wie für das ganze Konto eingestellt.</string>
+    <string name="addresses_reply_to_same_hint_to">Wie für das ganze Konto eingestellt: derzeit an %1$s.</string>
+    <string name="addresses_reply_to_own_explains">Wird eingetragen, wenn du von dieser Adresse schreibst. Du kannst es für eine einzelne Nachricht ändern.</string>
+    <string name="addresses_reply_to_none_explains">Antworten gehen an diese Adresse, auch wenn das Konto andere hat.</string>
     <string name="addresses_more">Mehr</string>
     <string name="addresses_close">Schließen</string>
     <string name="addresses_bold">Fett</string>

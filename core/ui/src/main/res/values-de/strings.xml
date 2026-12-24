@@ -11,6 +11,9 @@
     <string name="a11y_encrypted">Ende-zu-Ende verschlüsselt</string>
     <string name="a11y_has_attachment">mit Anhang</string>
     <string name="a11y_starred">markiert</string>
+    <string name="a11y_star">Markieren</string>
+    <string name="a11y_unstar">Markierung entfernen</string>
+    <string name="a11y_replied">beantwortet</string>
     <plurals name="a11y_message_count">
         <item quantity="one">%1$d Nachricht</item>
         <item quantity="other">%1$d Nachrichten</item>
@@ -22,4 +25,5 @@
     </plurals>
     <string name="a11y_separator">, </string>
     <string name="a11y_pinned">angeheftet</string>
+    <string name="a11y_assigned_to">zugewiesen an %1$s</string>
 </resources>

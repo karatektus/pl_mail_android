@@ -88,7 +88,8 @@ internal fun conversationNotification(
 
     // Answering from the shade sends in the clear, and an encrypted
     // conversation is the one place that must not happen by accident.
-    if (!message.isEncrypted) builder.addAction(inlineReplyAction(context, message))
+    if (buttons.reply && !message.isEncrypted)
+        builder.addAction(inlineReplyAction(context, message))
 
     return builder.build()
 }

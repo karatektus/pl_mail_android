@@ -20,6 +20,11 @@ data class ComposeDraft(
     val to: List<EmailAddress> = emptyList(),
     val cc: List<EmailAddress> = emptyList(),
     val bcc: List<EmailAddress> = emptyList(),
+    /**
+     * Where answers go instead of the sender (#264), empty for the sender. Nobody here receives the
+     * message, so it neither makes a draft sendable nor needs a key.
+     */
+    val replyTo: List<EmailAddress> = emptyList(),
     val subject: String = "",
     /** Always HTML. plMail stores and round-trips HTML bodies; text is derived server-side. */
     val bodyHtml: String = "",
@@ -252,6 +257,10 @@ data class SendIdentity(
      * names them per address; plMail names none today, so this is empty there.
      */
     val bcc: List<String> = emptyList(),
+    /** Where answers to mail from this address go (#264); empty for the address itself. */
+    val replyTo: List<String> = emptyList(),
+    /** Whether the server keeps a Reply-To at all. One that does not would drop it unsaid. */
+    val takesReplyTo: Boolean = false,
     /** What a reply from it signs with (#247), empty for nothing; null for [htmlSignature]. */
     val replyHtmlSignature: String? = null,
     /** How mail from a mailbox shared with the person goes out (#193); null from their own. */
@@ -299,6 +308,34 @@ fun ComposeDraft.switchingBcc(previous: SendIdentity?, next: SendIdentity): Comp
 }
 
 /**
+ * [this] sent by [next] instead of [previous] (#119, #264): the new address's defaults for Bcc and
+ * Reply-To in place of the old one's.
+ */
+fun ComposeDraft.switchingDefaults(previous: SendIdentity?, next: SendIdentity): ComposeDraft =
+    switchingBcc(previous, next).switchingReplyTo(previous, next)
+
+/**
+ * The Reply-To half of [switchingDefaults], as the web's composer does it. Unlike Bcc, an address
+ * already in To is added all the same: a Reply-To sends nobody a second copy.
+ */
+private fun ComposeDraft.switchingReplyTo(
+    previous: SendIdentity?,
+    next: SendIdentity,
+): ComposeDraft {
+    val incoming = next.replyTo.distinctBy { it.lowercase() }
+    val dropped =
+        previous?.replyTo.orEmpty().map { it.lowercase() }.toSet() -
+            incoming.map { it.lowercase() }.toSet()
+    val kept = replyTo.filterNot { it.email?.lowercase() in dropped }
+    val added =
+        incoming
+            .filter { address -> kept.none { it.email.equals(address, ignoreCase = true) } }
+            .map { EmailAddress(email = it) }
+
+    return copy(replyTo = kept + added)
+}
+
+/**
  * Who answers this message, when the server says: [Email.replyFrom] as an entry for the From row.
  *
  * Null means the server named nobody — or is too old to — and the caller stays on the account's
@@ -324,6 +361,8 @@ fun Email.replySender(accountKey: String, known: List<SendIdentity>): SendIdenti
             email = named.email,
             htmlSignature = named.htmlSignature,
             replyHtmlSignature = named.replyHtmlSignature,
+            replyTo = named.replyTo.orEmpty().mapNotNull { it.email },
+            takesReplyTo = named.replyToInherited != null,
         )
 }
 

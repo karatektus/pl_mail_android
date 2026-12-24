@@ -91,6 +91,11 @@ data class Email(
      */
     val replyAllCc: List<EmailAddress>? = null,
     /**
+     * Which of a mailbox's people wrote this in plMail (#255), asked for by name on a shared
+     * mailbox. Null for mail that came in, and wherever it was not asked for.
+     */
+    val writers: EmailWriters? = null,
+    /**
      * The picture the web shows beside the sender (pl_mail#639), as a path on this server, or null
      * for initials. A plMail extension the server sends only when asked for by name.
      *
@@ -266,4 +271,12 @@ data class EmailBodyValue(
     val value: String = "",
     val isEncodingProblem: Boolean = false,
     val isTruncated: Boolean = false,
+)
+
+/** Who started a message, who saved or sent it last, and whether it went out on behalf. */
+@Serializable
+data class EmailWriters(
+    val startedBy: String? = null,
+    val sentBy: String? = null,
+    val onBehalf: Boolean = false,
 )

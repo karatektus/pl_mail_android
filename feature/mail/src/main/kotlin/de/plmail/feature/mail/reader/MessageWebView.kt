@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
+import de.plmail.core.data.MessageLinks
 import java.io.ByteArrayInputStream
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -92,9 +93,12 @@ fun MessageWebView(
     // between the two states -- blocked pictures are rewritten into placeholders
     // inside it. Without the key, allowing pictures would swap the client out
     // and leave the placeholders on screen.
+    // The addresses the mail only wrote out, made links (#266) here and not
+    // where the body is stored: a reply quotes what was sent.
+    val linked = remember(body) { MessageLinks.link(body) }
     val document =
-        remember(body, style, palette, remoteImages) {
-            MessageDocument.wrap(body, style, palette, remoteImages)
+        remember(linked, style, palette, remoteImages) {
+            MessageDocument.wrap(linked, style, palette, remoteImages)
         }
 
     /**

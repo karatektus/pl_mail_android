@@ -400,6 +400,13 @@ data class Session(
                 appearance?.get("shared")?.flag() == true)
     }
 
+    /**
+     * Whether [id] is a mailbox of this person's own that they share with somebody (#255): others
+     * can have its conversations open too. False where the server does not say.
+     */
+    fun isSharedWithOthers(id: AccountId): Boolean =
+        account(id)?.accountCapabilities?.get(Capability.ACCOUNT)?.get("shared")?.flag() == true
+
     fun keepsDecryptedMail(id: AccountId): Boolean =
         account(id)
             ?.accountCapabilities

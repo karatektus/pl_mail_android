@@ -10,6 +10,9 @@
     <string name="a11y_encrypted">chiffré de bout en bout</string>
     <string name="a11y_has_attachment">avec pièce jointe</string>
     <string name="a11y_starred">suivi</string>
+    <string name="a11y_star">Suivre</string>
+    <string name="a11y_unstar">Ne plus suivre</string>
+    <string name="a11y_replied">avec réponse</string>
     <plurals name="a11y_message_count">
         <item quantity="one">%1$d message</item>
         <item quantity="many">%1$d messages</item>
@@ -23,4 +26,5 @@
     </plurals>
     <string name="a11y_separator">, </string>
     <string name="a11y_pinned">épinglé</string>
+    <string name="a11y_assigned_to">attribuée à %1$s</string>
 </resources>

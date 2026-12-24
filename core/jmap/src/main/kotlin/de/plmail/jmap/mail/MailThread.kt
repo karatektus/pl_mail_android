@@ -77,10 +77,33 @@ data class MailThread(
      * server was synced. Absence of evidence is not news.
      */
     val isNew: Boolean = false,
+    /**
+     * Whom a shared mailbox's conversation is given to (#255, pl_mail#1070), as a user id the
+     * account's `people` name, or null for nobody.
+     */
+    val assigneeId: String? = null,
+    /** The mailbox's other people who have it open now. Not part of the Thread state. */
+    val presence: List<ThreadPresence> = emptyList(),
 ) {
     val isSnoozed: Boolean
         get() = snoozedUntil != null
 
     val messageCount: Int
         get() = emailIds.size
+}
+
+/** Somebody with a conversation open. [state] is `reading` or `replying`. */
+@Serializable
+data class ThreadPresence(
+    val userId: String,
+    val name: String = "",
+    val state: String = READING,
+) {
+    val isReplying: Boolean
+        get() = state == REPLYING
+
+    companion object {
+        const val READING = "reading"
+        const val REPLYING = "replying"
+    }
 }

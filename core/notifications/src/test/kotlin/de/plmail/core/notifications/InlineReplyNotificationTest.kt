@@ -373,6 +373,23 @@ class InlineReplyNotificationTest {
         assertNotNull(replyAction(shown))
     }
 
+    /** #265: for a thumb that keeps hitting it. The two chosen buttons stay. */
+    @Test
+    fun `reply is not offered once it is turned off`() {
+        val shown =
+            conversationNotification(
+                context,
+                message,
+                "channel",
+                groupKey(message.accountKey),
+                Destinations,
+                ShadeActions(reply = false),
+            )
+
+        assertNull(replyAction(shown))
+        assertEquals(2, actionsOf(shown).size)
+    }
+
     @Test
     fun `no button and the same button twice leave one action beside reply`() {
         val shown =

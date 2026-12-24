@@ -34,9 +34,7 @@ constructor(
                     appearance.follow(APPEARANCE.getValue(id))
                     appearance.refresh()
                 }
-                "undoSendSeconds",
-                "replyAllByDefault",
-                "newestFirst" -> preferences.refresh()
+                in PREFERENCES -> preferences.refresh()
                 "notificationContent",
                 "notifySkipRead" -> notifications.refresh()
                 "inboxTabs" ->
@@ -74,6 +72,25 @@ constructor(
                 "messageList.preview" to "previewLines",
                 "messageList.unreadEmphasis" to "unreadEmphasis",
             )
+
+        /** The settings [ServerPreferencesRepository] keeps. */
+        val PREFERENCES =
+            DESCRIBED +
+                setOf(
+                    "undoSendSeconds",
+                    "replyAllByDefault",
+                    "newestFirst",
+                    "markReadAfter",
+                    "forwardQuoteFolded",
+                    "tabUnreadCount",
+                    "messageList.attachments",
+                    "messageList.labels",
+                    "messageList.sender",
+                    "messageList.date",
+                    "messageList.messageCount",
+                    "messageList.replied",
+                    "messageList.star",
+                )
 
         /** Answers the Session carries, which decide how lists are paged and drawn. */
         val SESSION =

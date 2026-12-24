@@ -17,6 +17,8 @@
     <string name="compose_cc">Cc</string>
     <string name="compose_bcc">Bcc</string>
     <string name="compose_show_copy_fields">Cc / Bcc</string>
+    <string name="compose_reply_to">Reply-To</string>
+    <string name="compose_show_reply_to">Set where replies go</string>
     <string name="compose_subject">Subject</string>
     <!--
       The label on the folded header's second line. Carries its own colon: where

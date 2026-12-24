@@ -1,6 +1,7 @@
 package de.plmail.feature.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -89,17 +90,20 @@ private sealed interface AddressPage {
     data object Add : AddressPage
 }
 
-/** Whom every mail sent from an address is copied to (#219): its three states. */
-internal enum class BccChoice {
+/**
+ * Whom every mail sent from an address is copied to (#219), and where answers to it go (#264): the
+ * three states each can be in.
+ */
+internal enum class ListChoice {
     ACCOUNT,
     OWN,
     NONE;
 
     companion object {
-        fun of(address: SendingAddress): BccChoice =
+        fun of(inherited: Boolean?, list: List<String>): ListChoice =
             when {
-                address.bccInherited != false -> ACCOUNT
-                address.bcc.isEmpty() -> NONE
+                inherited != false -> ACCOUNT
+                list.isEmpty() -> NONE
                 else -> OWN
             }
     }
@@ -172,8 +176,8 @@ fun SendingAddressesScreen(
                     isSaving = isSaving,
                     maySign = maySign,
                     snackbars = snackbars,
-                    onSave = { name, signature, bcc ->
-                        viewModel.save(editing, name, signature, bcc)
+                    onSave = { name, signature, bcc, replyTo ->
+                        viewModel.save(editing, name, signature, bcc, replyTo)
                     },
                     onRemove = { viewModel.remove(editing) },
                     onBack = close,
@@ -372,6 +376,11 @@ private fun AddressCardRow(address: SendingAddress, accountColor: Color, onClick
                     address.bcc
                         .takeIf { it.isNotEmpty() }
                         ?.let { stringResource(R.string.addresses_bcc, it.joinToString(", ")) },
+                    address.replyTo
+                        .takeIf { it.isNotEmpty() }
+                        ?.let {
+                            stringResource(R.string.addresses_reply_to, it.joinToString(", "))
+                        },
                 )
             if (extras.isNotEmpty()) {
                 Text(
@@ -474,18 +483,24 @@ internal fun AddressEditPage(
     accountColor: Color,
     isSaving: Boolean,
     snackbars: SnackbarHostState,
-    onSave: (name: String, htmlSignature: String?, bcc: BccEdit?) -> Unit,
+    onSave: (name: String, htmlSignature: String?, bcc: ListEdit?, replyTo: ListEdit?) -> Unit,
     onRemove: () -> Unit,
     onBack: () -> Unit,
     /** False where the organisation sets the signature (#193). */
     maySign: Boolean = true,
 ) {
     var name by rememberSaveable { mutableStateOf(address.name) }
-    var choice by rememberSaveable { mutableStateOf(BccChoice.of(address)) }
+    var bccChoice by rememberSaveable {
+        mutableStateOf(ListChoice.of(address.bccInherited, address.bcc))
+    }
     var ownBcc by rememberSaveable {
-        mutableStateOf(
-            address.takeIf { it.bccInherited == false }?.bcc.orEmpty().joinToString(", ")
-        )
+        mutableStateOf(ownList(address.bccInherited, address.bcc))
+    }
+    var replyToChoice by rememberSaveable {
+        mutableStateOf(ListChoice.of(address.replyToInherited, address.replyTo))
+    }
+    var ownReplyTo by rememberSaveable {
+        mutableStateOf(ownList(address.replyToInherited, address.replyTo))
     }
     var isMenuOpen by remember { mutableStateOf(false) }
     var isConfirmingRemove by remember { mutableStateOf(false) }
@@ -538,12 +553,8 @@ internal fun AddressEditPage(
                     onSave(
                         name,
                         html.takeIf { it != untouched },
-                        address.bccInherited?.let {
-                            BccEdit(
-                                inherit = choice == BccChoice.ACCOUNT,
-                                own = if (choice == BccChoice.OWN) bccList(ownBcc) else emptyList(),
-                            )
-                        },
+                        address.bccInherited?.let { bccChoice.edit(ownBcc) },
+                        address.replyToInherited?.let { replyToChoice.edit(ownReplyTo) },
                     )
                 },
             )
@@ -578,12 +589,14 @@ internal fun AddressEditPage(
         // Editable where the server says whether it is the account's (#931); shown only
         // elsewhere.
         if (address.bccInherited != null) {
-            BccChooser(
-                address = address,
-                choice = choice,
-                onChoice = { choice = it },
-                ownBcc = ownBcc,
-                onOwnBcc = { ownBcc = it },
+            ListChooser(
+                title = stringResource(R.string.addresses_bcc_choice),
+                accountList = address.bcc.takeIf { address.bccInherited == true },
+                choice = bccChoice,
+                onChoice = { bccChoice = it },
+                own = ownBcc,
+                onOwn = { ownBcc = it },
+                texts = BCC_TEXTS,
             )
         } else if (address.bcc.isNotEmpty()) {
             Fact(
@@ -595,6 +608,18 @@ internal fun AddressEditPage(
                 text = stringResource(R.string.addresses_bcc_on_web),
                 style = MaterialTheme.typography.bodySmall,
                 color = PlMailTheme.colors.inkMuted,
+            )
+        }
+
+        if (address.replyToInherited != null) {
+            ListChooser(
+                title = stringResource(R.string.addresses_reply_to_choice),
+                accountList = address.replyTo.takeIf { address.replyToInherited == true },
+                choice = replyToChoice,
+                onChoice = { replyToChoice = it },
+                own = ownReplyTo,
+                onOwn = { ownReplyTo = it },
+                texts = REPLY_TO_TEXTS,
             )
         }
     }
@@ -744,16 +769,59 @@ private fun SignatureEditor(state: RichTextState, modifier: Modifier = Modifier)
     }
 }
 
-/** Account's copy, the address's own, or none, each saying what it does. */
+/** What [ListChooser] says about each choice, and over the field for a list of its own. */
+private class ListTexts(
+    @StringRes val account: Int,
+    /** With the account's addresses in it, where it has some. */
+    @StringRes val accountTo: Int,
+    @StringRes val own: Int,
+    @StringRes val none: Int,
+    @StringRes val field: Int,
+    @StringRes val fieldHint: Int,
+)
+
+private val BCC_TEXTS =
+    ListTexts(
+        account = R.string.addresses_bcc_same_hint,
+        accountTo = R.string.addresses_bcc_same_hint_to,
+        own = R.string.addresses_bcc_own_explains,
+        none = R.string.addresses_bcc_none_explains,
+        field = R.string.addresses_bcc_own,
+        fieldHint = R.string.addresses_bcc_own_hint,
+    )
+
+private val REPLY_TO_TEXTS =
+    ListTexts(
+        account = R.string.addresses_reply_to_same_hint,
+        accountTo = R.string.addresses_reply_to_same_hint_to,
+        own = R.string.addresses_reply_to_own_explains,
+        none = R.string.addresses_reply_to_none_explains,
+        field = R.string.addresses_reply_to_own,
+        fieldHint = R.string.addresses_reply_to_own_hint,
+    )
+
+private fun ownList(inherited: Boolean?, list: List<String>): String =
+    if (inherited == false) list.joinToString(", ") else ""
+
+private fun ListChoice.edit(own: String): ListEdit =
+    ListEdit(
+        inherit = this == ListChoice.ACCOUNT,
+        own = if (this == ListChoice.OWN) addressList(own) else emptyList(),
+    )
+
+/** The account's list, the address's own, or none, each saying what it does. */
 @Composable
-private fun BccChooser(
-    address: SendingAddress,
-    choice: BccChoice,
-    onChoice: (BccChoice) -> Unit,
-    ownBcc: String,
-    onOwnBcc: (String) -> Unit,
+private fun ListChooser(
+    title: String,
+    /** The account's list where the address follows it; null where that is not known here. */
+    accountList: List<String>?,
+    choice: ListChoice,
+    onChoice: (ListChoice) -> Unit,
+    own: String,
+    onOwn: (String) -> Unit,
+    texts: ListTexts,
 ) {
-    Field(stringResource(R.string.addresses_bcc_choice)) { _ ->
+    Field(title) { _ ->
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier =
@@ -763,9 +831,9 @@ private fun BccChooser(
                         .selectableGroup()
             ) {
                 listOf(
-                        BccChoice.ACCOUNT to R.string.addresses_bcc_inherit,
-                        BccChoice.OWN to R.string.addresses_bcc_own_short,
-                        BccChoice.NONE to R.string.addresses_bcc_none,
+                        ListChoice.ACCOUNT to R.string.addresses_bcc_inherit,
+                        ListChoice.OWN to R.string.addresses_bcc_own_short,
+                        ListChoice.NONE to R.string.addresses_bcc_none,
                     )
                     .forEach { (option, label) ->
                         val isOn = option == choice
@@ -798,31 +866,26 @@ private fun BccChooser(
                     }
             }
 
-            val accountList = address.bcc.takeIf { address.bccInherited == true && it.isNotEmpty() }
             Text(
                 text =
                     when (choice) {
-                        BccChoice.ACCOUNT ->
-                            accountList?.let {
-                                stringResource(
-                                    R.string.addresses_bcc_same_hint_to,
-                                    it.joinToString(", "),
-                                )
-                            } ?: stringResource(R.string.addresses_bcc_same_hint)
-                        BccChoice.OWN -> stringResource(R.string.addresses_bcc_own_explains)
-                        BccChoice.NONE -> stringResource(R.string.addresses_bcc_none_explains)
+                        ListChoice.ACCOUNT ->
+                            if (accountList.isNullOrEmpty()) stringResource(texts.account)
+                            else stringResource(texts.accountTo, accountList.joinToString(", "))
+                        ListChoice.OWN -> stringResource(texts.own)
+                        ListChoice.NONE -> stringResource(texts.none)
                     },
                 style = MaterialTheme.typography.bodySmall,
                 color = PlMailTheme.colors.inkMuted,
                 modifier = Modifier.padding(horizontal = PlMailTheme.spacing.tiny),
             )
 
-            if (choice == BccChoice.OWN) {
+            if (choice == ListChoice.OWN) {
                 OutlinedTextField(
-                    value = ownBcc,
-                    onValueChange = onOwnBcc,
-                    label = { Text(stringResource(R.string.addresses_bcc_own)) },
-                    supportingText = { Text(stringResource(R.string.addresses_bcc_own_hint)) },
+                    value = own,
+                    onValueChange = onOwn,
+                    label = { Text(stringResource(texts.field)) },
+                    supportingText = { Text(stringResource(texts.fieldHint)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -940,8 +1003,8 @@ private val UNDERLINE =
         textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline
     )
 
-/** The addresses typed into the Bcc field, however they were separated, each once. */
-internal fun bccList(typed: String): List<String> =
+/** The addresses typed into a Bcc or Reply-To field, however they were separated, each once. */
+internal fun addressList(typed: String): List<String> =
     typed
         .split(',', ';', ' ', '\n')
         .map { it.trim().lowercase() }

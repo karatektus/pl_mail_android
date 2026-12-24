@@ -46,6 +46,8 @@ class AddressesScreenshotTest {
             mayDelete = false,
             bcc = listOf("archive@example.org"),
             bccInherited = true,
+            replyTo = listOf("team@example.org"),
+            replyToInherited = true,
         )
 
     private val alias =
@@ -57,6 +59,8 @@ class AddressesScreenshotTest {
             mayDelete = true,
             bcc = listOf("archive@example.org"),
             bccInherited = false,
+            replyTo = listOf("office@example.org"),
+            replyToInherited = false,
         )
 
     @Test fun list() = capture("addresses-list") { listPage() }
@@ -69,7 +73,7 @@ class AddressesScreenshotTest {
                 accountColor = color,
                 isSaving = false,
                 snackbars = SnackbarHostState(),
-                onSave = { _, _, _ -> },
+                onSave = { _, _, _, _ -> },
                 onRemove = {},
                 onBack = {},
             )
@@ -110,7 +114,7 @@ class AddressesScreenshotTest {
                         accountColor = color,
                         isSaving = false,
                         snackbars = SnackbarHostState(),
-                        onSave = { _, _, _ -> },
+                        onSave = { _, _, _, _ -> },
                         onRemove = {},
                         onBack = {},
                     )
@@ -122,10 +126,10 @@ class AddressesScreenshotTest {
 
     @Test
     fun `an address's Bcc is the account's, its own, or none`() {
-        assertEquals(BccChoice.ACCOUNT, BccChoice.of(own))
-        assertEquals(BccChoice.OWN, BccChoice.of(alias))
-        assertEquals(BccChoice.NONE, BccChoice.of(alias.copy(bcc = emptyList())))
-        assertEquals(BccChoice.ACCOUNT, BccChoice.of(alias.copy(bccInherited = null)))
+        assertEquals(ListChoice.ACCOUNT, ListChoice.of(true, own.bcc))
+        assertEquals(ListChoice.OWN, ListChoice.of(false, alias.bcc))
+        assertEquals(ListChoice.NONE, ListChoice.of(false, emptyList()))
+        assertEquals(ListChoice.ACCOUNT, ListChoice.of(null, alias.bcc))
     }
 
     @Composable

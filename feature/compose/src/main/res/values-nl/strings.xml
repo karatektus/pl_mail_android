@@ -14,6 +14,8 @@
     <string name="compose_cc">Cc</string>
     <string name="compose_bcc">Bcc</string>
     <string name="compose_show_copy_fields">Cc / Bcc</string>
+    <string name="compose_reply_to">Antwoordadres</string>
+    <string name="compose_show_reply_to">Instellen waar antwoorden heen gaan</string>
     <string name="compose_subject">Onderwerp</string>
     <string name="compose_summary_subject">Onderwerp:</string>
     <string name="compose_body_hint">Schrijf je bericht</string>

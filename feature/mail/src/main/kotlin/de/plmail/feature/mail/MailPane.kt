@@ -195,6 +195,29 @@ fun MailPane(
         }
     }
 
+    // Once the open conversation has left the list: the list, or the row the
+    // person asked for (#257) -- the one below for next, the one above for
+    // previous, and the list where there is none.
+    val autoAdvance by viewModel.autoAdvance.collectAsStateWithLifecycle()
+    val leaveConversation = {
+        val beside =
+            neighboursOf(
+                threads.itemSnapshotList,
+                selectedAccount.orEmpty(),
+                selectedThread.orEmpty(),
+            )
+        val at =
+            when (autoAdvance) {
+                AutoAdvance.LIST -> null
+                AutoAdvance.NEXT -> beside?.next
+                AutoAdvance.PREVIOUS -> beside?.previous
+            }
+        val row = at?.let { threads[it] }
+
+        if (row == null) closeReader()
+        else openRow(row, if (autoAdvance == AutoAdvance.NEXT) 1 else -1)
+    }
+
     LaunchedEffect(openList) {
         if (openList != null) {
             closeReader()
@@ -325,7 +348,7 @@ fun MailPane(
                                         // anything. Starring and labelling do not, and
                                         // closing on those would be a screen that vanishes
                                         // when somebody stars a message.
-                                        if (action.leavesTheList) closeReader()
+                                        if (action.leavesTheList) leaveConversation()
                                     },
                                     onLabel = {
                                         viewModel.openLabelSheet(
@@ -434,7 +457,7 @@ fun MailPane(
                         it.accountKey == selectedAccount && it.threadId == selectedThread
                     }
 
-                if (isOpen && action.leavesTheList) closeReader()
+                if (isOpen && action.leavesTheList) leaveConversation()
             },
             onDismiss = viewModel::closeMoveSheet,
         )
@@ -469,6 +492,17 @@ private const val ARRIVAL_MILLIS = 220
  * pretending to be a pager.
  */
 private const val ARRIVAL_SHIFT = 0.25f
+
+/** What opens once the open conversation has gone, by the server's name for each (#257). */
+enum class AutoAdvance(val wire: String) {
+    LIST("list"),
+    NEXT("next"),
+    PREVIOUS("previous");
+
+    companion object {
+        fun fromWire(wire: String?): AutoAdvance = entries.firstOrNull { it.wire == wire } ?: LIST
+    }
+}
 
 /** Whether an action takes the conversation out of the list it was opened from. */
 private val MailAction.leavesTheList: Boolean
