@@ -191,25 +191,18 @@ class WriteMethodsTest {
         )
     }
 
+    /**
+     * The server applies a mailbox move when it accepts the submission, so mail that was called
+     * back, or still waiting for its time, was listed as sent (#277).
+     */
     @Test
-    fun `sending references the submission by creation id with a hash`() {
+    fun `sending leaves the move to Sent to the server`() {
         val arguments =
             argumentsOf(
-                EmailSubmissionSet.send(
-                    accountId = account,
-                    emailId = EmailId("5"),
-                    identityId = IdentityId("1"),
-                    drafts = MailboxId("3"),
-                    sent = MailboxId("2"),
-                )
+                EmailSubmissionSet.send(account, EmailId("5"), IdentityId("1"), SendHold.For(10))
             )
 
-        val onSuccess = arguments["onSuccessUpdateEmail"]?.jsonObject
-
-        // '#s1' names the submission created in this same call. Without the
-        // hash it would name an existing object that does not exist.
-        assertEquals(setOf("#s1"), onSuccess?.keys)
-        assertEquals(JsonNull, onSuccess?.get("#s1")?.jsonObject?.get("mailboxIds/3"))
+        assertEquals(setOf("accountId", "create"), arguments.keys)
     }
 
     @Test
@@ -280,33 +273,6 @@ class WriteMethodsTest {
     }
 
     @Test
-    fun `a submission omits the mailbox move unless both bindings are known`() {
-        // A patch that removes Drafts without adding Sent leaves the message in
-        // no mailbox, which the server refuses -- from inside
-        // onSuccessUpdateEmail, after the send has already been queued. An
-        // account that has never sent anything has no Sent binding, so this is
-        // the ordinary case rather than an exotic one.
-        val onlyDrafts =
-            EmailSubmissionSet.send(account, EmailId("7"), IdentityId("1"), MailboxId("3"), null)
-
-        assertFalse(argumentsOf(onlyDrafts).containsKey("onSuccessUpdateEmail"))
-
-        val both =
-            EmailSubmissionSet.send(
-                account,
-                EmailId("7"),
-                IdentityId("1"),
-                MailboxId("3"),
-                MailboxId("5"),
-            )
-
-        val patch = argumentsOf(both)["onSuccessUpdateEmail"]!!.jsonObject["#s1"]!!.jsonObject
-
-        assertEquals(JsonNull, patch["mailboxIds/3"])
-        assertEquals(true, patch["mailboxIds/5"]?.jsonPrimitive?.content?.toBoolean())
-    }
-
-    @Test
     fun `a draft created in the same request is submitted by its creation id`() {
         // "#c1" names an Email/set creation id. A result reference to
         // /created/c1/id resolves to a bare string instead, and Email/get then
@@ -349,8 +315,6 @@ class WriteMethodsTest {
                 accountId = account,
                 emailId = EmailId("5"),
                 identityId = IdentityId("1"),
-                drafts = null,
-                sent = null,
                 hold = SendHold.Until("2026-08-07T06:00:00Z"),
             )
 
@@ -385,9 +349,7 @@ class WriteMethodsTest {
         // An envelope the server has to validate for nothing, on the ordinary
         // path taken by every message anybody sends.
         val create =
-            argumentsOf(
-                    EmailSubmissionSet.send(account, EmailId("5"), IdentityId("1"), null, null)
-                )["create"]!!
+            argumentsOf(EmailSubmissionSet.send(account, EmailId("5"), IdentityId("1")))["create"]!!
                 .jsonObject["s1"]!!
                 .jsonObject
 
