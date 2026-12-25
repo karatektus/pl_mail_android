@@ -4,6 +4,7 @@ import java.io.IOException
 import org.bouncycastle.openpgp.PGPException
 import org.bouncycastle.openpgp.api.OpenPGPKey
 import org.pgpainless.PGPainless
+import org.pgpainless.decryption_verification.ConsumerOptions
 import org.pgpainless.key.protection.SecretKeyRingProtector
 import org.pgpainless.util.Passphrase
 
@@ -92,6 +93,30 @@ object AddressKeys {
             key = key,
             token = Passphrase.fromPassword(token),
         )
+    }
+
+    /**
+     * The passphrase of a shared mailbox's key (#273), from the message it was handed over in:
+     * [wrapped] is encrypted to the member's [receivingKey].
+     */
+    fun handedOverToken(wrapped: String, receivingKey: UnlockedAddressKey): String {
+        val api = PGPainless.getInstance()
+
+        return try {
+            val options =
+                ConsumerOptions.get(api).addDecryptionKey(receivingKey.key, receivingKey.protector)
+            val stream =
+                api.processMessage().onInputStream(wrapped.byteInputStream()).withOptions(options)
+
+            stream.use { it.readBytes() }.toString(Charsets.UTF_8)
+        } catch (notOurs: PGPException) {
+            throw AddressKeyException("This copy is not for this receiving key.", notOurs)
+        } catch (unreadable: IOException) {
+            throw AddressKeyException("The copy could not be read.", unreadable)
+        } catch (other: RuntimeException) {
+            // PGPainless raises unchecked exceptions of its own for a message it cannot open.
+            throw AddressKeyException("The copy could not be opened.", other)
+        }
     }
 
     private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }

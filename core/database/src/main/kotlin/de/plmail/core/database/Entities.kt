@@ -31,6 +31,9 @@ import androidx.room.PrimaryKey
 object StoreKey {
     fun account(server: String, accountId: String): String = "$server/$accountId"
 
+    /** The JMAP account id back out of an [account] key. */
+    fun accountId(accountKey: String): String = accountKey.substringAfterLast('/')
+
     fun objectKey(accountKey: String, id: String): String = "$accountKey#$id"
 
     /**

@@ -176,6 +176,7 @@
     <string name="compose_crypto_partial">%1$s cannot be reached encrypted, so this message goes out unencrypted to everybody.</string>
     <string name="compose_crypto_partial_blocked">%1$s cannot be reached encrypted. Remove them, or switch encryption off for this message.</string>
     <string name="compose_crypto_missing">There is no key for %1$s. Remove them, or switch encryption off for this message.</string>
+    <string name="compose_crypto_no_mailbox_key">Nobody has handed you this shared mailbox\'s key yet, so nothing can be signed or encrypted from it. An administrator or the mailbox\'s owner can, on its Access page.</string>
     <string name="compose_crypto_no_own_key">You have no key for this From address, so nothing can be signed or encrypted from it.</string>
     <string name="compose_crypto_no_keys_here">Your keys are not on this device. Bring them here under Encryption in the menu, or switch encryption off for this message.</string>
     <string name="compose_crypto_keys_locked">Your keys are locked on this device. Confirm it is you, or switch encryption off for this message.</string>

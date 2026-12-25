@@ -119,6 +119,7 @@ internal fun EncryptionBlock.text(): String =
         is EncryptionBlock.Partial ->
             stringResource(R.string.compose_crypto_partial_blocked, addresses.joined())
         EncryptionBlock.NoOwnKey -> stringResource(R.string.compose_crypto_no_own_key)
+        EncryptionBlock.NoMailboxKey -> stringResource(R.string.compose_crypto_no_mailbox_key)
         EncryptionBlock.NoKeysHere -> stringResource(R.string.compose_crypto_no_keys_here)
         EncryptionBlock.KeysLocked -> stringResource(R.string.compose_crypto_keys_locked)
         EncryptionBlock.KeysLockedForSigning ->

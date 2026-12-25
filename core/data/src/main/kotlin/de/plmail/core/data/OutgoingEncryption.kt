@@ -60,20 +60,25 @@ constructor(
 
         // Without opening protected keys: nobody is asked to confirm it is them
         // for typing an address.
-        val fingerprints = encryption.signingFingerprints()
-        val certificates = encryption.signingCertificates()
-        if (fingerprints.isEmpty() && certificates.isEmpty()) return RecipientKeys.Unavailable
+        val signers = encryption.signers()
+        // A shared mailbox whose key was not handed over is worth saying (#273), to somebody who
+        // has keys here at all.
+        val mayBeWaiting =
+            AccountId(accountId) in client.session().accountsWithOwnKey && encryption.hasKeysHere()
+        if (signers.isEmpty && !mayBeWaiting) return RecipientKeys.Unavailable
 
         val answer = lookup(client, AccountId(accountId), from, addresses, lookUp)
-        val signer = answer.sender?.fingerprint
-        val certificate = answer.sender?.smime
+        val sender = answer.sender
+        val certificate = sender?.smime
 
         return RecipientKeys.Known(
-            ownKey = signer != null && fingerprints.any { it.equals(signer, ignoreCase = true) },
+            ownKey = signers.holds(sender),
+            isWaitingForKey =
+                sender?.mailbox != null && sender.fingerprint != null && !signers.holds(sender),
             byAddress = answer.recipients.associateBy { it.email.lowercase() },
             ownCertificate =
                 certificate != null &&
-                    certificates.any { it.equals(certificate, ignoreCase = true) },
+                    signers.certificates.any { it.equals(certificate, ignoreCase = true) },
         )
     }
 
@@ -183,17 +188,25 @@ constructor(
         }
     }
 
-    /** The opened key the server names for the From address. */
+    /**
+     * The opened key the server names for the From address: the person's, or their copy of the
+     * shared mailbox's (#273), which signs for the mailbox and nothing else does.
+     */
     private suspend fun signingKey(answer: ContactKeyLookupResult): UnlockedAddressKey {
         val keys =
             try {
-                encryption.unlockedAddressKeys(interactive = true)
+                encryption.unlockedKeys(interactive = true)
             } catch (_: KeysLocked) {
                 throw EncryptionRefused.Locked
             }
+        val mailbox = answer.sender?.mailbox?.toString()
+        val candidates =
+            if (mailbox == null) keys.addressKeys
+            else keys.mailboxKeys.filter { it.accountId == mailbox && it.isActive }.map { it.key }
 
-        return keys.firstOrNull { it.fingerprint.equals(answer.sender?.fingerprint, true) }
-            ?: throw EncryptionRefused.NoOwnKey
+        return candidates.firstOrNull { it.fingerprint.equals(answer.sender?.fingerprint, true) }
+            ?: throw if (mailbox == null) EncryptionRefused.NoOwnKey
+            else EncryptionRefused.NoMailboxKey
     }
 
     /** The opened certificate the server names for the From address. */
@@ -376,6 +389,12 @@ sealed class EncryptionRefused(message: String) : IllegalStateException(message)
             "You have no key for this From address, so nothing can be signed or encrypted from it."
         )
 
+    object NoMailboxKey :
+        EncryptionRefused(
+            "Nobody has handed you this shared mailbox's key yet, so nothing can be signed or " +
+                "encrypted from it."
+        )
+
     object NoOwnCertificate :
         EncryptionRefused(
             "You have no S/MIME certificate for this From address, so this message cannot be " +
@@ -417,6 +436,11 @@ sealed interface RecipientKeys {
         val byAddress: Map<String, RecipientKey>,
         /** Whether the From address has an S/MIME certificate this device opens (#47). */
         val ownCertificate: Boolean = false,
+        /**
+         * Whether the From address signs with a shared mailbox's key that nobody has handed this
+         * person yet (#273). [ownKey] is then false.
+         */
+        val isWaitingForKey: Boolean = false,
     ) : RecipientKeys
 }
 
@@ -461,6 +485,9 @@ sealed interface EncryptionBlock {
 
     /** Encryption or signing is on, and the From address has no key this device opens. */
     data object NoOwnKey : EncryptionBlock
+
+    /** The From address is a shared mailbox's, and its key was not handed over yet (#273). */
+    data object NoMailboxKey : EncryptionBlock
 
     /** Encryption is on, and this device holds no keys. */
     data object NoKeysHere : EncryptionBlock
@@ -523,12 +550,16 @@ fun plan(
     val smimeMissing = answers.filter { it.smime == null }.map { it.email }
     val hasBcc = bcc.any { it.isNotBlank() }
 
+    // A shared mailbox's key that was not handed over yet decides as if it were here, and is said
+    // below: the message would be encrypted, and must not go out readable for want of it (#273).
+    val mayHaveKey = known.ownKey || known.isWaitingForKey
+
     // OpenPGP whenever everyone has a key; S/MIME when everyone has a
     // certificate, the sender has one too and nobody is in Bcc (S/MIME names
     // every recipient in the envelope).
     val scheme =
         when {
-            wanted.isNotEmpty() && pgpMissing.isEmpty() && known.ownKey -> EncryptionScheme.PGP
+            wanted.isNotEmpty() && pgpMissing.isEmpty() && mayHaveKey -> EncryptionScheme.PGP
             known.ownCertificate && !hasBcc && wanted.isNotEmpty() && smimeMissing.isEmpty() ->
                 EncryptionScheme.SMIME
             else -> null
@@ -556,7 +587,7 @@ fun plan(
                     blocked =
                         when {
                             scheme != null -> null
-                            !canSign -> EncryptionBlock.NoOwnKey
+                            !canSign && !mayHaveKey -> EncryptionBlock.NoOwnKey
                             wanted.isNotEmpty() && pgpMissing.isEmpty() -> EncryptionBlock.NoOwnKey
                             missing.isNotEmpty() -> EncryptionBlock.Missing(missing)
                             else -> null
@@ -565,7 +596,8 @@ fun plan(
             EncryptionMode.AUTO -> {
                 val encrypt = scheme != null && !pending && answers.none { it.refusesEncryption }
                 val partial =
-                    if (!encrypt && canSign && missing.isNotEmpty() && reachable) missing
+                    if (!encrypt && (canSign || mayHaveKey) && missing.isNotEmpty() && reachable)
+                        missing
                     else emptyList()
 
                 EncryptionPlan(
@@ -583,7 +615,14 @@ fun plan(
             }
         }
 
-    if (plan.encrypt) return plan.copy(sign = true, canSign = canSign)
+    if (plan.encrypt) {
+        val lacksKey = known.isWaitingForKey && plan.scheme == EncryptionScheme.PGP
+        return plan.copy(
+            sign = true,
+            canSign = canSign,
+            blocked = plan.blocked ?: EncryptionBlock.NoMailboxKey.takeIf { lacksKey },
+        )
+    }
 
     val sign =
         when (signing) {
@@ -603,6 +642,12 @@ fun plan(
             if (known.ownCertificate && (!othersUsePgp || !known.ownKey)) EncryptionScheme.SMIME
             else EncryptionScheme.PGP,
         // Asked for by hand, and nothing to do it with: said, not left out.
-        blocked = plan.blocked ?: EncryptionBlock.NoOwnKey.takeIf { sign && !canSign },
+        blocked =
+            plan.blocked
+                ?: when {
+                    !sign || canSign -> null
+                    known.isWaitingForKey -> EncryptionBlock.NoMailboxKey
+                    else -> EncryptionBlock.NoOwnKey
+                },
     )
 }

@@ -123,13 +123,32 @@ class KeyringMethodsTest {
         assertFalse(keyring.isSetUp)
     }
 
+    /**
+     * Null is a shared mailbox whose mail is encrypted to its owner's key, as every one once was.
+     */
+    @Test
+    fun `only a mailbox with a key of its own is listed as one`() {
+        fun accounts(mailboxKey: String) =
+            session(KEYS, keepsDecryptedMail = true, mailboxKey = mailboxKey).accountsWithOwnKey
+
+        assertEquals(setOf(AccountId("a1")), accounts("""{"fingerprint":"f","held":false}"""))
+        assertEquals(emptySet(), accounts("null"))
+        assertEquals(emptySet(), session(KEYS).accountsWithOwnKey)
+    }
+
     private fun decode(text: String): KeyringGetResult =
         KeyringGet().decode(json, json.parseToJsonElement(text).jsonObject)
 
-    private fun session(capability: String?, keepsDecryptedMail: Boolean? = null): Session {
+    private fun session(
+        capability: String?,
+        keepsDecryptedMail: Boolean? = null,
+        mailboxKey: String = "null",
+    ): Session {
         val accountKeys =
             keepsDecryptedMail
-                ?.let { """, "${Capability.KEYS}": {"keepsDecryptedMail": $it}""" }
+                ?.let {
+                    """, "${Capability.KEYS}": {"keepsDecryptedMail": $it, "mailboxKey": $mailboxKey}"""
+                }
                 .orEmpty()
         val top = capability?.let { """, "${Capability.KEYS}": $it""" }.orEmpty()
 

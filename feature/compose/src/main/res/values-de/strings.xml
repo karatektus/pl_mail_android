@@ -109,6 +109,7 @@
     <string name="compose_crypto_partial">%1$s ist nicht verschlüsselt erreichbar, deshalb geht diese Nachricht unverschlüsselt an alle.</string>
     <string name="compose_crypto_partial_blocked">%1$s ist nicht verschlüsselt erreichbar. Entferne die Adresse oder schalte die Verschlüsselung für diese Nachricht aus.</string>
     <string name="compose_crypto_missing">Für %1$s gibt es keinen Schlüssel. Entferne die Adresse oder schalte die Verschlüsselung für diese Nachricht aus.</string>
+    <string name="compose_crypto_no_mailbox_key">Den Schlüssel dieses geteilten Postfachs hat dir noch niemand übergeben, also lässt sich von ihm aus nichts signieren oder verschlüsseln. Das kann die Administration oder die Person, der es gehört, auf seiner Seite Zugriff.</string>
     <string name="compose_crypto_no_own_key">Für diese Absenderadresse hast du keinen Schlüssel, also lässt sich von ihr aus nichts signieren oder verschlüsseln.</string>
     <string name="compose_crypto_no_keys_here">Deine Schlüssel sind nicht auf diesem Gerät. Hol sie im Menü unter Verschlüsselung hierher oder schalte die Verschlüsselung für diese Nachricht aus.</string>
     <string name="compose_crypto_keys_locked">Deine Schlüssel sind auf diesem Gerät gesperrt. Bestätige, dass du es bist, oder schalte die Verschlüsselung für diese Nachricht aus.</string>

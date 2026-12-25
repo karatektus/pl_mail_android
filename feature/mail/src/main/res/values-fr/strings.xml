@@ -239,6 +239,7 @@
     <string name="crypto_smime_unsupported">Ce message est chiffré avec un algorithme que plMail ne sait pas ouvrir.</string>
     <string name="crypto_no_keys">Vos clés ne sont pas sur cet appareil. Importez-les depuis Chiffrement dans le menu, puis réessayez.</string>
     <string name="crypto_not_for_these_keys">Ce message a été chiffré pour une clé que vous n’avez pas ici.</string>
+    <string name="crypto_waiting_for_key">Personne ne vous a encore remis la clé de cette boîte partagée. Un administrateur ou le propriétaire de la boîte peut le faire depuis sa page Accès.</string>
     <string name="crypto_no_source">L’original de ce message n’est pas disponible, il ne peut donc pas être déchiffré.</string>
     <string name="crypto_unreachable">Impossible de joindre votre serveur pour déchiffrer ce message.</string>
     <string name="crypto_failed">Ce message n’a pas pu être déchiffré.</string>

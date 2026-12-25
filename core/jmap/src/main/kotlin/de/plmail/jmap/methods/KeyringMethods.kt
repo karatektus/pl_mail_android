@@ -61,6 +61,10 @@ data class Keyring(
     val addressKeys: List<AddressKeyEntry> = emptyList(),
     /** The person's own S/MIME certificates (#47), newest expiry first. */
     val smimeCertificates: List<SmimeCertificateEntry> = emptyList(),
+    /** What copies of shared mailboxes' keys are encrypted to (#273). */
+    val receivingKeys: List<ReceivingKeyEntry> = emptyList(),
+    /** The person's copies of shared mailboxes' keys (#273). */
+    val mailboxKeys: List<MailboxKeyEntry> = emptyList(),
 ) {
     /**
      * Whether there is a keyring to open.
@@ -107,6 +111,35 @@ data class AddressKeyEntry(
     /** `active`, `obsolete` or `compromised`. Only an active key signs; any of them decrypts. */
     val status: String = "",
     val addresses: List<KeyAddress> = emptyList(),
+) {
+    val isActive: Boolean
+        get() = status == "active"
+}
+
+/** A key of the person's own that is only for receiving shared mailboxes' keys (#273). */
+@Serializable
+data class ReceivingKeyEntry(
+    val id: Long,
+    val userKeyId: Long,
+    /** Armored and protected with the token, as an address key is. */
+    val privateKey: String = "",
+    val token: String = "",
+)
+
+/**
+ * The person's copy of a shared mailbox's key (#273). Handed over by an administrator's or the
+ * owner's browser; made, renewed and taken away on the web only.
+ */
+@Serializable
+data class MailboxKeyEntry(
+    val id: Long,
+    val accountId: Long,
+    val fingerprint: String = "",
+    val privateKey: String = "",
+    val status: String = "",
+    val receivingKeyId: Long = 0,
+    /** An OpenPGP message to receiving key [receivingKeyId]: the passphrase of [privateKey]. */
+    val wrapped: String = "",
 ) {
     val isActive: Boolean
         get() = status == "active"

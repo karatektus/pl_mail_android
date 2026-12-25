@@ -75,7 +75,8 @@ constructor(
                 // the run, and since the order never changes, every account
                 // after it never got a turn. Anything else still ends the run.
                 try {
-                    keepFor(client, account, keys, capability.maxDecryptedMailSize)
+                    val own = encryption.unlockedKeysFor(account.value)
+                    keepFor(client, account, own, capability.maxDecryptedMailSize)
                 } catch (_: JmapError.MethodFailed) {
                     0
                 }
