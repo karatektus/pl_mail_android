@@ -9,6 +9,7 @@ import de.plmail.core.data.RecipientKeys
 import de.plmail.core.data.ScheduledSend
 import de.plmail.core.data.SendIdentity
 import de.plmail.core.data.plan
+import de.plmail.core.datastore.EncryptionRules
 import de.plmail.jmap.mail.DraftComposer
 import de.plmail.jmap.mail.Email
 import de.plmail.jmap.mail.EmailAddress
@@ -87,6 +88,10 @@ data class ComposeUiState(
      */
     val encryptionMode: EncryptionMode = EncryptionMode.AUTO,
     val recipientKeys: RecipientKeys? = null,
+    /** The person's choice whether this one message is signed (#274), beside [encryptionMode]. */
+    val signingMode: EncryptionMode = EncryptionMode.AUTO,
+    /** Their settings for all mail, as last read from the server. */
+    val encryptionRules: EncryptionRules = EncryptionRules(),
     /** Whether the panel of per-recipient encryption defaults under the lock is open (#109). */
     val isPolicyPanelOpen: Boolean = false,
     /**
@@ -149,7 +154,13 @@ data class ComposeUiState(
                 (draft.to + draft.cc + draft.bcc).mapNotNull { it.email },
                 recipientKeys,
                 bcc = draft.bcc.mapNotNull { it.email },
+                signing = signingMode,
+                rules = encryptionRules,
             )
+
+    /** Whether Sign is in the menu. Kept there while it is on, or it could not be taken back. */
+    val offersSigning: Boolean
+        get() = encryption.available && (encryption.canSign || signingMode == EncryptionMode.ON)
 
     /**
      * The recipients whose encryption default can be set from the lock's panel (#109): those with a

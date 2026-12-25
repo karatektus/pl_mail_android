@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
+import de.plmail.core.data.EncryptionPlan
 import de.plmail.core.designsystem.PlMailTheme
 import de.plmail.core.designsystem.PlMailThemeChoice
 import org.junit.Rule
@@ -46,6 +47,8 @@ class OverflowMenuScreenshotTest {
                         OverflowMenuItems(
                             canSchedule = true,
                             hasTemplates = true,
+                            signing = EncryptionPlan(available = true, sign = true),
+                            onToggleSigning = {},
                             onTemplates = {},
                             onSendLater = {},
                             onDiscard = {},

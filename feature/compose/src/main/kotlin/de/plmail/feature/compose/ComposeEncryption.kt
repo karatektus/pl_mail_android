@@ -121,6 +121,8 @@ internal fun EncryptionBlock.text(): String =
         EncryptionBlock.NoOwnKey -> stringResource(R.string.compose_crypto_no_own_key)
         EncryptionBlock.NoKeysHere -> stringResource(R.string.compose_crypto_no_keys_here)
         EncryptionBlock.KeysLocked -> stringResource(R.string.compose_crypto_keys_locked)
+        EncryptionBlock.KeysLockedForSigning ->
+            stringResource(R.string.compose_crypto_keys_locked_signing)
     }
 
 private fun List<String>.joined(): String = joinToString(", ")
@@ -158,7 +160,7 @@ internal fun RecipientLockIcon(lock: RecipientLock) {
  * on — On, Off or Auto, as the web's panel offers it. A change is saved at once and the message
  * follows it; tapping anywhere else closes the panel, and nothing has to be confirmed.
  *
- * Encryption only: signing stays a choice for each message.
+ * Encryption only: signing stays a choice for each message, in the menu beside the lock.
  */
 @Composable
 internal fun RecipientPolicyPanel(

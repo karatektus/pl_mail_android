@@ -76,6 +76,7 @@
         <item quantity="other">외 %1$d개 대기 중</item>
     </plurals>
     <string name="compose_encrypt">메일 암호화</string>
+    <string name="compose_sign">메일 서명</string>
     <string name="compose_crypto_on">암호화됨</string>
     <string name="compose_crypto_off">암호화되지 않음</string>
     <string name="compose_crypto_encrypted_hint">이 메일은 종단간 암호화됩니다. 나와 받는 사람만 읽을 수 있습니다.</string>
@@ -88,6 +89,7 @@
     <string name="compose_crypto_no_own_key">이 발신 주소의 키가 없어 서명하거나 암호화할 수 없습니다.</string>
     <string name="compose_crypto_no_keys_here">이 기기에 키가 없습니다. 메뉴의 암호화에서 키를 가져오거나 이 메일의 암호화를 끄세요.</string>
     <string name="compose_crypto_keys_locked">이 기기의 키가 잠겨 있습니다. 본인 확인을 하거나 이 메일의 암호화를 끄세요.</string>
+    <string name="compose_crypto_keys_locked_signing">이 기기의 키가 잠겨 있습니다. 본인 확인을 하거나 이 메일의 서명을 끄세요.</string>
     <string name="compose_crypto_unchecked">받는 사람의 키를 확인하지 못해 메일을 보내지 않았습니다. 다시 시도하세요.</string>
     <string name="compose_crypto_original_not_decrypted">암호화된 메일을 여기에서 복호화할 수 없어 인용하지 않았습니다.</string>
     <string name="compose_crypto_sealed_on_web">브라우저에서 암호화한 초안입니다. 키가 열려 있는 브라우저에서만 읽을 수 있습니다.</string>

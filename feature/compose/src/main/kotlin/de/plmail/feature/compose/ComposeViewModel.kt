@@ -955,6 +955,17 @@ constructor(
         )
     }
 
+    /**
+     * Sign in the menu (#274): the opposite of what would happen now. An encrypted message is
+     * signed in any case, so there this only decides what happens if it ends up unencrypted.
+     */
+    fun toggleSigning() = _state.update { state ->
+        state.copy(
+            signingMode = if (state.encryption.sign) EncryptionMode.OFF else EncryptionMode.ON,
+            isSaved = false,
+        )
+    }
+
     fun closePolicyPanel() = _state.update { it.copy(isPolicyPanelOpen = false) }
 
     /**
@@ -1092,10 +1103,11 @@ constructor(
 
                 // Protected keys are opened here, where the person can be asked,
                 // and not in the queue, which runs after the screen has gone.
-                if (plan.encrypt && !compose.openSigningKeys()) {
-                    _state.update {
-                        it.copy(error = ComposeError.EncryptionBlocked(EncryptionBlock.KeysLocked))
-                    }
+                if (plan.sign && !compose.openSigningKeys()) {
+                    val block =
+                        if (plan.encrypt) EncryptionBlock.KeysLocked
+                        else EncryptionBlock.KeysLockedForSigning
+                    _state.update { it.copy(error = ComposeError.EncryptionBlocked(block)) }
                     return@launch
                 }
 
@@ -1122,6 +1134,9 @@ constructor(
      * keys, answered that once already.
      */
     private suspend fun decide(): EncryptionPlan? {
+        val rules = compose.encryptionRules()
+        _state.update { it.copy(encryptionRules = rules) }
+
         val state = _state.value
         if (state.recipientKeys == RecipientKeys.Unavailable) return state.encryption
 
@@ -1233,7 +1248,9 @@ constructor(
                 if (plan != null && worthSaving && (!plan.encrypt || compose.openSigningKeys())) {
                     current.draft
                         .outgoing(current.signatureHtml, current.quotedHtml)
-                        .sealedFor(plan, current.identity)
+                        // Signed when it is sent, not while it is a draft: a signature over a
+                        // text that is still being written says nothing.
+                        .sealedFor(plan.copy(sign = plan.encrypt), current.identity)
                         ?.let { runCatching { compose.save(it) } }
                 }
             }
@@ -1587,6 +1604,11 @@ constructor(
                 encryptionMode =
                     if (encryption == ReopenedEncryption.OPENED) EncryptionMode.ON
                     else it.encryptionMode,
+                // Only a send that was taken back leaves a signed draft (#274), and it is
+                // signed again: going out unsigned now would be a change nobody made.
+                signingMode =
+                    if (encryption == ReopenedEncryption.SIGNED) EncryptionMode.ON
+                    else it.signingMode,
                 isUnopenable = unopenable,
                 error =
                     when (encryption) {
@@ -1727,6 +1749,9 @@ constructor(
      */
     private fun watchRecipientKeys() {
         keyWatch = viewModelScope.launch {
+            val rules = compose.encryptionRules()
+            _state.update { it.copy(encryptionRules = rules) }
+
             _state
                 .map { state ->
                     Triple(
@@ -1780,9 +1805,9 @@ constructor(
  */
 internal fun ComposeDraft.sealedFor(plan: EncryptionPlan, identity: SendIdentity?): ComposeDraft? =
     when {
-        !plan.encrypt -> copy(sealAs = null)
+        !plan.sign -> copy(sealAs = null)
         identity == null -> null
-        else -> copy(sealAs = SealAs(identity.email, identity.name, plan.scheme))
+        else -> copy(sealAs = SealAs(identity.email, identity.name, plan.scheme, plan.encrypt))
     }
 
 /**

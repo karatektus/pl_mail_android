@@ -39,6 +39,19 @@ data class ServerPreferences(
     /** The drawer's folders kept behind "More", by the server's name for each. */
     val foldersBehindMore: Set<String> = emptySet(),
     val list: ServerListLook = ServerListLook(),
+    val encryption: EncryptionRules = EncryptionRules(),
+)
+
+/**
+ * How the person wants mail encrypted and signed (#274). The server applies these to mail it
+ * builds; mail built on this phone has to follow them here. The defaults are the server's.
+ */
+@Serializable
+data class EncryptionRules(
+    val protectSubject: Boolean = true,
+    val attachPublicKey: Boolean = false,
+    val signPlainMail: Boolean = false,
+    val blockPartialEncryption: Boolean = false,
 )
 
 /** `messageList` in the server's words; a null is a word it did not send. */

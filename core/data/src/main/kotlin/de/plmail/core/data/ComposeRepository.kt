@@ -10,6 +10,7 @@ import de.plmail.core.database.IdentityEntity
 import de.plmail.core.database.PlMailDatabase
 import de.plmail.core.database.StoreKey
 import de.plmail.core.datastore.CredentialStore
+import de.plmail.core.datastore.EncryptionRules
 import de.plmail.crypto.EncryptedMessages
 import de.plmail.crypto.OpenedPart
 import de.plmail.crypto.OutgoingFile
@@ -234,7 +235,12 @@ constructor(
         if (email.sealedDraft) {
             return ReopenedDraft(plain, sender, ReopenedEncryption.SEALED_ON_WEB)
         }
-        if (!email.needsDecryption) return ReopenedDraft(plain, sender)
+        // Signed (#274) and readable, but still a message built and imported whole: the server
+        // sends that one, whatever is patched into the draft. So it is replaced, not patched.
+        if (!email.needsDecryption) {
+            return if (email.cryptoType == null) ReopenedDraft(plain, sender)
+            else ReopenedDraft(plain.copy(savedSealed = true), sender, ReopenedEncryption.SIGNED)
+        }
 
         // An encrypted draft this device (or another) imported: the text is
         // in the ciphertext, encrypted to the person's own key among others.
@@ -281,6 +287,9 @@ constructor(
     /** See [OutgoingEncryption.setPolicy]. */
     suspend fun setRecipientPolicy(email: String, encrypt: String): String =
         sealing.setPolicy(email, encrypt)
+
+    /** How the person wants mail encrypted and signed, as last read from the server (#274). */
+    suspend fun encryptionRules(): EncryptionRules = serverPreferences.current().encryption
 
     /** See [OutgoingEncryption.openKeys]. */
     suspend fun openSigningKeys(): Boolean = sealing.openKeys()
@@ -513,8 +522,8 @@ constructor(
     }
 
     /**
-     * Saves an end-to-end encrypted draft (#9, phase 4): the whole message built and encrypted
-     * here, uploaded, and imported into Drafts.
+     * Saves an end-to-end encrypted draft (#9, phase 4), or a signed message about to be sent
+     * (#274): the whole message built here, uploaded, and imported into Drafts.
      *
      * The server cannot patch what it cannot read, so there is no update: each save is a new import
      * and the draft it replaces goes to Trash. That is also why the composer saves an encrypted
@@ -557,7 +566,7 @@ constructor(
                 )
             }
 
-        val sealed = sealing.seal(client, accountId, draft, from, files)
+        val sealed = sealing.seal(client, accountId, draft, from, files, encryptionRules())
         val blob = client.upload(sealed.raw, MESSAGE_TYPE, accountId)
 
         val request = RequestBuilder(listOf(Capability.CORE, Capability.MAIL, Capability.KEYS))
@@ -584,7 +593,11 @@ constructor(
         result.notCreated[CREATION_ID]?.let { failure ->
             // `forbidden` names `fingerprints`: a recipient's current key is not
             // among them, which after the lookup a moment ago means it changed.
-            if (failure.type == "forbidden") throw EncryptionRefused.KeysChanged
+            // A signed one names none: there it is the sender's own key or certificate.
+            if (failure.type == "forbidden") {
+                throw if (from.encrypt) EncryptionRefused.KeysChanged
+                else EncryptionRefused.SignerRefused
+            }
 
             error(
                 failure.description ?: failure.type.ifBlank { "The server refused to save this." }
@@ -1316,12 +1329,15 @@ data class ReopenedDraft(
     val encryption: ReopenedEncryption = ReopenedEncryption.NONE,
 )
 
-/** What a reopened draft's end-to-end encryption means for the composer (#9). */
+/** What a reopened draft's encryption or signature means for the composer (#9). */
 enum class ReopenedEncryption {
     NONE,
 
     /** An encrypted draft, decrypted here; it stays encrypted. */
     OPENED,
+
+    /** A signed message whose sending was taken back (#274); it is signed again. */
+    SIGNED,
 
     /** An encrypted draft this device cannot open: its keys are not here. */
     UNREADABLE,

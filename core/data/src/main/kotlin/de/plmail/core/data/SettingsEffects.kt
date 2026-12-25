@@ -90,6 +90,10 @@ constructor(
                     "messageList.messageCount",
                     "messageList.replied",
                     "messageList.star",
+                    "protectSubject",
+                    "attachPublicKey",
+                    "signPlainMail",
+                    "blockPartialEncryption",
                 )
 
         /** Answers the Session carries, which decide how lists are paged and drawn. */

@@ -22,6 +22,7 @@ import de.plmail.jmap.client.ServerAddress
 import de.plmail.jmap.client.StreamingTransport
 import de.plmail.jmap.testing.RecordingTransport
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -259,6 +260,34 @@ class ComposeRepositoryTest {
         assertEquals("yo@shop.test", sender.email)
         assertEquals("<p>Shop</p>", sender.htmlSignature)
     }
+
+    @Test
+    fun `a signed message taken back is replaced and signed again, a plain draft is neither`() =
+        runTest {
+            // The server sends the message that was imported, whatever is
+            // patched into the draft: patched, the old text would go out.
+            seedAccounts(single = true)
+            seedIdentities(MULTI_ALIAS)
+            suspend fun reopen(cryptoType: String?) =
+                assertNotNull(
+                    repository(
+                            draftFrom(
+                                "Rechnungen",
+                                "rechnung@example.test",
+                                cryptoType = cryptoType,
+                            )
+                        )
+                        .reopen(testAccountKey, "42")
+                )
+
+            val signed = reopen("pgp_signed")
+            assertEquals(ReopenedEncryption.SIGNED, signed.encryption)
+            assertTrue(signed.draft.savedSealed)
+
+            val plain = reopen(null)
+            assertEquals(ReopenedEncryption.NONE, plain.encryption)
+            assertFalse(plain.draft.savedSealed)
+        }
 
     @Test
     fun `a draft the server answers with a listed identity needs no extra row`() = runTest {
@@ -1025,26 +1054,31 @@ class ComposeRepositoryTest {
     }
 
     /** A transport whose `Email/get` answers one draft, written from [email]. */
-    private fun draftFrom(name: String, email: String, replyFrom: String = "null"): JmapTransport =
-        RecordingTransport { request ->
-            val body =
-                if (request.url.contains("well-known")) TEST_SESSION
-                else
-                    """
+    private fun draftFrom(
+        name: String,
+        email: String,
+        replyFrom: String = "null",
+        cryptoType: String? = null,
+    ): JmapTransport = RecordingTransport { request ->
+        val body =
+            if (request.url.contains("well-known")) TEST_SESSION
+            else
+                """
                     {"methodResponses":[["Email/get",{"accountId":"$TEST_ACCOUNT_ID",
                      "state":"s1","list":[{"id":"42","threadId":"7","subject":"Draft",
                      "from":[{"name":"$name","email":"$email"}],
                      "to":[{"name":null,"email":"someone@example.test"}],
                      "mailboxIds":{"3":true},"keywords":{"${'$'}draft":true},
-                     "attachments":[],"replyFrom":$replyFrom}],"notFound":[]},"c0"]]}
+                     "attachments":[],"cryptoType":${cryptoType?.let { "\"$it\"" }},
+                     "replyFrom":$replyFrom}],"notFound":[]},"c0"]]}
                     """
 
-            HttpResponse(
-                status = 200,
-                headers = mapOf("Content-Type" to "application/json"),
-                body = body.encodeToByteArray(),
-            )
-        }
+        HttpResponse(
+            status = 200,
+            headers = mapOf("Content-Type" to "application/json"),
+            body = body.encodeToByteArray(),
+        )
+    }
 
     private companion object {
         const val SECOND_ACCOUNT_ID = "2"

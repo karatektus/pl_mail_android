@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.automirrored.outlined.Article
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FormatBold
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.filled.FormatUnderlined
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
@@ -67,6 +69,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -82,6 +89,7 @@ import com.mohamedrejeb.richeditor.model.rememberRichTextState
 import com.mohamedrejeb.richeditor.ui.material3.RichTextEditor
 import com.mohamedrejeb.richeditor.ui.material3.RichTextEditorDefaults
 import de.plmail.core.data.DraftImageUri
+import de.plmail.core.data.EncryptionPlan
 import de.plmail.core.data.ImageScaler
 import de.plmail.core.data.ImageSize
 import de.plmail.core.data.StagedAttachment
@@ -378,6 +386,8 @@ fun ComposeScreen(
                         OverflowMenu(
                             canSchedule = state.canScheduleSend,
                             hasTemplates = state.hasTemplates,
+                            signing = state.encryption.takeIf { state.offersSigning },
+                            onToggleSigning = viewModel::toggleSigning,
                             onTemplates = viewModel::openTemplates,
                             onSendLater = { isChoosingWhen = true },
                             onDiscard = { viewModel.discard(onClose) },
@@ -812,6 +822,8 @@ private fun SaveState(isSaved: Boolean, hasId: Boolean) {
 private fun OverflowMenu(
     canSchedule: Boolean,
     hasTemplates: Boolean,
+    signing: EncryptionPlan?,
+    onToggleSigning: () -> Unit,
     onTemplates: () -> Unit,
     onSendLater: () -> Unit,
     onDiscard: () -> Unit,
@@ -829,6 +841,8 @@ private fun OverflowMenu(
         OverflowMenuItems(
             canSchedule = canSchedule,
             hasTemplates = hasTemplates,
+            signing = signing,
+            onToggleSigning = onToggleSigning,
             onTemplates = onTemplates,
             onSendLater = onSendLater,
             onDiscard = onDiscard,
@@ -848,6 +862,8 @@ private fun OverflowMenu(
 internal fun ColumnScope.OverflowMenuItems(
     canSchedule: Boolean,
     hasTemplates: Boolean,
+    signing: EncryptionPlan?,
+    onToggleSigning: () -> Unit,
     onTemplates: () -> Unit,
     onSendLater: () -> Unit,
     onDiscard: () -> Unit,
@@ -875,7 +891,28 @@ internal fun ColumnScope.OverflowMenuItems(
         )
     }
 
-    if (hasTemplates || canSchedule) {
+    if (signing != null) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.compose_sign)) },
+            leadingIcon = { Icon(Icons.Outlined.Draw, contentDescription = null) },
+            trailingIcon = {
+                if (signing.sign) Icon(Icons.Filled.Check, contentDescription = null)
+            },
+            // Encrypted mail is signed inside, always.
+            enabled = !signing.encrypt,
+            onClick = {
+                onClose()
+                onToggleSigning()
+            },
+            modifier =
+                Modifier.semantics {
+                    role = Role.Checkbox
+                    toggleableState = ToggleableState(signing.sign)
+                },
+        )
+    }
+
+    if (hasTemplates || canSchedule || signing != null) {
         HorizontalDivider(modifier = Modifier.padding(vertical = PlMailTheme.spacing.tiny))
     }
 
