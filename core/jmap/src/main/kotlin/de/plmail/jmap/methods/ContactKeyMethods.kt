@@ -136,6 +136,9 @@ data class RecipientKey(
 
     val refusesEncryption: Boolean
         get() = encrypt == "never"
+
+    val wantsSignature: Boolean
+        get() = sign == "always"
 }
 
 @Serializable

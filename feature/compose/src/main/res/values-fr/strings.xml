@@ -80,6 +80,7 @@
         <item quantity="other">et %1$d autres en attente</item>
     </plurals>
     <string name="compose_encrypt">Chiffrer le message</string>
+    <string name="compose_sign">Signer le message</string>
     <string name="compose_crypto_on">Chiffré</string>
     <string name="compose_crypto_off">Non chiffré</string>
     <string name="compose_crypto_encrypted_hint">Ce message sera chiffré de bout en bout : seuls vous et ses destinataires pourrez le lire.</string>
@@ -92,6 +93,7 @@
     <string name="compose_crypto_no_own_key">Vous n’avez pas de clé pour cette adresse d’expédition : rien ne peut être signé ni chiffré depuis elle.</string>
     <string name="compose_crypto_no_keys_here">Vos clés ne sont pas sur cet appareil. Importez-les depuis Chiffrement dans le menu, ou désactivez le chiffrement pour ce message.</string>
     <string name="compose_crypto_keys_locked">Vos clés sont verrouillées sur cet appareil. Confirmez votre identité, ou désactivez le chiffrement pour ce message.</string>
+    <string name="compose_crypto_keys_locked_signing">Vos clés sont verrouillées sur cet appareil. Confirmez votre identité, ou désactivez la signature pour ce message.</string>
     <string name="compose_crypto_unchecked">Les clés des destinataires n’ont pas pu être vérifiées, donc rien n’a été envoyé. Réessayez.</string>
     <string name="compose_crypto_original_not_decrypted">Le message chiffré n’a pas pu être déchiffré ici : il n’est donc pas cité.</string>
     <string name="compose_crypto_sealed_on_web">Ce brouillon a été chiffré dans le navigateur, et seul un navigateur où vos clés sont ouvertes peut le lire.</string>

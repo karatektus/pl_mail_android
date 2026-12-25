@@ -39,6 +39,14 @@ data class JmapPreferences(
     val markReadAfter: Int? = 0,
     /** Whether a forward starts with the original folded away. */
     val forwardQuoteFolded: Boolean? = null,
+    /** Whether encryption takes the subject inside, and says "..." outside. */
+    val protectSubject: Boolean? = null,
+    /** Whether the public key goes along as a file. */
+    val attachPublicKey: Boolean? = null,
+    /** Whether mail that is not encrypted is signed. */
+    val signPlainMail: Boolean? = null,
+    /** Whether mail only some recipients could get encrypted is not sent at all. */
+    val blockPartialEncryption: Boolean? = null,
     val messageList: JmapMessageList? = null,
 )
 

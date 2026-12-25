@@ -1,10 +1,12 @@
 package de.plmail.core.data
 
+import de.plmail.core.datastore.EncryptionRules
 import de.plmail.crypto.MailAddress
 import de.plmail.crypto.OutgoingContent
 import de.plmail.crypto.OutgoingFile
 import de.plmail.crypto.OutgoingMessages
 import de.plmail.crypto.UnlockedAddressKey
+import de.plmail.crypto.UnlockedSmimeKey
 import de.plmail.jmap.client.JmapClient
 import de.plmail.jmap.mail.EmailAddress
 import de.plmail.jmap.methods.ContactKeyLookup
@@ -101,31 +103,25 @@ constructor(
         draft: ComposeDraft,
         from: SealAs,
         files: List<OutgoingFile>,
+        rules: EncryptionRules = EncryptionRules(),
     ): SealedMessage {
         val recipients = (draft.to + draft.cc + draft.bcc).mapNotNull { it.email?.trim() }
         val answer = lookup(client, accountId, from.email, recipients, lookUp = false)
 
+        if (!from.encrypt) return sign(draft, from, files, answer, rules)
+
         if (from.scheme == EncryptionScheme.SMIME) {
-            return sealSmime(draft, from, files, recipients, answer)
+            return sealSmime(draft, from, files, recipients, answer, rules)
         }
 
         val missing = recipients.filter { answer.forAddress(it)?.key == null }
         if (missing.isNotEmpty()) throw EncryptionRefused.Missing(missing.distinct())
 
-        val keys =
-            try {
-                encryption.unlockedAddressKeys(interactive = true)
-            } catch (_: KeysLocked) {
-                throw EncryptionRefused.Locked
-            }
-        val signer: UnlockedAddressKey =
-            keys.firstOrNull { it.fingerprint.equals(answer.sender?.fingerprint, true) }
-                ?: throw EncryptionRefused.NoOwnKey
-
+        val signer = signingKey(answer)
         val publicKeys =
             recipients.mapNotNull { answer.forAddress(it)?.key }.distinctBy { it.fingerprint }
 
-        val content = content(draft, from, files)
+        val content = content(draft, from, files.withKeyOf(signer, rules))
 
         return withContext(Dispatchers.Default) {
             val raw =
@@ -134,7 +130,7 @@ constructor(
                         PGPainless.getInstance().readKey().parseCertificate(it.publicKey)
                     }
 
-                    OutgoingMessages.seal(content, certificates, signer)
+                    OutgoingMessages.seal(content, certificates, signer, rules.protectSubject)
                 } catch (cancellation: CancellationException) {
                     throw cancellation
                 } catch (_: Exception) {
@@ -155,6 +151,83 @@ constructor(
     }
 
     /**
+     * The message signed and left readable (#274). No fingerprints: nobody has to be able to open
+     * it, so the server only asks who signed.
+     */
+    private suspend fun sign(
+        draft: ComposeDraft,
+        from: SealAs,
+        files: List<OutgoingFile>,
+        answer: ContactKeyLookupResult,
+        rules: EncryptionRules,
+    ): SealedMessage {
+        val certificate =
+            if (from.scheme == EncryptionScheme.SMIME) signingCertificate(from, answer) else null
+        val key = if (certificate == null) signingKey(answer) else null
+        val content = content(draft, from, key?.let { files.withKeyOf(it, rules) } ?: files)
+
+        return withContext(Dispatchers.Default) {
+            try {
+                SealedMessage(
+                    raw =
+                        if (certificate != null) OutgoingMessages.signSmime(content, certificate)
+                        else OutgoingMessages.sign(content, key!!),
+                    fingerprints = emptyList(),
+                    signer = (certificate?.fingerprint ?: key!!.fingerprint).lowercase(),
+                )
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                throw EncryptionRefused.Unsignable
+            }
+        }
+    }
+
+    /** The opened key the server names for the From address. */
+    private suspend fun signingKey(answer: ContactKeyLookupResult): UnlockedAddressKey {
+        val keys =
+            try {
+                encryption.unlockedAddressKeys(interactive = true)
+            } catch (_: KeysLocked) {
+                throw EncryptionRefused.Locked
+            }
+
+        return keys.firstOrNull { it.fingerprint.equals(answer.sender?.fingerprint, true) }
+            ?: throw EncryptionRefused.NoOwnKey
+    }
+
+    /** The opened certificate the server names for the From address. */
+    private suspend fun signingCertificate(
+        from: SealAs,
+        answer: ContactKeyLookupResult,
+    ): UnlockedSmimeKey {
+        val keys =
+            try {
+                encryption.unlockedKeys(interactive = true).smimeKeys
+            } catch (_: KeysLocked) {
+                throw EncryptionRefused.Locked
+            }
+
+        return keys.firstOrNull { it.fingerprint.equals(answer.sender?.smime, ignoreCase = true) }
+            ?: keys.firstOrNull { it.servesAt(from.email) }
+            ?: throw EncryptionRefused.NoOwnCertificate
+    }
+
+    /**
+     * These files and the sender's public key, where the person wants it sent along. A message that
+     * was sealed before and reopened has it already.
+     */
+    private fun List<OutgoingFile>.withKeyOf(
+        signer: UnlockedAddressKey,
+        rules: EncryptionRules,
+    ): List<OutgoingFile> {
+        if (!rules.attachPublicKey) return this
+        val key = OutgoingMessages.publicKeyFile(signer)
+
+        return filterNot { it.name == key.name } + key
+    }
+
+    /**
      * The S/MIME branch of [seal] (#47): every recipient's current certificate and the sender's
      * own, signed with the certificate the server names for the From address — the one it checks
      * the import's `signer` against.
@@ -165,22 +238,12 @@ constructor(
         files: List<OutgoingFile>,
         recipients: List<String>,
         answer: ContactKeyLookupResult,
+        rules: EncryptionRules,
     ): SealedMessage {
         val missing = recipients.filter { answer.forAddress(it)?.smime == null }
         if (missing.isNotEmpty()) throw EncryptionRefused.Missing(missing.distinct())
 
-        val keys =
-            try {
-                encryption.unlockedKeys(interactive = true).smimeKeys
-            } catch (_: KeysLocked) {
-                throw EncryptionRefused.Locked
-            }
-        val named = answer.sender?.smime
-        val signer =
-            keys.firstOrNull { it.fingerprint.equals(named, ignoreCase = true) }
-                ?: keys.firstOrNull { it.servesAt(from.email) }
-                ?: throw EncryptionRefused.NoOwnCertificate
-
+        val signer = signingCertificate(from, answer)
         val certificates =
             recipients.mapNotNull { answer.forAddress(it)?.smime }.distinctBy { it.fingerprint }
         val content = content(draft, from, files)
@@ -188,7 +251,12 @@ constructor(
         return withContext(Dispatchers.Default) {
             val raw =
                 try {
-                    OutgoingMessages.sealSmime(content, certificates.map { it.certificate }, signer)
+                    OutgoingMessages.sealSmime(
+                        content,
+                        certificates.map { it.certificate },
+                        signer,
+                        rules.protectSubject,
+                    )
                 } catch (cancellation: CancellationException) {
                     throw cancellation
                 } catch (_: Exception) {
@@ -269,15 +337,20 @@ constructor(
     }
 }
 
-/** The address an encrypted message is written from: the composer knows it, the draft keeps it. */
+/**
+ * The address an encrypted or signed message is written from: the composer knows it, the draft
+ * keeps it.
+ */
 data class SealAs(
     val email: String,
     val name: String? = null,
     /** OpenPGP, or S/MIME when that is what every recipient can be reached with (#47). */
     val scheme: EncryptionScheme = EncryptionScheme.PGP,
+    /** False for a message that is signed and stays readable (#274). */
+    val encrypt: Boolean = true,
 )
 
-/** How a message is end-to-end encrypted. */
+/** How a message is end-to-end encrypted, or signed. */
 enum class EncryptionScheme {
     PGP,
     SMIME,
@@ -311,10 +384,18 @@ sealed class EncryptionRefused(message: String) : IllegalStateException(message)
 
     object Unusable : EncryptionRefused("The message could not be encrypted. Nothing was sent.")
 
+    object Unsignable : EncryptionRefused("The message could not be signed. Nothing was sent.")
+
+    object SignerRefused :
+        EncryptionRefused(
+            "The server did not accept the key this message was signed with. Nothing was sent; " +
+                "send it again, or switch signing off for this message."
+        )
+
     object Locked :
         EncryptionRefused(
-            "Your keys are locked on this device. Confirm it is you, or switch encryption off " +
-                "for this message."
+            "Your keys are locked on this device. Confirm it is you, or switch encryption and " +
+                "signing off for this message."
         )
 
     object KeysChanged :
@@ -352,6 +433,10 @@ data class EncryptionPlan(
     /** Whether encryption applies to this message at all; the composer shows nothing otherwise. */
     val available: Boolean = false,
     val encrypt: Boolean = false,
+    /** Signed; always so when [encrypt]. */
+    val sign: Boolean = false,
+    /** Whether this device can sign for the From address, so that signing is offered at all. */
+    val canSign: Boolean = false,
     /** How, when [encrypt]: OpenPGP unless S/MIME is the way every recipient can be reached. */
     val scheme: EncryptionScheme = EncryptionScheme.PGP,
     /** Recipients that have not been asked about yet: nothing is decided while there are any. */
@@ -368,10 +453,13 @@ sealed interface EncryptionBlock {
     /** Encryption is on, and these recipients have no key. */
     data class Missing(val addresses: List<String>) : EncryptionBlock
 
-    /** A recipient asks for encryption, and these others cannot be reached encrypted. */
+    /**
+     * A recipient asks for encryption, or the person sends nothing half encrypted, and these cannot
+     * be reached encrypted.
+     */
     data class Partial(val addresses: List<String>) : EncryptionBlock
 
-    /** Encryption is on, and the From address has no key this device opens. */
+    /** Encryption or signing is on, and the From address has no key this device opens. */
     data object NoOwnKey : EncryptionBlock
 
     /** Encryption is on, and this device holds no keys. */
@@ -379,6 +467,9 @@ sealed interface EncryptionBlock {
 
     /** The keys here are protected, and the person did not confirm it is them. */
     data object KeysLocked : EncryptionBlock
+
+    /** The same, for a message that was only to be signed. */
+    data object KeysLockedForSigning : EncryptionBlock
 }
 
 /**
@@ -389,11 +480,15 @@ sealed interface EncryptionBlock {
  * - **On**: encrypted; blocked while recipients are not reachable — the shorter list is named.
  * - **Auto**: encrypted when every recipient is reachable and nobody is set to `never`. When some
  *   are and others are not, the message goes out unencrypted and the composer says for whom — or is
- *   blocked, when one of the recipients is set to `always`.
+ *   blocked, when one of the recipients is set to `always` or the person sends nothing half
+ *   encrypted ([EncryptionRules.blockPartialEncryption]).
  * - **Off**: not encrypted.
  *
- * The person's "block partial encryption" setting is not published over JMAP, so here only a
- * recipient set to `always` blocks. Signing without encrypting is not offered yet.
+ * A message that is not encrypted may still be signed (#274), by [signing]: **On** and **Off** say
+ * so, **Auto** signs for anybody who can check it — a recipient with a key or a certificate — for
+ * one set to be signed to always, and for everybody with [EncryptionRules.signPlainMail]. With
+ * S/MIME when there is a certificate and nobody else on the message uses OpenPGP: every mail
+ * program checks that one, where a `signature.asc` is an attachment nobody asked for.
  */
 fun plan(
     mode: EncryptionMode,
@@ -401,6 +496,8 @@ fun plan(
     keys: RecipientKeys?,
     /** The Bcc recipients among [addresses]: S/MIME is not used with any. */
     bcc: List<String> = emptyList(),
+    signing: EncryptionMode = EncryptionMode.AUTO,
+    rules: EncryptionRules = EncryptionRules(),
 ): EncryptionPlan {
     val known =
         when (keys) {
@@ -445,41 +542,67 @@ fun plan(
         }
     val canSign = known.ownKey || known.ownCertificate
 
-    return when (mode) {
-        EncryptionMode.OFF -> EncryptionPlan(available = true, pending = pending)
-        EncryptionMode.ON ->
-            EncryptionPlan(
-                available = true,
-                encrypt = true,
-                scheme = scheme ?: EncryptionScheme.PGP,
-                pending = pending,
-                blocked =
-                    when {
-                        scheme != null -> null
-                        !canSign -> EncryptionBlock.NoOwnKey
-                        wanted.isNotEmpty() && pgpMissing.isEmpty() -> EncryptionBlock.NoOwnKey
-                        missing.isNotEmpty() -> EncryptionBlock.Missing(missing)
-                        else -> null
-                    },
-            )
-        EncryptionMode.AUTO -> {
-            val encrypt = scheme != null && !pending && answers.none { it.refusesEncryption }
-            val reachable = answers.any { it.key != null || it.smime != null }
-            val partial =
-                if (!encrypt && canSign && missing.isNotEmpty() && reachable) missing
-                else emptyList()
+    val reachable = answers.any { it.key != null || it.smime != null }
 
-            EncryptionPlan(
-                available = true,
-                encrypt = encrypt,
-                scheme = scheme ?: EncryptionScheme.PGP,
-                pending = pending,
-                blocked =
-                    EncryptionBlock.Partial(partial).takeIf {
-                        partial.isNotEmpty() && answers.any { it.wantsEncryption }
-                    },
-                unencryptedFor = partial,
-            )
+    val plan =
+        when (mode) {
+            EncryptionMode.OFF -> EncryptionPlan(available = true, pending = pending)
+            EncryptionMode.ON ->
+                EncryptionPlan(
+                    available = true,
+                    encrypt = true,
+                    scheme = scheme ?: EncryptionScheme.PGP,
+                    pending = pending,
+                    blocked =
+                        when {
+                            scheme != null -> null
+                            !canSign -> EncryptionBlock.NoOwnKey
+                            wanted.isNotEmpty() && pgpMissing.isEmpty() -> EncryptionBlock.NoOwnKey
+                            missing.isNotEmpty() -> EncryptionBlock.Missing(missing)
+                            else -> null
+                        },
+                )
+            EncryptionMode.AUTO -> {
+                val encrypt = scheme != null && !pending && answers.none { it.refusesEncryption }
+                val partial =
+                    if (!encrypt && canSign && missing.isNotEmpty() && reachable) missing
+                    else emptyList()
+
+                EncryptionPlan(
+                    available = true,
+                    encrypt = encrypt,
+                    scheme = scheme ?: EncryptionScheme.PGP,
+                    pending = pending,
+                    blocked =
+                        EncryptionBlock.Partial(partial).takeIf {
+                            partial.isNotEmpty() &&
+                                (rules.blockPartialEncryption || answers.any { it.wantsEncryption })
+                        },
+                    unencryptedFor = partial,
+                )
+            }
         }
-    }
+
+    if (plan.encrypt) return plan.copy(sign = true, canSign = canSign)
+
+    val sign =
+        when (signing) {
+            EncryptionMode.ON -> true
+            EncryptionMode.OFF -> false
+            EncryptionMode.AUTO ->
+                canSign &&
+                    wanted.isNotEmpty() &&
+                    (rules.signPlainMail || reachable || answers.any { it.wantsSignature })
+        }
+    val othersUsePgp = answers.any { !it.own && it.key != null }
+
+    return plan.copy(
+        sign = sign,
+        canSign = canSign,
+        scheme =
+            if (known.ownCertificate && (!othersUsePgp || !known.ownKey)) EncryptionScheme.SMIME
+            else EncryptionScheme.PGP,
+        // Asked for by hand, and nothing to do it with: said, not left out.
+        blocked = plan.blocked ?: EncryptionBlock.NoOwnKey.takeIf { sign && !canSign },
+    )
 }

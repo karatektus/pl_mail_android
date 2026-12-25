@@ -7,10 +7,12 @@ import java.time.format.DateTimeFormatter
 import java.util.Base64
 import java.util.Locale
 import org.apache.james.mime4j.codec.EncoderUtil
+import org.bouncycastle.bcpg.ArmoredOutputStream
 import org.bouncycastle.openpgp.api.OpenPGPCertificate
 import org.pgpainless.PGPainless
 import org.pgpainless.algorithm.CompressionAlgorithm
 import org.pgpainless.algorithm.DocumentSignatureType
+import org.pgpainless.algorithm.HashAlgorithm
 import org.pgpainless.encryption_signing.EncryptionOptions
 import org.pgpainless.encryption_signing.ProducerOptions
 import org.pgpainless.encryption_signing.SigningOptions
@@ -91,6 +93,85 @@ object OutgoingMessages {
 
         return pgpMime(content, armored, protectSubject)
     }
+
+    // ------------------------------------------------------------ signed only
+
+    /**
+     * The whole message, readable, beside an OpenPGP signature over it (#274): `multipart/signed`
+     * as RFC 3156 §5 has it and as the web app's `signEntity` writes it. The subject is outside,
+     * where it belongs on mail anybody may read.
+     */
+    fun sign(content: OutgoingContent, signer: UnlockedAddressKey): ByteArray {
+        // The CRLF in front of a boundary belongs to the boundary, so it is not signed.
+        val signed =
+            entity(content, protectHeaders = false).toString(Charsets.UTF_8).removeSuffix(CRLF)
+        val (signature, hash) = detachedSignature(signed.toByteArray(Charsets.UTF_8), signer)
+        val boundary = boundary()
+        val out = outerHeaders(content, protectSubject = false)
+
+        header(
+            out,
+            "Content-Type",
+            "multipart/signed; protocol=\"application/pgp-signature\";$CRLF" +
+                " micalg=pgp-$hash; boundary=\"$boundary\"",
+        )
+        out.append(CRLF)
+        out.append("This is an OpenPGP/MIME signed message (RFC 4880 and 3156)").append(CRLF)
+        out.append("--").append(boundary).append(CRLF)
+        out.append(signed).append(CRLF)
+        out.append("--").append(boundary).append(CRLF)
+        out.append("Content-Type: application/pgp-signature; name=\"signature.asc\"").append(CRLF)
+        out.append("Content-Description: OpenPGP digital signature").append(CRLF)
+        out.append("Content-Disposition: attachment; filename=\"signature.asc\"").append(CRLF)
+        out.append(CRLF)
+        out.append(signature.replace(LINE_BREAK, CRLF).trimEnd()).append(CRLF)
+        out.append(CRLF)
+        out.append("--").append(boundary).append("--").append(CRLF)
+
+        return out.toString().toByteArray(Charsets.UTF_8)
+    }
+
+    /** The same beside an S/MIME signature, which every mail program checks by itself. */
+    fun signSmime(content: OutgoingContent, signer: UnlockedSmimeKey): ByteArray =
+        outerHeaders(content, protectSubject = false).toString().toByteArray(Charsets.UTF_8) +
+            SmimeOutgoing.sign(entity(content, protectHeaders = false), signer)
+
+    /** An armored signature over [bytes], and the name of its hash as `micalg` wants it. */
+    private fun detachedSignature(
+        bytes: ByteArray,
+        signer: UnlockedAddressKey,
+    ): Pair<String, String> {
+        val api = PGPainless.getInstance()
+        val signing =
+            SigningOptions.get(api)
+                .addDetachedSignature(
+                    signer.protector,
+                    signer.key,
+                    DocumentSignatureType.BINARY_DOCUMENT,
+                )
+        val stream =
+            api.generateMessage()
+                .onOutputStream(ByteArrayOutputStream())
+                .withOptions(ProducerOptions.sign(signing))
+        stream.use { it.write(bytes) }
+
+        val signature = stream.result.detachedDocumentSignatures.signatures.first().signature
+        val out = ByteArrayOutputStream()
+        ArmoredOutputStream.builder().clearHeaders().build(out).use { signature.encode(it) }
+
+        return out.toString(Charsets.UTF_8.name()) to
+            HashAlgorithm.requireFromId(signature.hashAlgorithm)
+                .algorithmName
+                .lowercase(Locale.ROOT)
+    }
+
+    /** The sender's public key as a file, named as every OpenPGP program names it. */
+    fun publicKeyFile(signer: UnlockedAddressKey): OutgoingFile =
+        OutgoingFile(
+            name = "OpenPGP_0x${signer.fingerprint.takeLast(16).uppercase(Locale.ROOT)}.asc",
+            type = "application/pgp-keys",
+            bytes = signer.key.toCertificate().toAsciiArmoredString().toByteArray(),
+        )
 
     // ------------------------------------------------------------- the entity
 
@@ -313,7 +394,7 @@ object OutgoingMessages {
         out.append("Content-Description: OpenPGP encrypted message").append(CRLF)
         out.append("Content-Disposition: inline; filename=\"encrypted.asc\"").append(CRLF)
         out.append(CRLF)
-        out.append(armored.replace(Regex("\r\n|\r|\n"), CRLF).trimEnd()).append(CRLF)
+        out.append(armored.replace(LINE_BREAK, CRLF).trimEnd()).append(CRLF)
         out.append(CRLF)
         out.append("--").append(boundary).append("--").append(CRLF)
 
@@ -466,6 +547,8 @@ object OutgoingMessages {
     }
 
     private val random = SecureRandom()
+
+    private val LINE_BREAK = Regex("\r\n|\r|\n")
 
     private val CONTENT_TYPE_LINE = Regex("^Content-Type: [^\r\n]*")
 

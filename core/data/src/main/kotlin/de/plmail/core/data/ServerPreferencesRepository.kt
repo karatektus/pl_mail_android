@@ -1,5 +1,6 @@
 package de.plmail.core.data
 
+import de.plmail.core.datastore.EncryptionRules
 import de.plmail.core.datastore.ServerListLook
 import de.plmail.core.datastore.ServerPreferences
 import de.plmail.core.datastore.ServerPreferencesStore
@@ -21,9 +22,9 @@ import kotlinx.serialization.json.contentOrNull
 
 /**
  * The settings the web and the phone share and the app acts on: the undo send time (#251), which
- * reply comes first (#242), and those the list, the reader and the drawer follow (#257). Read
- * whenever the app comes to the front, like the other server-held settings, and after one is
- * changed here.
+ * reply comes first (#242), those the list, the reader and the drawer follow (#257), and how mail
+ * built here is encrypted and signed (#274). Read whenever the app comes to the front, like the
+ * other server-held settings, and after one is changed here.
  */
 @Singleton
 class ServerPreferencesRepository
@@ -56,6 +57,13 @@ constructor(private val clients: AccountClients, private val store: ServerPrefer
                         markReadAfter = read.markReadAfter,
                         forwardQuoteFolded = read.forwardQuoteFolded != false,
                         list = read.messageList.toLook(),
+                        encryption =
+                            EncryptionRules(
+                                protectSubject = read.protectSubject != false,
+                                attachPublicKey = read.attachPublicKey == true,
+                                signPlainMail = read.signPlainMail == true,
+                                blockPartialEncryption = read.blockPartialEncryption == true,
+                            ),
                     )
                     .with(described(client))
             )

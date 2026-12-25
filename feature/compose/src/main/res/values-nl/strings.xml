@@ -78,6 +78,7 @@
         <item quantity="other">en nog %1$d in de wacht</item>
     </plurals>
     <string name="compose_encrypt">Bericht versleutelen</string>
+    <string name="compose_sign">Bericht ondertekenen</string>
     <string name="compose_crypto_on">Versleuteld</string>
     <string name="compose_crypto_off">Niet versleuteld</string>
     <string name="compose_crypto_encrypted_hint">Dit bericht wordt end-to-end versleuteld: alleen jij en de ontvangers kunnen het lezen.</string>
@@ -90,6 +91,7 @@
     <string name="compose_crypto_no_own_key">Je hebt geen sleutel voor dit afzenderadres, dus er kan niets mee worden ondertekend of versleuteld.</string>
     <string name="compose_crypto_no_keys_here">Je sleutels staan niet op dit apparaat. Haal ze hierheen via Versleuteling in het menu, of schakel versleuteling uit voor dit bericht.</string>
     <string name="compose_crypto_keys_locked">Je sleutels zijn vergrendeld op dit apparaat. Bevestig dat jij het bent, of schakel versleuteling uit voor dit bericht.</string>
+    <string name="compose_crypto_keys_locked_signing">Je sleutels zijn vergrendeld op dit apparaat. Bevestig dat jij het bent, of schakel ondertekenen uit voor dit bericht.</string>
     <string name="compose_crypto_unchecked">De sleutels van de ontvangers konden niet worden gecontroleerd, dus er is niets verzonden. Probeer het opnieuw.</string>
     <string name="compose_crypto_original_not_decrypted">Het versleutelde bericht kon hier niet worden ontsleuteld en wordt dus niet geciteerd.</string>
     <string name="compose_crypto_sealed_on_web">Dit concept is in de browser versleuteld en alleen een browser waarin je sleutels open zijn kan het lezen.</string>

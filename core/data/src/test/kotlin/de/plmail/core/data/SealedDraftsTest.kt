@@ -9,8 +9,10 @@ import de.plmail.core.database.PlMailDatabase
 import de.plmail.core.database.StoreKey
 import de.plmail.core.datastore.AccountPrefsStore
 import de.plmail.core.datastore.CredentialStore
+import de.plmail.core.datastore.EncryptionRules
 import de.plmail.core.datastore.KeyVault
 import de.plmail.core.datastore.ServerConnection
+import de.plmail.core.datastore.ServerPreferences
 import de.plmail.core.datastore.ServerPreferencesStore
 import de.plmail.crypto.AddressKeys
 import de.plmail.crypto.EncryptedMessages
@@ -280,6 +282,181 @@ class SealedDraftsTest {
         )
     }
 
+    // -------------------------------------------------- signed only (#274)
+
+    @Test
+    fun `a signed message is imported readable, with its signer and no fingerprints`() = runTest {
+        val server = FakeServer()
+
+        val saved = repository(server).save(draft().copy(sealAs = signed()))
+
+        val import = server.imports.single()
+        assertNull(import["fingerprints"])
+        assertEquals(OWN_FINGERPRINT, import["signer"]!!.jsonPrimitive.content)
+        // Replaced like an encrypted one when it is saved again: the server
+        // sends what was imported, whatever the draft's fields say.
+        assertTrue(saved.savedSealed)
+
+        val raw = server.uploads.values.single().toString(Charsets.UTF_8)
+        assertTrue("\r\nSubject: Quarterly numbers\r\n" in raw, raw.take(400))
+        assertTrue("protocol=\"application/pgp-signature\"" in raw)
+    }
+
+    @Test
+    fun `a message is signed for somebody without a key too`() = runTest {
+        val server = FakeServer()
+        val stranger = listOf(EmailAddress(null, "nokey@example.net"))
+
+        repository(server).save(draft().copy(to = stranger, sealAs = signed()))
+
+        assertEquals(1, server.imports.size)
+    }
+
+    @Test
+    fun `signed with S-MIME, the certificate is named as the signer`() = runTest {
+        val server = FakeServer(smime = true)
+
+        repository(server).save(draft().copy(sealAs = signed(EncryptionScheme.SMIME)))
+
+        assertEquals(
+            OWN_CERTIFICATE,
+            server.imports.single()["signer"]!!.jsonPrimitive.content,
+        )
+        val raw = server.uploads.values.single().toString(Charsets.UTF_8)
+        assertTrue("protocol=\"application/pkcs7-signature\"" in raw)
+        assertFalse("enveloped-data" in raw)
+    }
+
+    @Test
+    fun `a signed message the server refuses is about the signer, not a recipient`() = runTest {
+        val server = FakeServer(refuseImport = true)
+
+        assertFailsWith<EncryptionRefused.SignerRefused> {
+            repository(server).save(draft().copy(sealAs = signed()))
+        }
+    }
+
+    @Test
+    fun `with the subject not protected it is outside, and the key goes along once`() = runTest {
+        val server = FakeServer()
+        val rules = EncryptionRules(protectSubject = false, attachPublicKey = true)
+        val repository = repository(server, rules)
+
+        val name = "OpenPGP_0x${OWN_FINGERPRINT.takeLast(16).uppercase()}.asc"
+        val old = File(context.cacheDir, name).apply { writeText("from an earlier save") }
+        repository.save(
+            draft()
+                .copy(
+                    attachments =
+                        listOf(
+                            StagedAttachment(
+                                name = name,
+                                type = "application/pgp-keys",
+                                size = 20,
+                                uri = Uri.fromFile(old).toString(),
+                            )
+                        )
+                )
+        )
+
+        val raw = server.uploads.values.single()
+        assertTrue("\r\nSubject: Quarterly numbers\r\n" in raw.toString(Charsets.UTF_8))
+
+        val opened = EncryptedMessages.open(raw, keys())
+        assertNull(opened.subject)
+        val key = opened.parts.single()
+        assertEquals(name, key.name)
+        assertTrue("BEGIN PGP PUBLIC KEY BLOCK" in key.bytes.toString(Charsets.UTF_8))
+    }
+
+    @Test
+    fun `whether a message is signed follows the web app's rules`() {
+        val byAddress =
+            listOf(
+                    recipient("grace@example.net", key = true),
+                    recipient("nokey@example.net", key = false),
+                    recipient("me@example.org", key = true).copy(own = true),
+                    recipient("wants@example.net", key = false).copy(sign = "always"),
+                )
+                .associateBy { it.email }
+        val known = RecipientKeys.Known(ownKey = true, byAddress = byAddress)
+
+        fun signing(
+            to: String,
+            signing: EncryptionMode = EncryptionMode.AUTO,
+            keys: RecipientKeys = known,
+            rules: EncryptionRules = EncryptionRules(),
+        ) = plan(EncryptionMode.OFF, listOf(to), keys, signing = signing, rules = rules)
+
+        val always = EncryptionRules(signPlainMail = true)
+        assertTrue(signing("grace@example.net").sign)
+        assertFalse(signing("nokey@example.net").sign)
+        assertTrue(signing("nokey@example.net", rules = always).sign)
+        assertTrue(signing("wants@example.net").sign)
+        assertTrue(signing("nokey@example.net", EncryptionMode.ON).sign)
+        assertFalse(signing("grace@example.net", EncryptionMode.OFF, rules = always).sign)
+
+        // Nothing to sign with: left out by itself, said when it was asked for.
+        val without = known.copy(ownKey = false)
+        assertFalse(signing("grace@example.net", keys = without, rules = always).sign)
+        assertNull(signing("grace@example.net", keys = without, rules = always).blocked)
+        assertEquals(
+            EncryptionBlock.NoOwnKey,
+            signing("grace@example.net", EncryptionMode.ON, without).blocked,
+        )
+
+        // S/MIME, unless somebody else on it uses OpenPGP.
+        val both = known.copy(ownCertificate = true)
+        assertEquals(
+            EncryptionScheme.PGP,
+            signing("grace@example.net", keys = both).scheme,
+        )
+        assertEquals(EncryptionScheme.SMIME, signing("me@example.org", keys = both).scheme)
+        assertEquals(
+            EncryptionScheme.SMIME,
+            signing("grace@example.net", keys = both.copy(ownKey = false)).scheme,
+        )
+
+        // Encrypted mail is signed inside whatever was chosen.
+        val encrypted =
+            plan(
+                EncryptionMode.AUTO,
+                listOf("grace@example.net"),
+                known,
+                signing = EncryptionMode.OFF,
+            )
+        assertTrue(encrypted.encrypt && encrypted.sign)
+    }
+
+    @Test
+    fun `nothing goes half encrypted when the person said so`() {
+        val known =
+            RecipientKeys.Known(
+                ownKey = true,
+                byAddress =
+                    listOf(
+                            recipient("grace@example.net", key = true),
+                            recipient("nokey@example.net", key = false),
+                        )
+                        .associateBy { it.email },
+            )
+        val both = listOf("grace@example.net", "nokey@example.net")
+        val rules = EncryptionRules(blockPartialEncryption = true)
+
+        assertEquals(
+            EncryptionBlock.Partial(listOf("nokey@example.net")),
+            plan(EncryptionMode.AUTO, both, known, rules = rules).blocked,
+        )
+        // Switched off by hand for this message is off.
+        assertNull(plan(EncryptionMode.OFF, both, known, rules = rules).blocked)
+        assertNull(
+            plan(EncryptionMode.AUTO, listOf("nokey@example.net"), known, rules = rules).blocked
+        )
+    }
+
+    private fun signed(scheme: EncryptionScheme = EncryptionScheme.PGP) =
+        SealAs("ada@example.org", "Ada Lovelace", scheme, encrypt = false)
+
     private fun ownCertificate(): de.plmail.crypto.UnlockedSmimeKey {
         val entry =
             Json.parseToJsonElement(resource("smime/smime-keyring.json").decodeToString())
@@ -380,7 +557,10 @@ class SealedDraftsTest {
             encrypt = encrypt,
         )
 
-    private fun repository(server: FakeServer): ComposeRepository {
+    private fun repository(
+        server: FakeServer,
+        rules: EncryptionRules = EncryptionRules(),
+    ): ComposeRepository {
         val preferences = InMemoryPreferences()
         val credentials = CredentialStore(preferences, PlainCipher)
         val vault = KeyVault(preferences, PlainCipher)
@@ -418,7 +598,9 @@ class SealedDraftsTest {
             clients = clients,
             ServerPreferencesRepository(
                 clients = clients,
-                ServerPreferencesStore(InMemoryPreferences()),
+                ServerPreferencesStore(InMemoryPreferences()).also {
+                    runBlocking { it.set(ServerPreferences(encryption = rules)) }
+                },
             ),
             credentials = credentials,
             mail = MailRepository(database),

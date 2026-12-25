@@ -18,6 +18,7 @@ dependencies {
     implementation(projects.core.designsystem)
     implementation(projects.core.data)
     implementation(projects.core.database)
+    implementation(projects.core.datastore)
     // EmailAddress and the reply/forward composer are this module's vocabulary:
     // the screen draws addresses and the ViewModel asks DraftComposer what a
     // reply should start as.

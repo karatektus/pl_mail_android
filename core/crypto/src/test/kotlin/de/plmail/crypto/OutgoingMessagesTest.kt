@@ -14,6 +14,8 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.pgpainless.PGPainless
+import org.pgpainless.decryption_verification.ConsumerOptions
+import org.pgpainless.signature.SignatureUtils
 
 /**
  * Building encrypted mail (#9, phase 4), checked by opening it again with the reader's own code —
@@ -171,6 +173,75 @@ class OutgoingMessagesTest {
 
         assertEquals(3, encoded.split("\r\n ").size)
         encoded.split("\r\n ").forEach { assertTrue(it.length <= 76, it) }
+    }
+
+    // ---------------------------------------------------------- signed only (#274)
+
+    @Test
+    fun `a signed message is readable, and its signature holds over the bytes that go out`() {
+        val raw = OutgoingMessages.sign(content(), own).toString(Charsets.UTF_8)
+        val headers = raw.substringBefore("\r\n\r\n")
+
+        assertTrue("\r\nSubject: =?utf-8?B?" in headers, headers)
+        assertTrue("multipart/signed; protocol=\"application/pgp-signature\"" in headers, headers)
+        assertFalse(Regex("[^\r]\n").containsMatchIn(raw))
+
+        val (signed, signature) = signedParts(raw)
+        assertFalse("protected-headers" in signed)
+        assertFalse("Version:" in signature)
+
+        assertTrue(verifies(signed, signature))
+        assertFalse(verifies(signed.replaceFirst("base64", "Base64"), signature))
+    }
+
+    @Test
+    fun `the hash is named as it was used`() {
+        val raw = OutgoingMessages.sign(content(), own).toString(Charsets.UTF_8)
+        val armor = signedParts(raw).second
+        val used = SignatureUtils.readSignatures(armor).single().hashAlgorithm
+
+        val named = Regex("micalg=pgp-([a-z0-9]+)").find(raw)!!.groupValues[1]
+        assertEquals(mapOf(8 to "sha256", 9 to "sha384", 10 to "sha512").getValue(used), named)
+    }
+
+    @Test
+    fun `the public key file is the public key, named by its id`() {
+        val file = OutgoingMessages.publicKeyFile(own)
+        val armor = file.bytes.toString(Charsets.UTF_8)
+
+        assertEquals("OpenPGP_0x${own.fingerprint.takeLast(16).uppercase()}.asc", file.name)
+        assertEquals("application/pgp-keys", file.type)
+        assertTrue("BEGIN PGP PUBLIC KEY BLOCK" in armor)
+        assertFalse("PRIVATE" in armor)
+        assertEquals(
+            own.key.keyIdentifier,
+            PGPainless.getInstance().readKey().parseCertificate(armor).keyIdentifier,
+        )
+    }
+
+    /** The signed part as it stands between the boundaries, and the armored signature. */
+    private fun signedParts(raw: String): Pair<String, String> {
+        val boundary =
+            Regex("boundary=\"([^\"]+)\"").find(raw.substringBefore("\r\n\r\n"))!!.groupValues[1]
+        val parts = raw.split("--$boundary\r\n")
+
+        return parts[1].removeSuffix("\r\n") to
+            parts[2].substringAfter("\r\n\r\n").substringBefore("\r\n\r\n--$boundary--")
+    }
+
+    private fun verifies(signed: String, signature: String): Boolean {
+        val api = PGPainless.getInstance()
+        val stream =
+            api.processMessage()
+                .onInputStream(signed.byteInputStream())
+                .withOptions(
+                    ConsumerOptions.get(api)
+                        .addVerificationCert(own.key.toCertificate())
+                        .addVerificationOfDetachedSignatures(signature.byteInputStream())
+                )
+        stream.use { it.readBytes() }
+
+        return stream.metadata.verifiedDetachedSignatures.isNotEmpty()
     }
 
     // ------------------------------------------------------------- fixtures
