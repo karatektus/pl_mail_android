@@ -220,6 +220,7 @@
     <string name="crypto_smime_unsupported">Dit bericht is versleuteld met een methode die plMail niet kan openen.</string>
     <string name="crypto_no_keys">Je sleutels staan niet op dit apparaat. Haal ze hierheen via Versleuteling in het menu en probeer het opnieuw.</string>
     <string name="crypto_not_for_these_keys">Dit bericht is versleuteld voor een sleutel die je hier niet hebt.</string>
+    <string name="crypto_waiting_for_key">Nog niemand heeft je de sleutel van deze gedeelde mailbox gegeven. Een beheerder of de eigenaar van de mailbox kan dat doen, op de pagina Toegang.</string>
     <string name="crypto_no_source">Het origineel van dit bericht is niet beschikbaar, dus het kan niet worden ontsleuteld.</string>
     <string name="crypto_unreachable">Je server kon niet worden bereikt om dit bericht te ontsleutelen.</string>
     <string name="crypto_failed">Dit bericht kon niet worden ontsleuteld.</string>

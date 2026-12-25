@@ -51,6 +51,8 @@ data class KeyPurposes(
     val addressKeyToken: String = "plmail/address-key-token",
     val pairingTransfer: String = "plmail/pairing-transfer",
     val smimeKey: String = "plmail/smime-key",
+    /** The key shared mailboxes' keys are handed to this person under (#273). */
+    val receivingKeyToken: String = "plmail/receiving-key-token",
 ) {
     companion object {
         fun from(json: JsonObject): KeyPurposes {
@@ -61,6 +63,7 @@ data class KeyPurposes(
                 addressKeyToken = json["addressKeyToken"]?.text() ?: defaults.addressKeyToken,
                 pairingTransfer = json["pairingTransfer"]?.text() ?: defaults.pairingTransfer,
                 smimeKey = json["smimeKey"]?.text() ?: defaults.smimeKey,
+                receivingKeyToken = json["receivingKeyToken"]?.text() ?: defaults.receivingKeyToken,
             )
         }
     }

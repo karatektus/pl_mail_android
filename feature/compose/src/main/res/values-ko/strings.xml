@@ -86,6 +86,7 @@
     <string name="compose_crypto_partial">%1$s에게는 암호화된 메일을 보낼 수 없으므로 이 메일은 모두에게 암호화되지 않은 상태로 발송됩니다.</string>
     <string name="compose_crypto_partial_blocked">%1$s에게는 암호화된 메일을 보낼 수 없습니다. 받는 사람에서 제거하거나 이 메일의 암호화를 끄세요.</string>
     <string name="compose_crypto_missing">%1$s의 키가 없습니다. 받는 사람에서 제거하거나 이 메일의 암호화를 끄세요.</string>
+    <string name="compose_crypto_no_mailbox_key">아직 아무도 이 공유 메일함의 키를 전달하지 않았으므로 이 메일함에서는 서명하거나 암호화할 수 없습니다. 관리자나 메일함 소유자가 메일함의 접근 권한 페이지에서 전달할 수 있습니다.</string>
     <string name="compose_crypto_no_own_key">이 발신 주소의 키가 없어 서명하거나 암호화할 수 없습니다.</string>
     <string name="compose_crypto_no_keys_here">이 기기에 키가 없습니다. 메뉴의 암호화에서 키를 가져오거나 이 메일의 암호화를 끄세요.</string>
     <string name="compose_crypto_keys_locked">이 기기의 키가 잠겨 있습니다. 본인 확인을 하거나 이 메일의 암호화를 끄세요.</string>

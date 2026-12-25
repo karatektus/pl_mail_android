@@ -90,6 +90,7 @@
     <string name="compose_crypto_partial">%1$s ne peut pas recevoir de message chiffré : ce message part donc en clair pour tout le monde.</string>
     <string name="compose_crypto_partial_blocked">%1$s ne peut pas recevoir de message chiffré. Retirez ce destinataire, ou désactivez le chiffrement pour ce message.</string>
     <string name="compose_crypto_missing">Il n’y a pas de clé pour %1$s. Retirez ce destinataire, ou désactivez le chiffrement pour ce message.</string>
+    <string name="compose_crypto_no_mailbox_key">Personne ne vous a encore remis la clé de cette boîte partagée : rien ne peut être signé ni chiffré depuis elle. Un administrateur ou le propriétaire de la boîte peut le faire, sur sa page Accès.</string>
     <string name="compose_crypto_no_own_key">Vous n’avez pas de clé pour cette adresse d’expédition : rien ne peut être signé ni chiffré depuis elle.</string>
     <string name="compose_crypto_no_keys_here">Vos clés ne sont pas sur cet appareil. Importez-les depuis Chiffrement dans le menu, ou désactivez le chiffrement pour ce message.</string>
     <string name="compose_crypto_keys_locked">Vos clés sont verrouillées sur cet appareil. Confirmez votre identité, ou désactivez le chiffrement pour ce message.</string>

@@ -171,6 +171,11 @@ data class LookupSender(
     /** The fingerprint of the S/MIME certificate mail from [email] is signed with, or null. */
     val smime: String? = null,
     val keepsDecrypted: Boolean = false,
+    /**
+     * The account whose own key [fingerprint] is, when [email] is a shared mailbox with one (#273).
+     * Named whether or not this person was handed a copy.
+     */
+    val mailbox: Long? = null,
 )
 
 /**

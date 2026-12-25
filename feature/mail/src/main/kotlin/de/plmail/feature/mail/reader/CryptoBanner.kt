@@ -188,6 +188,7 @@ private fun problemText(problem: DecryptionProblem): String =
             DecryptionProblem.NO_CERTIFICATE -> R.string.crypto_smime_unreadable
             DecryptionProblem.UNSUPPORTED_CIPHER -> R.string.crypto_smime_unsupported
             DecryptionProblem.NOT_FOR_THESE_KEYS -> R.string.crypto_not_for_these_keys
+            DecryptionProblem.WAITING_FOR_KEY -> R.string.crypto_waiting_for_key
             DecryptionProblem.NO_SOURCE -> R.string.crypto_no_source
             DecryptionProblem.UNREACHABLE -> R.string.crypto_unreachable
             DecryptionProblem.FAILED -> R.string.crypto_failed

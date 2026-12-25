@@ -88,6 +88,7 @@
     <string name="compose_crypto_partial">%1$s kan niet versleuteld worden bereikt, dus dit bericht gaat onversleuteld naar iedereen.</string>
     <string name="compose_crypto_partial_blocked">%1$s kan niet versleuteld worden bereikt. Verwijder deze ontvanger of schakel versleuteling uit voor dit bericht.</string>
     <string name="compose_crypto_missing">Er is geen sleutel voor %1$s. Verwijder deze ontvanger of schakel versleuteling uit voor dit bericht.</string>
+    <string name="compose_crypto_no_mailbox_key">Nog niemand heeft je de sleutel van deze gedeelde mailbox gegeven, dus er kan niets mee worden ondertekend of versleuteld. Een beheerder of de eigenaar van de mailbox kan dat doen, op de pagina Toegang.</string>
     <string name="compose_crypto_no_own_key">Je hebt geen sleutel voor dit afzenderadres, dus er kan niets mee worden ondertekend of versleuteld.</string>
     <string name="compose_crypto_no_keys_here">Je sleutels staan niet op dit apparaat. Haal ze hierheen via Versleuteling in het menu, of schakel versleuteling uit voor dit bericht.</string>
     <string name="compose_crypto_keys_locked">Je sleutels zijn vergrendeld op dit apparaat. Bevestig dat jij het bent, of schakel versleuteling uit voor dit bericht.</string>

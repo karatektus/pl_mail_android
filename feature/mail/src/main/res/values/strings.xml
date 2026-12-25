@@ -340,6 +340,7 @@
     <string name="crypto_smime_unsupported">This message is encrypted with a cipher plMail cannot open.</string>
     <string name="crypto_no_keys">Your keys are not on this device. Bring them here under Encryption in the menu, then try again.</string>
     <string name="crypto_not_for_these_keys">This message was encrypted to a key you do not have here.</string>
+    <string name="crypto_waiting_for_key">Nobody has handed you this shared mailbox\'s key yet. An administrator or the mailbox\'s owner can, on its Access page.</string>
     <string name="crypto_no_source">The original of this message is not available, so it cannot be decrypted.</string>
     <string name="crypto_unreachable">Your server could not be reached to decrypt this message.</string>
     <string name="crypto_failed">This message could not be decrypted.</string>

@@ -19,6 +19,7 @@ import de.plmail.jmap.methods.ContactKeyGetResult
 import de.plmail.jmap.methods.ContactKeyLookup
 import de.plmail.jmap.methods.Keyring
 import de.plmail.jmap.methods.KeyringGet
+import de.plmail.jmap.methods.LookupSender
 import de.plmail.jmap.methods.RecipientCertificate
 import de.plmail.jmap.methods.SmimeCertificateEntry
 import de.plmail.jmap.protocol.Capability
@@ -208,36 +209,71 @@ constructor(
     }
 
     /**
-     * The fingerprints of the address keys this device signs with, without opening anything when
-     * the keys are protected and locked: then the keyring's active keys, which are the ones the
-     * keys here open. For the composer, which wants to know before anybody is asked.
+     * [unlockedKeys] for one account's mail: a shared mailbox with a key of its own has that one
+     * and none of the person's (#273).
+     *
+     * A copy may have been handed over since the keys were last read, so while one is missing the
+     * keyring is read again instead of trusting what is kept. That never asks the person anything.
      */
-    suspend fun signingFingerprints(): List<String> =
-        try {
-            unlockedAddressKeys().map { it.fingerprint }
-        } catch (_: KeysLocked) {
-            runCatching {
-                val client = clients.current() ?: return emptyList()
-                keyring(client)?.addressKeys?.filter { it.isActive }?.map { it.fingerprint }
+    suspend fun unlockedKeysFor(accountId: String, interactive: Boolean = false): OpenedKeys {
+        val keys = unlockedKeys(interactive)
+        if (!keys.isWaitingFor(accountId)) return keys.forAccount(accountId)
+
+        val again = unlocking.withLock {
+            try {
+                freshlyUnlocked()
+                    .takeUnless { it.isEmpty }
+                    ?.also {
+                        unlocked = System.currentTimeMillis() to it
+                    }
+            } catch (_: DeviceLockRequired) {
+                null
             }
-                .getOrNull()
-                .orEmpty()
         }
 
+        return (again ?: keys).forAccount(accountId)
+    }
+
     /**
-     * The fingerprints of the S/MIME certificates this device signs with (#47), on the same terms
-     * as [signingFingerprints]: without opening anything while the keys are locked.
+     * What this device signs with, without opening anything when the keys are protected and locked:
+     * then the keyring's active keys, which are the ones the keys here open. For the composer,
+     * which wants to know before anybody is asked.
      */
-    suspend fun signingCertificates(): List<String> =
+    suspend fun signers(): SigningKeys =
         try {
-            unlockedKeys().smimeKeys.filter { it.isActive }.map { it.fingerprint }
-        } catch (_: KeysLocked) {
-            runCatching {
-                val client = clients.current() ?: return emptyList()
-                keyring(client)?.smimeCertificates?.filter { it.isActive }?.map { it.fingerprint }
+            unlockedKeys().let { keys ->
+                SigningKeys(
+                    addressKeys = keys.addressKeys.map { it.fingerprint },
+                    certificates = keys.smimeKeys.filter { it.isActive }.map { it.fingerprint },
+                    mailboxKeys =
+                        keys.mailboxKeys
+                            .filter { it.isActive }
+                            .map { it.accountId to it.key.fingerprint },
+                )
             }
+        } catch (_: KeysLocked) {
+            runCatching { clients.current()?.let { keyring(it) } }
                 .getOrNull()
-                .orEmpty()
+                ?.let { keyring ->
+                    SigningKeys(
+                        addressKeys =
+                            keyring.addressKeys.filter { it.isActive }.map { it.fingerprint },
+                        certificates =
+                            keyring.smimeCertificates.filter { it.isActive }.map { it.fingerprint },
+                        mailboxKeys =
+                            keyring.mailboxKeys
+                                .filter { it.isActive }
+                                .map { it.accountId.toString() to it.fingerprint },
+                    )
+                } ?: SigningKeys()
+        }
+
+    /** Whether any keys were brought to this device, whatever they open. */
+    suspend fun hasKeysHere(): Boolean =
+        try {
+            vault.userKeys().isNotEmpty()
+        } catch (_: DeviceLockRequired) {
+            true
         }
 
     /** Whether the keys here are protected, for the composer and the settings screen. */
@@ -270,7 +306,8 @@ constructor(
     private suspend fun freshlyUnlocked(): OpenedKeys =
         try {
             val client = clients.current() ?: return OpenedKeys()
-            val capability = client.session().keys ?: return OpenedKeys()
+            val session = client.session()
+            val capability = session.keys ?: return OpenedKeys()
             val keyring = keyring(client) ?: return OpenedKeys()
             val userKeys = vault.userKeys()
 
@@ -279,6 +316,11 @@ constructor(
                     addressKeys = keyring.addressKeys.mapNotNull { open(it, userKeys, capability) },
                     smimeKeys =
                         keyring.smimeCertificates.mapNotNull { open(it, userKeys, capability) },
+                    mailboxKeys = openMailboxKeys(keyring, userKeys, capability),
+                    // The session may be older than the keyring, which then knows better.
+                    accountsWithOwnKey =
+                        session.accountsWithOwnKey.map { it.value }.toSet() +
+                            keyring.mailboxKeys.map { it.accountId.toString() },
                 )
             }
         } catch (cancellation: CancellationException) {
@@ -407,17 +449,65 @@ constructor(
     ): UnlockedAddressKey? {
         val userKey = userKeys.firstOrNull { it.id == entry.userKeyId } ?: return null
 
-        return try {
+        return openOrNull {
             AddressKeys.unlock(
                 entry.privateKey,
                 AddressKeys.token(userKey, entry.token, capability.purposes.addressKeyToken),
             )
+        }
+    }
+
+    /**
+     * The shared mailboxes' keys this person was handed (#273), three locks deep: the user key
+     * opens the receiving key's token, the receiving key the copy, and what is in the copy the key.
+     * One that does not open is left out; another may.
+     */
+    private fun openMailboxKeys(
+        keyring: Keyring,
+        userKeys: List<UserKey>,
+        capability: KeysCapability,
+    ): List<OpenedMailboxKey> {
+        if (keyring.mailboxKeys.isEmpty()) return emptyList()
+
+        val receiving =
+            keyring.receivingKeys
+                .mapNotNull { entry ->
+                    val userKey =
+                        userKeys.firstOrNull { it.id == entry.userKeyId } ?: return@mapNotNull null
+                    openOrNull {
+                        AddressKeys.unlock(
+                            entry.privateKey,
+                            AddressKeys.token(
+                                userKey,
+                                entry.token,
+                                capability.purposes.receivingKeyToken,
+                            ),
+                        )
+                    }
+                        ?.let { entry.id to it }
+                }
+                .toMap()
+
+        return keyring.mailboxKeys.mapNotNull { copy ->
+            val receivingKey = receiving[copy.receivingKeyId] ?: return@mapNotNull null
+            openOrNull {
+                AddressKeys.unlock(
+                    copy.privateKey,
+                    AddressKeys.handedOverToken(copy.wrapped, receivingKey),
+                )
+            }
+                ?.let { OpenedMailboxKey(copy.accountId.toString(), copy.isActive, it) }
+        }
+    }
+
+    private fun openOrNull(open: () -> UnlockedAddressKey): UnlockedAddressKey? =
+        try {
+            open()
         } catch (_: WrappingException) {
             null
         } catch (_: AddressKeyException) {
             null
         }
-    }
 
     private suspend fun keyring(client: de.plmail.jmap.client.JmapClient): Keyring? {
         val request = RequestBuilder(using = Capability.USING_KEYS)
@@ -508,9 +598,54 @@ data class SmimeCertificateStatus(
 data class OpenedKeys(
     val addressKeys: List<UnlockedAddressKey> = emptyList(),
     val smimeKeys: List<UnlockedSmimeKey> = emptyList(),
+    /** The keys of shared mailboxes this person was handed (#273). */
+    val mailboxKeys: List<OpenedMailboxKey> = emptyList(),
+    /** The accounts whose mail is encrypted to a key of their own, handed over or not. */
+    val accountsWithOwnKey: Set<String> = emptySet(),
 ) {
     val isEmpty: Boolean
-        get() = addressKeys.isEmpty() && smimeKeys.isEmpty()
+        get() = addressKeys.isEmpty() && smimeKeys.isEmpty() && mailboxKeys.isEmpty()
+
+    /** Whether [accountId] is a shared mailbox whose key this person was not handed yet. */
+    fun isWaitingFor(accountId: String): Boolean =
+        accountId in accountsWithOwnKey && mailboxKeys.none { it.accountId == accountId }
+
+    /**
+     * What opens [accountId]'s mail: in a shared mailbox with keys of its own those and no other
+     * OpenPGP key, since the person's were never what its mail was sent to. Retired ones too.
+     */
+    fun forAccount(accountId: String): OpenedKeys =
+        if (accountId !in accountsWithOwnKey) this
+        else copy(addressKeys = mailboxKeys.filter { it.accountId == accountId }.map { it.key })
+}
+
+/** A shared mailbox's key, opened; only an active one signs. */
+data class OpenedMailboxKey(
+    val accountId: String,
+    val isActive: Boolean,
+    val key: UnlockedAddressKey,
+)
+
+/** Fingerprints of what this device can sign with. */
+data class SigningKeys(
+    val addressKeys: List<String> = emptyList(),
+    val certificates: List<String> = emptyList(),
+    /** By account id: a shared mailbox signs with its own key and no other (#273). */
+    val mailboxKeys: List<Pair<String, String>> = emptyList(),
+) {
+    val isEmpty: Boolean
+        get() = addressKeys.isEmpty() && certificates.isEmpty() && mailboxKeys.isEmpty()
+
+    /** Whether the key the server names for the From address is one of these. */
+    fun holds(sender: LookupSender?): Boolean {
+        val named = sender?.fingerprint ?: return false
+        val candidates =
+            sender.mailbox?.let { mailbox ->
+                mailboxKeys.filter { it.first == mailbox.toString() }.map { it.second }
+            } ?: addressKeys
+
+        return candidates.any { it.equals(named, ignoreCase = true) }
+    }
 }
 
 /** An ATOM date-time from the server, or null when it is not one. */

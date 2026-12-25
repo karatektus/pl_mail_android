@@ -407,6 +407,19 @@ data class Session(
     fun isSharedWithOthers(id: AccountId): Boolean =
         account(id)?.accountCapabilities?.get(Capability.ACCOUNT)?.get("shared")?.flag() == true
 
+    /**
+     * The shared mailboxes with an encryption key of their own (#273). Mail to any other account is
+     * encrypted to a key of its owner's.
+     */
+    val accountsWithOwnKey: Set<AccountId>
+        get() =
+            accountIds
+                .filter {
+                    account(it)?.accountCapabilities?.get(Capability.KEYS)?.get("mailboxKey") is
+                        JsonObject
+                }
+                .toSet()
+
     fun keepsDecryptedMail(id: AccountId): Boolean =
         account(id)
             ?.accountCapabilities

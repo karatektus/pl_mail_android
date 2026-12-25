@@ -3,6 +3,7 @@ package de.plmail.core.data
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import de.plmail.core.database.EmailEntity
+import de.plmail.core.database.StoreKey
 import de.plmail.crypto.DecryptionException
 import de.plmail.crypto.EncryptedMessages
 import de.plmail.crypto.InnerSignature
@@ -53,18 +54,27 @@ constructor(
     suspend fun open(accountKey: String, blobId: String?, sender: String?): DecryptionResult {
         blobId ?: return DecryptionResult.Failed(DecryptionProblem.NO_SOURCE)
         var hadNoKeys = false
+        var isWaiting = false
 
         return try {
             // Interactive: somebody is opening this message, which is the one
             // moment protected keys may ask for the person (phase 5).
-            val unlocked = encryption.unlockedKeys(interactive = true)
+            val accountId = StoreKey.accountId(accountKey)
+            val all = encryption.unlockedKeys(interactive = true)
+            val unlocked = encryption.unlockedKeysFor(accountId, interactive = true)
             val keys = unlocked.addressKeys
+            isWaiting = unlocked.isWaitingFor(accountId) && encryption.hasKeysHere()
             hadNoKeys = unlocked.isEmpty
+            // What a colleague signed as the shared mailbox is the mailbox's own (#273).
+            val ownKeys =
+                (all.addressKeys + unlocked.mailboxKeys.map { it.key }).distinctBy {
+                    it.fingerprint
+                }
 
             val raw =
                 blobs.file(accountKey, blobId, name = SOURCE_NAME, type = SOURCE_TYPE).readBytes()
             val contacts = encryption.contactKeys().forAddress(sender.orEmpty())
-            val own = keys.map { it.key.toCertificate() }
+            val own = ownKeys.map { it.key.toCertificate() }
 
             val opened =
                 withContext(Dispatchers.Default) {
@@ -84,7 +94,8 @@ constructor(
                             sender = sender.orEmpty(),
                             own = unlocked.smimeKeys.map { it.fingerprint },
                         )
-                    else -> verdict(inner, ownFingerprints = keys.map { it.fingerprint }, contacts)
+                    else ->
+                        verdict(inner, ownFingerprints = ownKeys.map { it.fingerprint }, contacts)
                 }
 
             DecryptionResult.Opened(withContext(Dispatchers.Default) { present(opened, signature) })
@@ -96,8 +107,11 @@ constructor(
             DecryptionResult.Failed(
                 when (failed.reason) {
                     Reason.NO_KEY ->
-                        if (hadNoKeys) DecryptionProblem.NO_KEYS_HERE
-                        else DecryptionProblem.NOT_FOR_THESE_KEYS
+                        when {
+                            isWaiting -> DecryptionProblem.WAITING_FOR_KEY
+                            hadNoKeys -> DecryptionProblem.NO_KEYS_HERE
+                            else -> DecryptionProblem.NOT_FOR_THESE_KEYS
+                        }
                     Reason.NO_CERTIFICATE -> DecryptionProblem.NO_CERTIFICATE
                     Reason.UNSUPPORTED -> DecryptionProblem.UNSUPPORTED_CIPHER
                     Reason.NO_CIPHERTEXT -> DecryptionProblem.NO_SOURCE
@@ -241,6 +255,9 @@ enum class DecryptionProblem {
 
     /** The device's keys do not open this message: it was encrypted to a key it does not have. */
     NOT_FOR_THESE_KEYS,
+
+    /** A shared mailbox with a key of its own, and nobody has handed it to this person (#273). */
+    WAITING_FOR_KEY,
 
     /** The original is not on the server, or carries no ciphertext. */
     NO_SOURCE,
