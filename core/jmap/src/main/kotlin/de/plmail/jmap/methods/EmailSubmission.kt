@@ -4,7 +4,6 @@ import de.plmail.jmap.protocol.AccountId
 import de.plmail.jmap.protocol.EmailId
 import de.plmail.jmap.protocol.IdentityId
 import de.plmail.jmap.protocol.JmapMethod
-import de.plmail.jmap.protocol.MailboxId
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -19,9 +18,11 @@ import kotlinx.serialization.json.put
  *
  * Sending is queued on the same message bus the web composer uses, and that pipeline performs the
  * whole draft-to-sent transition itself: it adds Sent, removes Drafts, clears the draft flag, sets
- * the sent timestamp and re-points the mailbox. A client that omits `onSuccessUpdateEmail` still
- * ends up correct — the argument is there for clients that want the transition expressed
- * explicitly.
+ * the sent timestamp and re-points the mailbox.
+ *
+ * **So `onSuccessUpdateEmail` is not sent (#277).** The server applies it when it *accepts* the
+ * submission, not when the mail leaves: a held or scheduled mail was listed under Sent while it
+ * waited, and stayed there when it was called back.
  *
  * Three things worth knowing:
  *
@@ -42,7 +43,6 @@ class EmailSubmissionSet(
     private val accountId: AccountId,
     private val create: Map<String, Submission> = emptyMap(),
     private val update: Map<String, JsonObject> = emptyMap(),
-    private val onSuccessUpdateEmail: Map<String, EmailPatch> = emptyMap(),
 ) : JmapMethod<EmailSubmissionSetResult> {
 
     override val name = "EmailSubmission/set"
@@ -62,17 +62,6 @@ class EmailSubmissionSet(
         if (update.isNotEmpty()) {
             put("update", buildJsonObject { update.forEach { (id, patch) -> put(id, patch) } })
         }
-
-        if (onSuccessUpdateEmail.isNotEmpty()) {
-            put(
-                "onSuccessUpdateEmail",
-                buildJsonObject {
-                    // The '#' names the creation id of a submission in this
-                    // same call, not an existing object.
-                    onSuccessUpdateEmail.forEach { (id, patch) -> put("#$id", patch.toJson()) }
-                },
-            )
-        }
     }
 
     override fun decode(json: Json, arguments: JsonObject): EmailSubmissionSetResult =
@@ -80,18 +69,7 @@ class EmailSubmissionSet(
 
     companion object {
         /**
-         * Sends an existing draft, moving it from Drafts to Sent.
-         *
-         * The mailbox move is spelled out when both bindings are known, so the intent is visible at
-         * the call site rather than being an invisible side effect of a pipeline.
-         *
-         * **Both or neither, never one.** A patch that only removes Drafts leaves the message in no
-         * mailbox at all, which the server rejects with "An Email must belong to at least one
-         * Mailbox" — and it rejects it *after* the submission has already been queued, from inside
-         * `onSuccessUpdateEmail`, so the whole request comes back an error describing a mailbox
-         * while the mail is on its way. An account that has never sent anything has no Sent binding
-         * yet, which makes that the ordinary case rather than an exotic one. Omitting the patch
-         * entirely is safe: plMail's send pipeline performs the same transition itself.
+         * Sends an existing draft. The server moves it from Drafts to Sent once it has left.
          *
          * [hold] delays the release. Null sends now.
          */
@@ -99,26 +77,12 @@ class EmailSubmissionSet(
             accountId: AccountId,
             emailId: EmailId,
             identityId: IdentityId,
-            drafts: MailboxId?,
-            sent: MailboxId?,
             hold: SendHold? = null,
-        ): EmailSubmissionSet {
-            val patch =
-                if (drafts != null && sent != null) {
-                    EmailPatch.build {
-                        addMailbox(sent)
-                        removeMailbox(drafts)
-                    }
-                } else {
-                    null
-                }
-
-            return EmailSubmissionSet(
+        ): EmailSubmissionSet =
+            EmailSubmissionSet(
                 accountId = accountId,
                 create = mapOf(CREATION_ID to Submission(emailId, identityId, hold)),
-                onSuccessUpdateEmail = patch?.let { mapOf(CREATION_ID to it) } ?: emptyMap(),
             )
-        }
 
         /**
          * Sends a draft being created in the same request.

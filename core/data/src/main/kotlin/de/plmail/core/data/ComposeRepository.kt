@@ -708,8 +708,6 @@ constructor(
                     accountId = AccountId(account.accountId),
                     emailId = EmailId(emailId),
                     identityId = IdentityId(draft.identityId),
-                    drafts = binding(draft.accountKey, DRAFTS_ROLE),
-                    sent = binding(draft.accountKey, SENT_ROLE),
                     hold = hold,
                 )
             )
@@ -734,7 +732,8 @@ constructor(
      * connection that failed, a server that refused for a reason this client did not anticipate —
      * is thrown, because "cancelled" must never be shown for a message that is on its way.
      *
-     * A successful cancel leaves the draft in Drafts.
+     * A successful cancel leaves the draft in Drafts, which it has not left: [submit] does not move
+     * it, the server does once the mail has gone (#277).
      *
      * ## The server's `updated` is advisory, and this is why it is checked
      *
@@ -1312,7 +1311,6 @@ constructor(
         const val MESSAGE_TYPE = "message/rfc822"
         const val FALLBACK_NAME = "attachment"
         const val DRAFTS_ROLE = "drafts"
-        const val SENT_ROLE = "sent"
         const val TRASH_ROLE = "trash"
         const val INBOX_ROLE = "inbox"
     }
