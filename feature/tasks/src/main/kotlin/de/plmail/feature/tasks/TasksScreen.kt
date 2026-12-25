@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -539,9 +540,15 @@ private fun QuickAdd(hint: String, onAdd: (String) -> Unit) {
         }
     }
 
+    // Above the navigation bar (#279): a Scaffold's bottomBar gets no insets of its own (only a
+    // BottomAppBar pads itself), so with edge to edge the field sat under the gesture handle and
+    // the three buttons. ReaderActionBar pads itself the same way. The Scaffold's imePadding() has
+    // consumed the bar's height by the time the keyboard is open, so this adds nothing then and the
+    // field stays on the keyboard.
     Box(
         modifier =
             Modifier.fillMaxWidth()
+                .navigationBarsPadding()
                 .padding(horizontal = theme.spacing.gutter, vertical = theme.spacing.small)
     ) {
         OutlinedTextField(
