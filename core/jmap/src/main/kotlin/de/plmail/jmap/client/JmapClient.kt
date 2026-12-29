@@ -6,9 +6,12 @@ import de.plmail.jmap.protocol.MethodResults
 import de.plmail.jmap.protocol.ProblemDocument
 import de.plmail.jmap.protocol.RequestBuilder
 import de.plmail.jmap.protocol.Session
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 /**
@@ -24,7 +27,8 @@ class JmapClient(
     private val credential: Credential,
     private val transport: JmapTransport,
 ) {
-    private val sessionLock = Mutex()
+    /** Internal so a test can hold it, the one way to make the #283 race happen on demand. */
+    internal val sessionLock = Mutex()
     private var cachedSession: Session? = null
     private var inFlight: CompletableDeferred<Session>? = null
     private var gate: RequestGate? = null
@@ -36,51 +40,96 @@ class JmapClient(
      * the same moment, and ten callers must cause one request rather than ten. They share the
      * in-flight result, so a failure reaches all of them and the *next* caller retries rather than
      * inheriting a cached error.
+     *
+     * **The fetcher being cancelled is not a failure (#283).** Whichever caller fetches does so in
+     * its own coroutine, and that coroutine may be a screen or a worker that goes away mid-request.
+     * The other callers did not go away: they ask again rather than receive somebody else's
+     * cancellation, which would silently end a coroutine that was never cancelled.
      */
     suspend fun session(): Session {
-        cachedSession?.let {
-            return it
-        }
-
-        // Ownership is decided inside the lock and never re-derived from
-        // shared state afterwards. Comparing against `inFlight` later looks
-        // equivalent and is not: another caller can clear it between the
-        // release and the check, and the fetcher then awaits a deferred only it
-        // will ever complete — a deadlock that needs a race to reproduce.
-        var isOwner = false
-
-        val waitOn = sessionLock.withLock {
+        while (true) {
             cachedSession?.let {
                 return it
             }
 
-            inFlight
-                ?: CompletableDeferred<Session>().also {
-                    inFlight = it
-                    isOwner = true
+            // Ownership is decided inside the lock and never re-derived from
+            // shared state afterwards. Comparing against `inFlight` later looks
+            // equivalent and is not: another caller can clear it between the
+            // release and the check, and the fetcher then awaits a deferred only it
+            // will ever complete — a deadlock that needs a race to reproduce.
+            var isOwner = false
+
+            val waitOn = sessionLock.withLock {
+                cachedSession?.let {
+                    return it
                 }
+
+                inFlight
+                    ?: CompletableDeferred<Session>().also {
+                        inFlight = it
+                        isOwner = true
+                    }
+            }
+
+            if (!isOwner) {
+                try {
+                    return waitOn.await()
+                } catch (_: FetcherCancelled) {
+                    continue
+                }
+            }
+
+            return fetchAsOwner(waitOn)
         }
+    }
 
-        if (!isOwner) return waitOn.await()
+    /**
+     * Fetches the session for every caller waiting on [waitOn], and settles it whatever happens.
+     *
+     * Settling runs under [NonCancellable] because it is the one thing that must not be skipped. A
+     * cancelled coroutine that finds [sessionLock] taken is thrown out of `withLock` before it gets
+     * the lock (#283); here that left `inFlight` set and [waitOn] never completed, so every later
+     * caller waited on it forever. The waiters inside `BodyDownloads` held the account's lock while
+     * they did, and no conversation downloaded again until the process was killed.
+     *
+     * `inFlight` is cleared only while it is still [waitOn]: [invalidateSession] may have cleared
+     * it meanwhile and a newer fetch taken its place, which is not this fetch's to end.
+     */
+    private suspend fun fetchAsOwner(waitOn: CompletableDeferred<Session>): Session {
+        val fetched =
+            try {
+                fetchSession()
+            } catch (error: Throwable) {
+                withContext(NonCancellable) {
+                    sessionLock.withLock { if (inFlight === waitOn) inFlight = null }
 
-        return try {
-            val fetched = fetchSession()
+                    waitOn.completeExceptionally(
+                        if (error is CancellationException) FetcherCancelled() else error
+                    )
+                }
 
+                throw error
+            }
+
+        withContext(NonCancellable) {
             sessionLock.withLock {
                 cachedSession = fetched
                 gate = RequestGate(fetched.core.maxConcurrentRequests)
-                inFlight = null
+                if (inFlight === waitOn) inFlight = null
             }
 
             waitOn.complete(fetched)
-            fetched
-        } catch (error: Throwable) {
-            // Cleared before completing, so the next caller starts a fresh
-            // attempt rather than inheriting this failure forever.
-            sessionLock.withLock { inFlight = null }
-            waitOn.completeExceptionally(error)
-            throw error
         }
+
+        return fetched
+    }
+
+    /**
+     * What the callers waiting on a session fetch receive when the coroutine fetching it was
+     * cancelled: a reason to ask again, never thrown out of [session].
+     */
+    private class FetcherCancelled : Exception() {
+        override fun fillInStackTrace(): Throwable = this
     }
 
     /**
