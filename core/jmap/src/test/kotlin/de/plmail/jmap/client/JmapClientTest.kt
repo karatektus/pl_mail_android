@@ -13,10 +13,18 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class JmapClientTest {
 
     private val credential = Credential.AppPassword("plmail_${"ab".repeat(32)}")
@@ -83,6 +91,78 @@ class JmapClientTest {
         // The next caller must retry rather than inherit the cached failure —
         // a NAS that was rebooting is the common case, not a permanent state.
         assertEquals("e2e@plmail.test", client.session().username)
+    }
+
+    /** The first discovery never answers; every later one does. */
+    private fun firstDiscoveryHangs(): RecordingTransport {
+        var discoveries = 0
+
+        return RecordingTransport { _ ->
+            discoveries++
+            if (discoveries == 1) awaitCancellation()
+
+            HttpResponse(200, body = Fixture.read("session.json").encodeToByteArray())
+        }
+    }
+
+    @Test
+    fun `a fetch cancelled while the lock is taken does not stall every later caller`() = runTest {
+        // #283: the fetcher's coroutine is cancelled mid-request, and the lock
+        // it needs to clean up is held by somebody else at that moment. It was
+        // thrown out of withLock before clearing anything, and every caller
+        // after it waited forever on a fetch nobody would finish.
+        val transport = firstDiscoveryHangs()
+        val client = client(transport)
+
+        val fetcher = launch { client.session() }
+        runCurrent()
+        assertEquals(1, transport.calls)
+
+        client.sessionLock.lock()
+        fetcher.cancel()
+        runCurrent()
+        client.sessionLock.unlock()
+        fetcher.join()
+
+        val session = withTimeout(5.seconds) { client.session() }
+
+        assertEquals("e2e@plmail.test", session.username)
+        assertEquals(2, transport.calls, "the next caller must start a fetch of its own")
+    }
+
+    @Test
+    fun `a caller waiting on a cancelled fetch asks again rather than being cancelled`() = runTest {
+        // The fetch is shared, but the coroutine running it is one caller's
+        // own. Its going away must not end the others: handing them its
+        // CancellationException quietly stopped coroutines that were never
+        // cancelled, such as the live-updates loop.
+        val transport = firstDiscoveryHangs()
+        val client = client(transport)
+
+        val fetcher = launch { client.session() }
+        runCurrent()
+        val waiter = async { client.session() }
+        runCurrent()
+
+        fetcher.cancel()
+
+        val session = withTimeout(5.seconds) { waiter.await() }
+
+        assertEquals("e2e@plmail.test", session.username)
+        assertEquals(2, transport.calls)
+    }
+
+    @Test
+    fun `a cancelled caller is still cancelled`() = runTest {
+        val transport = firstDiscoveryHangs()
+        val client = client(transport)
+
+        val fetcher = async { client.session() }
+        runCurrent()
+        fetcher.cancel()
+
+        assertFailsWith<CancellationException> { fetcher.await() }
+        assertEquals(1, transport.calls, "a cancelled fetcher must not retry on its own")
     }
 
     @Test
