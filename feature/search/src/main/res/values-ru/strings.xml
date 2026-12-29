@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_placeholder">Поиск в почте</string>
+    <string name="search_clear">Очистить</string>
+    <string name="search_back">Назад</string>
+    <string name="search_recent">Недавние запросы</string>
+    <string name="search_forget">Забыть «%1$s»</string>
+    <string name="search_empty_no_matches">Подходящих писем нет.</string>
+    <string name="search_contradiction">is:read и is:unread вместе ничего не находят.</string>
+    <string name="search_account_lacks_mailbox">В учётной записи %1$s такой папки нет, поиск в ней не выполнялся.</string>
+    <string name="chip_from">От: %1$s</string>
+    <string name="chip_to">Кому: %1$s</string>
+    <string name="chip_subject">Тема: %1$s</string>
+    <string name="chip_attachment">С вложением</string>
+    <string name="chip_unread">Непрочитанные</string>
+    <string name="chip_read">Прочитанные</string>
+    <string name="chip_starred">Помеченные</string>
+    <string name="chip_in">В: %1$s</string>
+    <string name="chip_after">После %1$s</string>
+    <string name="chip_before">До %1$s</string>
+    <string name="filter_from">От…</string>
+    <string name="filter_date">Дата…</string>
+    <string name="filter_folder">Папка…</string>
+    <string name="filter_remove">Убрать %1$s</string>
+    <string name="search_date_today">Сегодня</string>
+    <string name="search_date_week">Последние 7 дней</string>
+    <string name="search_date_month">Последние 30 дней</string>
+    <string name="search_date_year">В этом году</string>
+    <string name="search_folder_inbox">Входящие</string>
+    <string name="search_folder_sent">Отправленные</string>
+    <string name="search_folder_drafts">Черновики</string>
+    <string name="search_folder_archive">Архив</string>
+    <string name="search_folder_junk">Спам</string>
+    <string name="search_folder_trash">Корзина</string>
+    <string name="search_clear_recent">Очистить всё</string>
+    <string name="search_for">Искать «%1$s»</string>
+    <string name="search_people">Люди</string>
+    <string name="search_edit_recent">Изменить «%1$s»</string>
+</resources>

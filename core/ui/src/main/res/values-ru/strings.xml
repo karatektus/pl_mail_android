@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="no_subject">(без темы)</string>
+    <string name="no_sender">(неизвестный отправитель)</string>
+    <string name="a11y_unread">Непрочитано</string>
+    <string name="thread_new_badge">Новое</string>
+    <string name="a11y_new">Только что пришло</string>
+    <string name="row_draft">Черновик</string>
+    <string name="a11y_has_draft">Содержит неотправленный черновик</string>
+    <string name="a11y_encrypted">со сквозным шифрованием</string>
+    <string name="a11y_has_attachment">есть вложение</string>
+    <string name="a11y_show_attachments">Показать вложения</string>
+    <string name="a11y_starred">помечено звездой</string>
+    <string name="a11y_star">Пометить звездой</string>
+    <string name="a11y_unstar">Снять звезду</string>
+    <string name="a11y_replied">есть ответ</string>
+    <plurals name="a11y_message_count">
+        <item quantity="one">%1$d письмо</item>
+        <item quantity="few">%1$d письма</item>
+        <item quantity="many">%1$d писем</item>
+        <item quantity="other">%1$d письма</item>
+    </plurals>
+    <string name="a11y_labelled">с меткой %1$s</string>
+    <plurals name="a11y_more_labels">
+        <item quantity="one">и ещё %1$d</item>
+        <item quantity="few">и ещё %1$d</item>
+        <item quantity="many">и ещё %1$d</item>
+        <item quantity="other">и ещё %1$d</item>
+    </plurals>
+    <string name="a11y_separator">, </string>
+    <string name="a11y_pinned">закреплено</string>
+    <string name="a11y_assigned_to">назначено: %1$s</string>
+</resources>

@@ -28,6 +28,7 @@ class AppLanguageTest {
         assertEquals(AppLanguage.FRENCH, AppLanguage.of("fr"))
         assertEquals(AppLanguage.DUTCH, AppLanguage.of("nl"))
         assertEquals(AppLanguage.KOREAN, AppLanguage.of("ko"))
+        assertEquals(AppLanguage.RUSSIAN, AppLanguage.of("ru"))
     }
 
     /**
@@ -45,6 +46,7 @@ class AppLanguageTest {
         assertEquals(AppLanguage.FRENCH, AppLanguage.of("fr-CA"))
         assertEquals(AppLanguage.DUTCH, AppLanguage.of("nl-BE"))
         assertEquals(AppLanguage.KOREAN, AppLanguage.of("ko-KR"))
+        assertEquals(AppLanguage.RUSSIAN, AppLanguage.of("ru-RU"))
     }
 
     /**
@@ -94,5 +96,6 @@ class AppLanguageTest {
         assertEquals("fr", AppLanguage.FRENCH.tag)
         assertEquals("nl", AppLanguage.DUTCH.tag)
         assertEquals("ko", AppLanguage.KOREAN.tag)
+        assertEquals("ru", AppLanguage.RUSSIAN.tag)
     }
 }

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_group_accounts">Учётные записи</string>
+    <string name="channel_description">Новая почта этой учётной записи — для меток, которые вы включили.</string>
+    <string name="notification_you">Вы</string>
+    <string name="no_subject">(без темы)</string>
+    <string name="encrypted_message">Зашифрованное письмо</string>
+    <string name="action_archive">В архив</string>
+    <string name="action_mark_read">Прочитано</string>
+    <string name="action_trash">Удалить</string>
+    <string name="action_star">Звезда</string>
+    <string name="action_reply">Ответить</string>
+    <string name="action_try_again">Повторить</string>
+    <string name="reply_hint">Ваш ответ</string>
+    <string name="reply_sending">Отправляем…</string>
+    <string name="reply_not_sent">Ответ не отправлен</string>
+    <string name="reply_failed_offline">Не было связи с сервером. Ваш ответ сохранён здесь.</string>
+    <string name="reply_failed_unanswerable">На это письмо нельзя ответить из уведомления. Откройте plMail, чтобы ответить.</string>
+    <string name="reply_failed_refused">Сервер не принял ответ. Откройте plMail, чтобы отправить его.</string>
+    <plurals name="new_messages">
+        <item quantity="one">%1$d новое письмо</item>
+        <item quantity="few">%1$d новых письма</item>
+        <item quantity="many">%1$d новых писем</item>
+        <item quantity="other">%1$d новых письма</item>
+    </plurals>
+    <plurals name="and_more">
+        <item quantity="one">и ещё %1$d</item>
+        <item quantity="few">и ещё %1$d</item>
+        <item quantity="many">и ещё %1$d</item>
+        <item quantity="other">и ещё %1$d</item>
+    </plurals>
+    <string name="channel_reminders">Напоминания</string>
+    <string name="channel_reminders_description">Напоминания календаря — в то время, которое вы задали у события.</string>
+    <string name="channel_server_updates">Обновления сервера</string>
+    <string name="channel_server_updates_description">Для сервера, который вы администрируете, есть более новая версия plMail.</string>
+</resources>

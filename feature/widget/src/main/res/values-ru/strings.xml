@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Почта</string>
+    <string name="widget_description">Ваша самая новая почта — из вкладки входящих, папки или метки на ваш выбор</string>
+    <string name="widget_compose">Написать</string>
+    <string name="widget_choose">Что показывать</string>
+    <string name="widget_empty">Здесь ничего нет</string>
+    <string name="widget_not_connected">Нажмите, чтобы подключить plMail к серверу</string>
+    <string name="widget_unread">Непрочитанные</string>
+    <string name="widget_inbox">Входящие</string>
+    <string name="widget_drafts">Черновики</string>
+    <string name="widget_sent">Отправленные</string>
+    <string name="widget_trash">Корзина</string>
+    <string name="widget_junk">Спам</string>
+    <string name="widget_archive">Архив</string>
+    <string name="widget_snoozed">Отложенные</string>
+    <string name="widget_flagged">Помеченные</string>
+    <string name="widget_other">Другое</string>
+    <string name="widget_whole_inbox">Все входящие</string>
+    <string name="widget_labels">Папки и метки</string>
+    <string name="widget_primary">Основное</string>
+    <string name="widget_social">Соцсети</string>
+    <string name="widget_promotions">Промоакции</string>
+    <string name="widget_updates">Оповещения</string>
+    <string name="widget_forums">Форумы</string>
+</resources>

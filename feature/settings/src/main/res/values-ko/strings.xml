@@ -77,6 +77,7 @@
     <string name="language_french">Français</string>
     <string name="language_dutch">Nederlands</string>
     <string name="language_korean">한국어</string>
+    <string name="language_russian">Русский</string>
     <string name="appearance_language_body">이 휴대전화에서 plMail에 표시할 언어입니다. 이 기기에만 적용되며 계정으로 전송되지 않고 브라우저나 다른 기기에도 영향을 주지 않습니다.</string>
     <string name="appearance_language_system">Android의 설정 → 앱 → plMail → 언어와 같은 설정입니다. 한쪽에서 변경하면 다른 쪽도 변경됩니다.</string>
     <string name="appearance_sync">웹과 동일하게</string>
