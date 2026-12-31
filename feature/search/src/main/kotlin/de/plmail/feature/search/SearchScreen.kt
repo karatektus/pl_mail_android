@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -121,8 +122,15 @@ fun SearchScreen(
     }
 
     // The keyboard opens with the screen: arriving at search and having to tap
-    // the box is a wasted step, and this screen has exactly one purpose.
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    // the box is a wasted step, and this screen has exactly one purpose. Not when
+    // it comes back from a result with its query still in it (#290): then the
+    // results are what is being returned to, and a keyboard would cover them.
+    LaunchedEffect(Unit) { if (state.query.isEmpty()) focus.requestFocus() }
+
+    // Where the results were scrolled to, kept by the view model while a result
+    // is open, so coming back lands on the row that was left rather than the top.
+    val listState =
+        rememberLazyListState(viewModel.resultsScroll.first, viewModel.resultsScroll.second)
 
     // Paging owns loading state; asking it rather than tracking a second copy is
     // what keeps the empty state from appearing for a moment mid-load.
@@ -256,7 +264,7 @@ fun SearchScreen(
                     }
 
                 else ->
-                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                         items(count = results.itemCount) { index ->
                             val thread = results[index] ?: return@items
 
@@ -265,7 +273,12 @@ fun SearchScreen(
                                 snippet =
                                     snippets[
                                         StoreKey.objectKey(thread.accountKey, thread.threadId)],
-                                onClick = { onOpenThread(thread.accountKey, thread.threadId) },
+                                onClick = {
+                                    viewModel.resultsScroll =
+                                        listState.firstVisibleItemIndex to
+                                            listState.firstVisibleItemScrollOffset
+                                    onOpenThread(thread.accountKey, thread.threadId)
+                                },
                                 onFiles = { name ->
                                     onFiles(thread.accountKey, thread.threadId, name)
                                 },

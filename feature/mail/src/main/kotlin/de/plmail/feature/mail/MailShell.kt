@@ -64,6 +64,8 @@ fun MailShell(
     /** A conversation to open straight away, from a notification tap. */
     openThread: ThreadTarget? = null,
     onThreadOpened: () -> Unit = {},
+    /** Where Back from [openThread]'s conversation goes instead of the list. See [MailPane]. */
+    onReturn: (() -> Unit)? = null,
     /** A list to go to, by its key, from the widget's title. */
     openList: String? = null,
     onListOpened: () -> Unit = {},
@@ -235,6 +237,7 @@ fun MailShell(
                 onEditDraft = onEditDraft,
                 openThread = openThread,
                 onThreadOpened = onThreadOpened,
+                onReturn = onReturn,
                 openList = openList,
                 onListOpened = onListOpened,
                 onSenderContact = onSenderContact,

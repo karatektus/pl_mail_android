@@ -252,8 +252,15 @@ constructor(
         }
     }
 
+    /**
+     * The results' scroll position, first visible row and its offset, while a result is open
+     * (#290). Not state anybody observes: the screen reads it once when it comes back.
+     */
+    var resultsScroll: Pair<Int, Int> = 0 to 0
+
     /** Leaves search, dropping the rows so re-entering does not flash the last query's results. */
     fun onLeave() {
+        resultsScroll = 0 to 0
         _query.value = ""
         _state.update { SearchUiState(recent = it.recent, emptyReason = EmptyReason.NotAsked) }
 
