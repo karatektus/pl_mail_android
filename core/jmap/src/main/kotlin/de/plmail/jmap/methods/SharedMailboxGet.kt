@@ -29,4 +29,32 @@ data class SharedMailboxSettings(
     val id: String,
     /** The person's unified inbox that also lists its mail, or null for its own inbox alone. */
     val unifiedInboxId: String? = null,
+    /**
+     * Whether its labels join the person's label rows while it is in an inbox (#293, pl_mail#1347).
+     * Null on a server from before it, which has no such switch.
+     */
+    val showLabels: Boolean? = null,
+)
+
+/** `SharedMailbox/set` of the one switch the app offers: "Show its labels" (#293). */
+class SharedMailboxShowLabels(private val accountId: String, private val show: Boolean) :
+    JmapMethod<SharedMailboxSetResult> {
+
+    override val name = "SharedMailbox/set"
+
+    override fun arguments(): JsonObject = buildJsonObject {
+        put(
+            "update",
+            buildJsonObject { put(accountId, buildJsonObject { put("showLabels", show) }) },
+        )
+    }
+
+    override fun decode(json: Json, arguments: JsonObject): SharedMailboxSetResult =
+        json.decodeFromJsonElement(SharedMailboxSetResult.serializer(), arguments)
+}
+
+@Serializable
+data class SharedMailboxSetResult(
+    val updated: Map<String, JsonObject?> = emptyMap(),
+    val notUpdated: Map<String, SetError> = emptyMap(),
 )

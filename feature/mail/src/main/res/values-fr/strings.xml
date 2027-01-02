@@ -192,6 +192,7 @@
     <string name="role_archive">Archives</string>
     <string name="role_snoozed">En attente</string>
     <string name="role_flagged">Suivis</string>
+    <string name="role_all_mail">Tous les messages</string>
     <string name="category_primary">Principal</string>
     <string name="category_social">Réseaux sociaux</string>
     <string name="category_promotions">Promotions</string>
@@ -289,6 +290,12 @@
     </plurals>
     <string name="always_show_remote_images">Toujours pour cet expéditeur</string>
     <string name="stop_remote_images">Ne plus afficher les images de cet expéditeur</string>
+    <string name="remote_images">Images</string>
+    <string name="remote_images_blocked">Les images sont bloquées</string>
+    <string name="remote_images_trusted">Les images de cet expéditeur sont affichées</string>
+    <string name="show_remote_images_once">Afficher cette fois</string>
+    <string name="show_original_short">Original</string>
+    <string name="show_adapted_short">Adapté</string>
     <string name="image_trust_failed">Impossible de modifier les expéditeurs dont les images s’affichent.</string>
     <string name="sidebar_account_no_labels">Aucun libellé propre</string>
     <string name="sidebar_label_shared_a11y">Aussi sur un autre compte</string>
@@ -372,4 +379,11 @@
     <string name="shared_mailbox_revoked">Vous n’avez plus accès à %1$s.</string>
     <string name="action_not_allowed">Vous pouvez lire les messages de %1$s, mais pas les ranger.</string>
     <string name="action_not_allowed_read">Vous pouvez seulement lire les messages de %1$s.</string>
+    <string name="label_in_account">%1$s · %2$s</string>
+    <string name="move_folder_needed_title">Créer des dossiers ?</string>
+    <string name="move_folder_needed_body">Déplacer vers « %1$s » nécessite un nouveau dossier sur le serveur de messagerie de %2$s. Les autres applications de messagerie le verront aussi.</string>
+    <string name="move_folder_needed_create">Créer les dossiers et déplacer</string>
+    <string name="move_folder_needed_skip">Déplacer seulement là où il existe</string>
+    <string name="label_row_hide">Masquer de la liste</string>
+    <string name="label_row_members">Ses libellés</string>
 </resources>

@@ -85,6 +85,11 @@ fun MailPane(
     /** A message's sender in the contacts (#117); null where the server has none. */
     onSenderContact: ((name: String?, address: String) -> Unit)? = null,
     onThreadOpened: () -> Unit = {},
+    /**
+     * Where Back from the conversation [openThread] opened goes instead of the list: search, for
+     * one picked from its results (#290). Null for the list, as for a notification tap.
+     */
+    onReturn: (() -> Unit)? = null,
     /** A list asked for from outside: [view] is it already, and an open reader is in its way. */
     openList: String? = null,
     onListOpened: () -> Unit = {},
@@ -99,6 +104,12 @@ fun MailPane(
     // The email an email row stands for (#106), null for a conversation's row.
     var selectedEmail by rememberSaveable { mutableStateOf<String?>(null) }
 
+    // The conversation [onReturn] is for, as account and thread; null once the
+    // reader shows anything else. Only that one goes back where it came from: a
+    // swipe or an auto-advance to the next row is mail from the list, and Back
+    // from it is Back to the list.
+    var returnFrom by rememberSaveable { mutableStateOf<List<String>?>(null) }
+
     // Which way the reader last moved: +1 to the next conversation, -1 to the
     // previous, 0 for one opened any other way. Only the arrival animation reads
     // it, so a conversation tapped in the list appears in place rather than
@@ -111,6 +122,7 @@ fun MailPane(
     val threads = viewModel.threads.collectAsLazyPagingItems()
 
     val openRow = { row: ThreadEntity, towards: Int ->
+        returnFrom = null
         step = towards
         selectedUid = row.uid
         selectedSubject = row.subject
@@ -131,6 +143,7 @@ fun MailPane(
     val labelSheet by viewModel.labelSheet.collectAsStateWithLifecycle()
     val moveSheet by viewModel.moveSheet.collectAsStateWithLifecycle()
     val pinQuestion by viewModel.pinQuestion.collectAsStateWithLifecycle()
+    val folderQuestion by viewModel.folderQuestion.collectAsStateWithLifecycle()
     val pinsOffered by viewModel.pinsOffered.collectAsStateWithLifecycle()
     val tabs by viewModel.tabs.collectAsStateWithLifecycle()
     val snackbars = remember { SnackbarHostState() }
@@ -175,6 +188,7 @@ fun MailPane(
             selectedAccount = target.accountKey
             selectedThread = target.threadId
             selectedEmail = null
+            returnFrom = if (onReturn != null) listOf(target.accountKey, target.threadId) else null
 
             navigator.navigateTo(ListDetailPaneScaffoldRole.Detail)
             onThreadOpened()
@@ -188,7 +202,18 @@ fun MailPane(
         scope.launch { navigator.navigateBack() }
     }
 
+    // After the one above, so it takes the gesture first; on a tablet, where that
+    // one is off, it is the only thing between Back and leaving the app.
+    val returnTo = onReturn?.takeIf {
+        returnFrom != null && returnFrom == listOf(selectedAccount, selectedThread)
+    }
+    BackHandler(enabled = returnTo != null) {
+        returnFrom = null
+        returnTo?.invoke()
+    }
+
     val closeReader = {
+        returnFrom = null
         close(navigator, scope) {
             selectedAccount = null
             selectedThread = null
@@ -377,7 +402,12 @@ fun MailPane(
                                     // leaves a pane already beside its list is a control
                                     // pointing at nothing.
                                     onBack =
-                                        if (navigator.canNavigateBack()) {
+                                        if (returnTo != null) {
+                                            {
+                                                returnFrom = null
+                                                returnTo()
+                                            }
+                                        } else if (navigator.canNavigateBack()) {
                                             { scope.launch { navigator.navigateBack() } }
                                         } else {
                                             null
@@ -420,6 +450,32 @@ fun MailPane(
             dismissButton = {
                 TextButton(onClick = viewModel::dismissPinQuestion) {
                     Text(stringResource(R.string.label_cancel))
+                }
+            },
+        )
+    }
+
+    folderQuestion?.let { question ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissFolderQuestion,
+            title = { Text(stringResource(R.string.move_folder_needed_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.move_folder_needed_body,
+                        question.label.path,
+                        question.accounts.joinToString(", "),
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.answerFolderQuestion(makeFolders = true) }) {
+                    Text(stringResource(R.string.move_folder_needed_create))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.answerFolderQuestion(makeFolders = false) }) {
+                    Text(stringResource(R.string.move_folder_needed_skip))
                 }
             },
         )

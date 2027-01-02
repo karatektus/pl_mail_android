@@ -122,6 +122,8 @@ constructor(
      * to know. Announcing is the last thing a sync does, not part of it.
      */
     private val announce: Set<@JvmSuppressWildcards NewMailListener> = emptySet(),
+    /** The rows of the merged label list, which follow the folders (#293). */
+    private val labelGroups: LabelGroupRefresh = LabelGroupRefresh {},
 ) {
 
     /**
@@ -464,6 +466,7 @@ constructor(
             val folders = client.send(request).result(get)
 
             mail.replaceMailboxes(accountKey, folders.list, folders.state)
+            labelGroups.refresh()
         } catch (cancellation: kotlinx.coroutines.CancellationException) {
             throw cancellation
         } catch (_: Exception) {}

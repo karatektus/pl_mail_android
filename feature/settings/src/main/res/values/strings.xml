@@ -479,4 +479,7 @@
     <string name="settings_server_version">Server %1$s</string>
     <string name="settings_on_web">All settings on the web</string>
     <string name="settings_on_web_summary">Your server is too old to show them here</string>
+    <!-- A shared mailbox's labels in the person's own label list (#293). -->
+    <string name="accounts_show_labels">Show its labels</string>
+    <string name="accounts_show_labels_summary">Its labels join yours in the label list, while it is in one of your inboxes.</string>
 </resources>

@@ -62,7 +62,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             TaskEntity::class,
             CollectionStateEntity::class,
         ],
-    version = 29,
+    version = 30,
     exportSchema = true,
     autoMigrations =
         [
@@ -97,6 +97,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             AutoMigration(from = 27, to = 28),
             // An address's default Reply-To (#264), and who has a conversation (#255).
             AutoMigration(from = 28, to = 29, spec = PlMailDatabase.FromV28::class),
+            // Rows of the merged label list, and labels listed apart (#293).
+            AutoMigration(from = 29, to = 30),
         ],
 )
 abstract class PlMailDatabase : RoomDatabase() {

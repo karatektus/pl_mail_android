@@ -96,6 +96,8 @@ constructor(
     @ApplicationScope private val scope: CoroutineScope,
     private val repages: RepageSignal,
     private val unifiedInboxes: UnifiedInboxRepository,
+    /** The rows of the merged label list, read with the folders (#293). */
+    private val labelGroups: LabelGroupRefresh,
 ) : ReachableAccounts {
 
     private val _failures = MutableStateFlow<List<SourceFailure>>(emptyList())
@@ -255,6 +257,29 @@ constructor(
     fun labelled(label: Label, pageSize: Int = PAGE_SIZE): Flow<PagingData<ThreadEntity>> =
         feed(labelSpec(label), pageSize)
 
+    /**
+     * All Mail (#282): everything outside Spam and the bin, the web's rule, in every account that
+     * has the view. Its Mailbox is a label no mail carries, so `inMailbox` would list nothing.
+     */
+    private fun allMailSpec(label: Label): FeedSpec {
+        val accounts = label.bindings.map { it.accountKey }.toSet()
+
+        return FeedSpec(label.feedId, skipAccountsWithoutFilter = true) { accountKey, _ ->
+            if (accountKey !in accounts) return@FeedSpec null
+
+            val outside =
+                listOf(TRASH_ROLE, ALL_MAIL_JUNK_ROLE).mapNotNull { role ->
+                    database.mailboxes().byRole(accountKey, role)?.let {
+                        EmailFilter.InMailbox(MailboxId(it.mailboxId))
+                    }
+                }
+
+            // An account with neither is one whose folders have not arrived yet: its whole
+            // mailbox would be listed, the bin included, so it waits for them.
+            outside.takeIf { it.isNotEmpty() }?.let(EmailFilter::Not)
+        }
+    }
+
     /** Starred mail outside the bin, the web's own rule (#224). */
     private val starredSpec =
         FeedSpec(STARRED.feedId, skipAccountsWithoutFilter = true) { accountKey, _ ->
@@ -275,6 +300,7 @@ constructor(
 
     private fun labelSpec(label: Label): FeedSpec {
         if (label.key == STARRED.key) return starredSpec
+        if (label.role == ALL_MAIL_ROLE) return allMailSpec(label)
 
         val byAccount = label.bindings.associate { it.accountKey to it.mailboxId }
 
@@ -746,6 +772,7 @@ constructor(
             // UnifiedInbox change, so they are read with every directory refresh,
             // which is what follows the Session's accounts.
             val inboxes = async { runCatching { unifiedInboxes.fetch(client, server, session) } }
+            val rows = async { runCatching { labelGroups.refresh() } }
 
             probing
                 .map { (accountKey, accountId) ->
@@ -754,6 +781,7 @@ constructor(
                 .awaitAll()
 
             inboxes.await()
+            rows.await()
         }
     }
 

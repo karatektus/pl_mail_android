@@ -314,4 +314,6 @@
     <string name="settings_server_version">Serveur %1$s</string>
     <string name="settings_on_web">Tous les réglages sur le web</string>
     <string name="settings_on_web_summary">Votre serveur est trop ancien pour les afficher ici</string>
+    <string name="accounts_show_labels">Afficher ses libellés</string>
+    <string name="accounts_show_labels_summary">Ses libellés rejoignent les vôtres dans la liste, tant qu\'elle est dans une de vos boîtes de réception.</string>
 </resources>

@@ -98,6 +98,12 @@ constructor(
 
         /** Answers the Session carries, which decide how lists are paged and drawn. */
         val SESSION =
-            setOf("conversationView", "accountInboxTabs", "labelsByAccount", "foldersInLabels")
+            setOf(
+                "conversationView",
+                "accountInboxTabs",
+                "labelsByAccount",
+                "labelsApart",
+                "foldersInLabels",
+            )
     }
 }

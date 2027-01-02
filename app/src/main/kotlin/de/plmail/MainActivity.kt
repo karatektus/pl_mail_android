@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -267,6 +268,11 @@ private fun PlMailApp(
     var searchPick by
         rememberSaveable(stateSaver = ThreadTargetSaver) { mutableStateOf<ThreadTarget?>(null) }
 
+    // Search, closed under the conversation a result opened, for Back from that
+    // conversation to reopen (#290) -- as the web app does. The query and its
+    // results live in the search view model, which outlives the screen.
+    var searchBehind by rememberSaveable { mutableStateOf(false) }
+
     // Over the mail list, never over the composer: the composer has closed by
     // the time the undo window is running, which is the whole point of a window
     // rather than a confirmation.
@@ -302,6 +308,7 @@ private fun PlMailApp(
         isDiagnosing = false
         isInSettings = false
         isSearching = false
+        searchBehind = false
     }
 
     LaunchedEffect(notification) {
@@ -310,6 +317,7 @@ private fun PlMailApp(
         // Search would otherwise still be on screen behind the composer after a
         // tap that arrived while the user was mid-query.
         isSearching = false
+        searchBehind = false
         composing = ComposeRequest.Reply(reply.accountKey, reply.emailId, all = false)
         onNotificationHandled()
     }
@@ -544,11 +552,12 @@ private fun PlMailApp(
                             }
                         } else if (screen == Screen.SEARCH) {
                             SearchScreen(
-                                // Closing search as well as picking: Back from the
-                                // opened conversation should return to the mail
-                                // list, not to a query the user has finished with.
+                                // Closed, because the conversation opens in the
+                                // mail pane, and remembered behind it: Back from
+                                // the conversation returns to the results (#290).
                                 onOpenThread = { accountKey, threadId ->
                                     isSearching = false
+                                    searchBehind = true
                                     searchPick = ThreadTarget(accountKey, threadId)
                                 },
                                 onBack = { isSearching = false },
@@ -562,6 +571,11 @@ private fun PlMailApp(
                                 AttachmentSheet(files = it, onDismiss = { searchFiles = null })
                             }
                         } else {
+                            // Any way out of the mail pane takes the opened
+                            // conversation with it, so nothing is left for search
+                            // to be behind when it comes back.
+                            DisposableEffect(Unit) { onDispose { searchBehind = false } }
+
                             MailShell(
                                 onSearch = { isSearching = true },
                                 onSettings = { isInSettings = true },
@@ -612,6 +626,15 @@ private fun PlMailApp(
                                     searchPick = null
                                     onNotificationHandled()
                                 },
+                                onReturn =
+                                    if (searchBehind) {
+                                        {
+                                            searchBehind = false
+                                            isSearching = true
+                                        }
+                                    } else {
+                                        null
+                                    },
                             )
                         }
                     }

@@ -5,14 +5,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -83,20 +86,52 @@ fun LabelEditor(
     applyTo: List<ActionTarget> = emptyList(),
     viewModel: LabelEditorViewModel = hiltViewModel(),
 ) {
-    val existing =
+    val found =
         when (request) {
             LabelEditorRequest.New -> null
             is LabelEditorRequest.Edit -> labels.firstOrNull { it.key == request.key }
         }
 
-    var name by remember(existing?.key) { mutableStateOf(existing?.name.orEmpty()) }
+    // A row of the merged list made of several labels, or of none this person may change, is
+    // edited as a row (#293): its own colour and Hide, and each of its labels on its own.
+    val members by viewModel.members.collectAsStateWithLifecycle()
+    var member by remember(found?.key) { mutableStateOf<Label?>(null) }
+    val isRow = found?.groupId != null && (found.bindings.size > 1 || !found.mayRename)
+
+    if (isRow && member == null) {
+        val rowState by viewModel.state.collectAsStateWithLifecycle()
+
+        LaunchedEffect(rowState.isDone) {
+            if (!rowState.isDone) return@LaunchedEffect
+            onDismiss()
+            viewModel.acknowledge()
+        }
+
+        RowEditor(
+            row = found,
+            members = members[found.groupId].orEmpty(),
+            state = rowState,
+            onEditMember = { member = it },
+            onSave = { color, hidden -> viewModel.saveRow(found, color?.wire, hidden) },
+            onDismiss = onDismiss,
+        )
+
+        return
+    }
+
+    val existing = member ?: found
+
+    var name by
+        remember(existing?.key, existing?.account) { mutableStateOf(existing?.name.orEmpty()) }
     // Resolved through the vocabulary rather than kept as the raw token, so a
     // colour this build does not know arrives as "none" in the picker instead of
     // as a swatch nothing can draw. Saving then clears it, which is the honest
     // outcome: the user is looking at a control that does not show the value.
     var color by
-        remember(existing?.key) { mutableStateOf(PlMailLabelColor.fromWire(existing?.color)) }
-    var confirmingDelete by remember(existing?.key) { mutableStateOf(false) }
+        remember(existing?.key, existing?.account) {
+            mutableStateOf(PlMailLabelColor.fromWire(existing?.color))
+        }
+    var confirmingDelete by remember(existing?.key, existing?.account) { mutableStateOf(false) }
 
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -218,6 +253,79 @@ fun LabelEditor(
                     else viewModel.save(existing, name, color?.wire)
                 },
             ) {
+                Text(stringResource(R.string.label_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.label_cancel)) }
+        },
+    )
+}
+
+/**
+ * A row of the merged label list (#293): the person's own colour for it and whether it is hidden,
+ * which `LabelGroup/set` keeps, and its labels one by one, each opening the label editor. The web's
+ * row dialog, for a row that is more than one label.
+ */
+@Composable
+private fun RowEditor(
+    row: Label,
+    members: List<Label>,
+    state: LabelEditorState,
+    onEditMember: (Label) -> Unit,
+    onSave: (PlMailLabelColor?, Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var color by remember(row.key) { mutableStateOf(PlMailLabelColor.fromWire(row.color)) }
+    // Shown, or the row would not be in the list to be edited from.
+    var hidden by remember(row.key) { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(row.path) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(PlMailTheme.spacing.small)) {
+                ColorPicker(selected = color, onSelect = { color = it })
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .toggleable(
+                                value = hidden,
+                                role = Role.Switch,
+                                onValueChange = { hidden = it },
+                            ),
+                ) {
+                    Text(stringResource(R.string.label_row_hide), modifier = Modifier.weight(1f))
+                    Switch(checked = hidden, onCheckedChange = null)
+                }
+
+                if (members.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.label_row_members),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = PlMailTheme.colors.inkMuted,
+                    )
+
+                    members.forEach { label ->
+                        TextButton(onClick = { onEditMember(label) }, enabled = label.mayRename) {
+                            Text(
+                                text =
+                                    label.accountName?.let {
+                                        stringResource(R.string.label_in_account, label.path, it)
+                                    } ?: label.path,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+
+                state.error?.let { Text(text = it, color = PlMailTheme.colors.danger) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !state.isWorking, onClick = { onSave(color, hidden) }) {
                 Text(stringResource(R.string.label_save))
             }
         },

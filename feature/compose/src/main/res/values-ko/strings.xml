@@ -29,6 +29,7 @@
     <string name="compose_italic">기울임꼴</string>
     <string name="compose_underline">밑줄</string>
     <string name="compose_bullets">글머리 기호 목록</string>
+    <string name="compose_quote">인용</string>
     <string name="compose_remove_recipient">%1$s 제거</string>
     <string name="compose_remove_attachment">%1$s 제거</string>
     <string name="compose_quoted_text">인용된 내용</string>

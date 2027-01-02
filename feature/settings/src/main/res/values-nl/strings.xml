@@ -307,4 +307,6 @@
     <string name="settings_server_version">Server %1$s</string>
     <string name="settings_on_web">Alle instellingen op het web</string>
     <string name="settings_on_web_summary">Je server is te oud om ze hier te tonen</string>
+    <string name="accounts_show_labels">Labels ervan tonen</string>
+    <string name="accounts_show_labels_summary">De labels ervan staan bij de jouwe in de labellijst, zolang het in een van je inboxen staat.</string>
 </resources>

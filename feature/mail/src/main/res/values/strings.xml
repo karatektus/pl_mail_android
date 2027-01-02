@@ -244,6 +244,7 @@
     <string name="role_archive">Archive</string>
     <string name="role_snoozed">Snoozed</string>
     <string name="role_flagged">Starred</string>
+    <string name="role_all_mail">All Mail</string>
 
     <!--
       The inbox categories, which are Gmail's tabs. Translated here for the same
@@ -387,6 +388,13 @@
     </plurals>
     <string name="always_show_remote_images">Always from this sender</string>
     <string name="stop_remote_images">Stop showing pictures from this sender</string>
+    <!-- The reader's compact controls under the header (#289). -->
+    <string name="remote_images">Pictures</string>
+    <string name="remote_images_blocked">Pictures are blocked</string>
+    <string name="remote_images_trusted">Pictures from this sender are shown</string>
+    <string name="show_remote_images_once">Show this once</string>
+    <string name="show_original_short">Original</string>
+    <string name="show_adapted_short">Adapted</string>
     <string name="image_trust_failed">Could not change whose pictures are shown.</string>
     <string name="sidebar_account_no_labels">No labels of its own</string>
     <string name="sidebar_label_shared_a11y">Also on another account</string>
@@ -470,4 +478,13 @@
     <string name="shared_mailbox_revoked">You no longer have access to %1$s.</string>
     <string name="action_not_allowed">You may read mail in %1$s, but not sort it.</string>
     <string name="action_not_allowed_read">You may only read mail in %1$s.</string>
+    <!-- A label of one account, where each account's label of a row is listed apart (#293). -->
+    <string name="label_in_account">%1$s · %2$s</string>
+    <!-- Move to a label row that needs a folder on an IMAP or Outlook account (#293). -->
+    <string name="move_folder_needed_title">Create folders?</string>
+    <string name="move_folder_needed_body">Moving to “%1$s” needs a new folder on the mail server of %2$s. Other mail apps will see it too.</string>
+    <string name="move_folder_needed_create">Create folders and move</string>
+    <string name="move_folder_needed_skip">Move only where it exists</string>
+    <string name="label_row_hide">Hide from the list</string>
+    <string name="label_row_members">Its labels</string>
 </resources>

@@ -136,8 +136,11 @@ fun moveDestinations(
 
         labels
             .filter { it.role == null && it.key != leaving?.key && it.key !in selection.onAll }
+            // A row of the merged list is a place for every account (#293): the server files the
+            // mail under each account's own label of it, making it where it may.
             .filter { label ->
-                accounts.all { key -> label.bindings.any { it.accountKey == key } }
+                label.groupId != null ||
+                    accounts.all { key -> label.bindings.any { it.accountKey == key } }
             }
             .forEach { add(MoveDestination.To(it, MailAction.MoveTo(it, leaving))) }
 

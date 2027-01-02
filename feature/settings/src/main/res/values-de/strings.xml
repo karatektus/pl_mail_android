@@ -348,4 +348,6 @@
     <string name="settings_server_version">Server %1$s</string>
     <string name="settings_on_web">Alle Einstellungen im Web</string>
     <string name="settings_on_web_summary">Dein Server ist zu alt, um sie hier zu zeigen</string>
+    <string name="accounts_show_labels">Seine Labels anzeigen</string>
+    <string name="accounts_show_labels_summary">Seine Labels stehen mit deinen in der Labelliste, solange es in einem deiner Posteingänge ist.</string>
 </resources>

@@ -64,6 +64,18 @@ constructor(
         val binFeed =
             database.mailboxes().byRole(accountKey, TRASH_ROLE)?.labelKey()?.let(::labelFeedId)
 
+        // All Mail's lists (#282), and what keeps a conversation out of them.
+        val allMail =
+            database.mailboxes().byRole(accountKey, ALL_MAIL_ROLE)?.let { view ->
+                AllMail(
+                    feeds = labelFeedIds(view.labelKey(), accountKey),
+                    outside =
+                        listOf(TRASH_ROLE, ALL_MAIL_JUNK_ROLE)
+                            .mapNotNull { database.mailboxes().byRole(accountKey, it)?.labelKey() }
+                            .toSet(),
+                )
+            }
+
         // Whether this server classifies mail at all, which decides what an
         // unclassified conversation means -- see targetFeeds. Read once for the
         // batch and outside the transaction: it is a fact about the server, and
@@ -109,6 +121,7 @@ constructor(
                     tabs,
                     wantsTabs,
                     emailBindings,
+                    allMail,
                 )
             }
         }
@@ -125,6 +138,7 @@ constructor(
         tabs: Set<String>?,
         wantsTabs: Boolean,
         emailBindings: Map<String, String>?,
+        allMail: AllMail?,
     ) {
         val uid = StoreKey.objectKey(accountKey, threadId)
 
@@ -158,11 +172,12 @@ constructor(
                 tabs,
                 wantsTabs,
                 emailBindings,
+                allMail,
             )
             return
         }
 
-        val targets = targetFeeds(thread, inboxKey, binFeed, classifies, tabs, wantsTabs)
+        val targets = targetFeeds(thread, inboxKey, binFeed, classifies, tabs, wantsTabs, allMail)
 
         live.forEach { (feedId, cursor) ->
             // A unified inbox's own list holds what the list it is a part of
@@ -201,6 +216,7 @@ constructor(
         tabs: Set<String>?,
         wantsTabs: Boolean,
         bindings: Map<String, String>,
+        allMail: AllMail?,
     ) {
         database.emails().inThread(thread.accountKey, thread.threadId).forEach { email ->
             val keys =
@@ -212,7 +228,8 @@ constructor(
                     isFlagged = email.isFlagged,
                 )
 
-            val targets = targetFeeds(alone, inboxKey, binFeed, classifies, tabs, wantsTabs)
+            val targets =
+                targetFeeds(alone, inboxKey, binFeed, classifies, tabs, wantsTabs, allMail)
             val sortDate = email.receivedAt ?: thread.latestReceivedAt
 
             live.forEach { (feedId, cursor) ->
@@ -278,10 +295,14 @@ constructor(
         classifies: Boolean,
         tabs: Set<String>?,
         wantsTabs: Boolean,
+        allMail: AllMail? = null,
     ): Set<String> {
         val carried = thread.labelKeys.split(",").filter { it.isNotBlank() }
         // The merged list and the account's own (#108), for each label it carries.
         val feeds = carried.flatMapTo(mutableSetOf()) { labelFeedIds(it, thread.accountKey) }
+
+        // All Mail is no label either (#282): everything outside Spam and the bin.
+        if (allMail != null && carried.none { it in allMail.outside }) feeds += allMail.feeds
 
         // Starred is a flag rather than a label, so nothing it carries says so (#224).
         if (thread.isListedAsStarred(binFeed?.removePrefix(LABEL_FEED_PREFIX))) {
@@ -346,3 +367,6 @@ internal fun emailEntry(
         threadId = thread.threadId,
         emailId = emailId,
     )
+
+/** An account's All Mail lists, and the labels that keep mail out of them (#282). */
+private class AllMail(val feeds: List<String>, val outside: Set<String>)

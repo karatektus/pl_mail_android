@@ -309,6 +309,17 @@ constructor(private val labels: LabelRepository, private val actions: MailAction
     private val _state = MutableStateFlow(LabelEditorState())
     val state: StateFlow<LabelEditorState> = _state.asStateFlow()
 
+    /** Each row's labels one by one, by row id, for the row dialog (#293). */
+    val members: StateFlow<Map<String, List<Label>>> =
+        labels
+            .observeRowMembers()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** A row's own colour and whether it is hidden (#293). */
+    fun saveRow(row: Label, color: String?, hidden: Boolean) = work {
+        labels.setRowLook(row, color, hidden)
+    }
+
     /**
      * Creates a label — and, when the dialog was opened from "Label as", puts it on the mail that
      * was being labelled.

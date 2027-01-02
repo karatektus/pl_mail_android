@@ -333,6 +333,19 @@ data class Session(
             (capabilities[Capability.LIST_VIEW]?.get("labelsByAccount") as? JsonPrimitive)
                 ?.booleanOrNull == true
 
+    /**
+     * Whether the merged label list lists each mailbox's label of a row on its own line, with the
+     * account's name (#293, pl_mail#1347): the web's "apart". False unless the server says true.
+     */
+    val labelsApart: Boolean
+        get() =
+            (capabilities[Capability.LIST_VIEW]?.get("labelsApart") as? JsonPrimitive)
+                ?.booleanOrNull == true
+
+    /** Whether [id] serves the rows of the merged label list, `LabelGroup/get` (#293). */
+    fun supportsLabelGroups(id: AccountId): Boolean =
+        account(id)?.accountCapabilities?.containsKey(Capability.LABEL_GROUPS) == true
+
     /** Whether the server can save an attachment to the user's connections (#24, pl_mail#936). */
     val hasIntegrations: Boolean
         get() = Capability.INTEGRATIONS in capabilities && allows("integrations")
