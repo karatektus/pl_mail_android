@@ -313,4 +313,6 @@
     <string name="settings_server_version">Сервер %1$s</string>
     <string name="settings_on_web">Все настройки в веб-версии</string>
     <string name="settings_on_web_summary">Ваш сервер слишком старый, чтобы показать их здесь</string>
+    <string name="accounts_show_labels">Показывать его ярлыки</string>
+    <string name="accounts_show_labels_summary">Его ярлыки появляются в вашем списке ярлыков, пока он находится в одной из ваших папок «Входящие».</string>
 </resources>

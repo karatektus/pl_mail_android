@@ -233,4 +233,5 @@
     <string name="compose_shared_on_behalf">Отправляется по поручению ящика, с вашим именем</string>
     <string name="compose_shared_draft_only">Только черновики</string>
     <string name="compose_error_draft_only">В %1$s можно писать черновики, но не отправлять их. Черновик останется там для того, кто может.</string>
+    <string name="compose_quote">Цитата</string>
 </resources>

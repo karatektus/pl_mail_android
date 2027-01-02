@@ -384,4 +384,18 @@
     <string name="shared_mailbox_revoked">У вас больше нет доступа к %1$s.</string>
     <string name="action_not_allowed">В %1$s вы можете читать почту, но не разбирать её.</string>
     <string name="action_not_allowed_read">В %1$s вы можете только читать почту.</string>
+    <string name="role_all_mail">Вся почта</string>
+    <string name="remote_images">Изображения</string>
+    <string name="remote_images_blocked">Изображения заблокированы</string>
+    <string name="remote_images_trusted">Изображения от этого отправителя показываются</string>
+    <string name="show_remote_images_once">Показать один раз</string>
+    <string name="show_original_short">Оригинал</string>
+    <string name="show_adapted_short">Адаптированный</string>
+    <string name="label_in_account">%1$s · %2$s</string>
+    <string name="move_folder_needed_title">Создать папки?</string>
+    <string name="move_folder_needed_body">Для перемещения в «%1$s» нужна новая папка на почтовом сервере %2$s. Другие почтовые приложения тоже её увидят.</string>
+    <string name="move_folder_needed_create">Создать папки и переместить</string>
+    <string name="move_folder_needed_skip">Переместить только туда, где она есть</string>
+    <string name="label_row_hide">Скрыть из списка</string>
+    <string name="label_row_members">Ярлыки в группе</string>
 </resources>
