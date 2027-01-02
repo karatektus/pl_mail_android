@@ -398,4 +398,37 @@
     <string name="move_folder_needed_skip">Переместить только туда, где она есть</string>
     <string name="label_row_hide">Скрыть из списка</string>
     <string name="label_row_members">Ярлыки в группе</string>
+    <string name="delete_forever">Удалить навсегда</string>
+    <string name="delete_forever_explains">Письмо будет удалено и с почтового сервера, восстановить его будет нельзя.</string>
+    <string name="delete_forever_cancel">Отмена</string>
+    <string name="delete_forever_failed">Не удалось удалить навсегда.</string>
+    <string name="preview_close">Закрыть</string>
+    <string name="preview_failed">Не удалось показать этот файл.</string>
+    <string name="archive_encrypted">Защищено паролем</string>
+    <string name="archive_truncated">Показаны только первые элементы. Скачайте архив, чтобы увидеть остальные.</string>
+    <string name="archive_empty">Архив пуст.</string>
+    <plurals name="delete_forever_title">
+        <item quantity="one">Удалить навсегда %1$d цепочку?</item>
+        <item quantity="few">Удалить навсегда %1$d цепочки?</item>
+        <item quantity="many">Удалить навсегда %1$d цепочек?</item>
+        <item quantity="other">Удалить навсегда %1$d цепочки?</item>
+    </plurals>
+    <plurals name="deleted_forever">
+        <item quantity="one">%1$d письмо удалено навсегда</item>
+        <item quantity="few">%1$d письма удалены навсегда</item>
+        <item quantity="many">%1$d писем удалено навсегда</item>
+        <item quantity="other">%1$d письма удалено навсегда</item>
+    </plurals>
+    <plurals name="archive_summary">
+        <item quantity="one">%1$d файл, %2$s в распакованном виде</item>
+        <item quantity="few">%1$d файла, %2$s в распакованном виде</item>
+        <item quantity="many">%1$d файлов, %2$s в распакованном виде</item>
+        <item quantity="other">%1$d файла, %2$s в распакованном виде</item>
+    </plurals>
+    <plurals name="archive_summary_partial">
+        <item quantity="one">Не менее %1$d файла, %2$s в распакованном виде</item>
+        <item quantity="few">Не менее %1$d файлов, %2$s в распакованном виде</item>
+        <item quantity="many">Не менее %1$d файлов, %2$s в распакованном виде</item>
+        <item quantity="other">Не менее %1$d файла, %2$s в распакованном виде</item>
+    </plurals>
 </resources>

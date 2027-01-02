@@ -487,4 +487,29 @@
     <string name="move_folder_needed_skip">Move only where it exists</string>
     <string name="label_row_hide">Hide from the list</string>
     <string name="label_row_members">Its labels</string>
+    <string name="delete_forever">Delete forever</string>
+    <string name="delete_forever_explains">It is deleted from your mail server too, and cannot be brought back.</string>
+    <string name="delete_forever_cancel">Cancel</string>
+    <string name="delete_forever_failed">Could not delete it for good.</string>
+    <string name="preview_close">Close</string>
+    <string name="preview_failed">Could not show this file.</string>
+    <string name="archive_encrypted">Password-protected</string>
+    <string name="archive_truncated">Only the first entries are listed. Download the archive for the rest.</string>
+    <string name="archive_empty">The archive is empty.</string>
+    <plurals name="delete_forever_title">
+        <item quantity="one">Delete %1$d conversation forever?</item>
+        <item quantity="other">Delete %1$d conversations forever?</item>
+    </plurals>
+    <plurals name="deleted_forever">
+        <item quantity="one">%1$d message deleted forever</item>
+        <item quantity="other">%1$d messages deleted forever</item>
+    </plurals>
+    <plurals name="archive_summary">
+        <item quantity="one">%1$d file, %2$s unpacked</item>
+        <item quantity="other">%1$d files, %2$s unpacked</item>
+    </plurals>
+    <plurals name="archive_summary_partial">
+        <item quantity="one">At least %1$d file, %2$s unpacked</item>
+        <item quantity="other">At least %1$d files, %2$s unpacked</item>
+    </plurals>
 </resources>

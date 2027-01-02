@@ -16,6 +16,7 @@ import de.plmail.core.data.MailCategory
 import de.plmail.core.data.MailInbox
 import de.plmail.core.data.MailRepository
 import de.plmail.core.data.MailTab
+import de.plmail.core.data.ServerPreferencesRepository
 import de.plmail.core.data.SidebarSections
 import de.plmail.core.data.SidebarSettings
 import de.plmail.core.data.UnifiedInboxRepository
@@ -48,7 +49,21 @@ constructor(
     tabs: InboxTabRepository,
     private val sidebar: SidebarSettings,
     unifiedInboxes: UnifiedInboxRepository,
+    preferences: ServerPreferencesRepository,
 ) : ViewModel() {
+
+    /**
+     * Where the app opens (#282, pl_mail#1403), as the server words it; null is the Inbox. See
+     * [StartPlace].
+     */
+    val startMailbox: StateFlow<String?> =
+        preferences.prefs
+            .map { it.startMailbox }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+                initialValue = null,
+            )
 
     /** Whether the drawer offers "New label": a policy may say no (#193). */
     val mayCreateLabels: StateFlow<Boolean> =

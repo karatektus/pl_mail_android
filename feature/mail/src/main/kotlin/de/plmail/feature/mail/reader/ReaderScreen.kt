@@ -98,6 +98,7 @@ import de.plmail.core.designsystem.PlMailTheme
 import de.plmail.core.ui.R as UiR
 import de.plmail.core.ui.SenderAvatar
 import de.plmail.core.ui.asListDate
+import de.plmail.feature.mail.DeleteForeverDialog
 import de.plmail.feature.mail.R
 import de.plmail.feature.mail.SnoozeMenu
 import de.plmail.feature.mail.SnoozePicker
@@ -159,6 +160,11 @@ fun ReaderScreen(
     onLabel: () -> Unit = {},
     /** Opens the "Move to" sheet, hosted beside it. */
     onMove: () -> Unit = {},
+    /**
+     * Deletes the conversation for good once the person has said yes (#257); null where it is not
+     * offered: outside the bin and Spam, or with the Delete-now buttons off.
+     */
+    onDeleteForever: (() -> Unit)? = null,
     /** Goes to a label's own list, from a chip under the subject. */
     onOpenLabel: (Label) -> Unit = {},
     /**
@@ -270,6 +276,20 @@ fun ReaderScreen(
     // one-off, and a rotation must not relaunch the document viewer.
     LaunchedEffect(viewModel) {
         viewModel.open.collect { openable -> context.openExternally(openable) }
+    }
+
+    val preview by viewModel.preview.collectAsStateWithLifecycle()
+
+    preview?.let { shown ->
+        AttachmentPreviewDialog(
+            shown = shown,
+            onClose = viewModel::closePreview,
+            onOpenWith = { viewModel.openWith(shown.attachment) },
+            onSave = {
+                saving = shown.attachment
+                savePicker.launch(shown.attachment.name ?: DEFAULT_SAVE_NAME)
+            },
+        )
     }
 
     state.failure?.let { failure ->
@@ -385,6 +405,7 @@ fun ReaderScreen(
                     onAction = onAction,
                     onLabel = onLabel,
                     onMove = onMove,
+                    onDeleteForever = onDeleteForever,
                 )
             },
             snackbarHost = { SnackbarHost(snackbars) },
@@ -741,10 +762,20 @@ private fun ReaderBar(
     onAction: (MailAction) -> Unit,
     onLabel: () -> Unit,
     onMove: () -> Unit,
+    onDeleteForever: (() -> Unit)? = null,
 ) {
     var isMenuOpen by remember { mutableStateOf(false) }
     var isSnoozeOpen by remember { mutableStateOf(false) }
     var isPickingTime by remember { mutableStateOf(false) }
+    var isAskingDeleteForever by remember { mutableStateOf(false) }
+
+    if (isAskingDeleteForever && onDeleteForever != null) {
+        DeleteForeverDialog(
+            count = 1,
+            onConfirm = onDeleteForever,
+            onDismiss = { isAskingDeleteForever = false },
+        )
+    }
 
     if (isPickingTime) {
         SnoozePicker(
@@ -878,6 +909,19 @@ private fun ReaderBar(
                         onClick = {
                             isMenuOpen = false
                             onLabel()
+                        },
+                    )
+                if (onDeleteForever != null && mayOrganize)
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                stringResource(R.string.delete_forever),
+                                color = PlMailTheme.colors.danger,
+                            )
+                        },
+                        onClick = {
+                            isMenuOpen = false
+                            isAskingDeleteForever = true
                         },
                     )
                 if (!mayOrganize) {

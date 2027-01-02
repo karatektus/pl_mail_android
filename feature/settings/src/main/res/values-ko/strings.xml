@@ -306,4 +306,10 @@
     <string name="settings_on_web_summary">서버 버전이 오래되어 여기에 표시할 수 없습니다</string>
     <string name="accounts_show_labels">라벨 표시</string>
     <string name="accounts_show_labels_summary">받은편지함에 있는 동안 이 사서함의 라벨이 내 라벨 목록에 함께 표시됩니다.</string>
+    <string name="start_mailbox_title">시작 위치</string>
+    <string name="start_mailbox_explains">이 앱과 웹에서 plMail이 여는 곳입니다. 선택한 받은편지함이나 라벨이 삭제되면 받은편지함이 열립니다.</string>
+    <string name="start_mailbox_inbox">받은편지함</string>
+    <string name="start_mailbox_all_mail">전체 메일</string>
+    <string name="start_mailbox_starred">별표편지함</string>
+    <string name="start_mailbox_done">완료</string>
 </resources>

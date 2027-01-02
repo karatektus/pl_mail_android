@@ -335,4 +335,25 @@
     <string name="move_folder_needed_skip">있는 곳에만 옮기기</string>
     <string name="label_row_hide">목록에서 숨기기</string>
     <string name="label_row_members">포함된 라벨</string>
+    <string name="delete_forever">영구 삭제</string>
+    <string name="delete_forever_explains">메일 서버에서도 삭제되며 되돌릴 수 없습니다.</string>
+    <string name="delete_forever_cancel">취소</string>
+    <string name="delete_forever_failed">영구 삭제하지 못했습니다.</string>
+    <string name="preview_close">닫기</string>
+    <string name="preview_failed">이 파일을 표시할 수 없습니다.</string>
+    <string name="archive_encrypted">비밀번호로 보호됨</string>
+    <string name="archive_truncated">처음 항목만 표시됩니다. 나머지는 압축 파일을 내려받으세요.</string>
+    <string name="archive_empty">압축 파일이 비어 있습니다.</string>
+    <plurals name="delete_forever_title">
+        <item quantity="other">대화 %1$d개를 영구 삭제할까요?</item>
+    </plurals>
+    <plurals name="deleted_forever">
+        <item quantity="other">메시지 %1$d개를 영구 삭제했습니다</item>
+    </plurals>
+    <plurals name="archive_summary">
+        <item quantity="other">파일 %1$d개, 압축 해제 시 %2$s</item>
+    </plurals>
+    <plurals name="archive_summary_partial">
+        <item quantity="other">파일 %1$d개 이상, 압축 해제 시 %2$s 이상</item>
+    </plurals>
 </resources>

@@ -6,11 +6,13 @@ import android.net.Uri
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
+import de.plmail.core.data.AttachmentPreviews
 import de.plmail.core.data.BlobStore
 import de.plmail.core.data.IntegrationSave
 import de.plmail.core.data.IntegrationsRepository
 import de.plmail.core.database.AttachmentEntity
 import de.plmail.feature.mail.R
+import de.plmail.jmap.methods.AttachmentPreview
 import de.plmail.jmap.methods.Integration
 import java.io.File
 import javax.inject.Inject
@@ -27,8 +29,25 @@ class AttachmentTransfers
 constructor(
     private val blobs: BlobStore,
     private val integrations: IntegrationsRepository,
+    private val previews: AttachmentPreviews,
     @param:ApplicationContext private val context: Context,
 ) {
+
+    /**
+     * What the server can show of [attachment] in the app (#285, #286), or null to hand it to
+     * another app as before.
+     *
+     * Pictures, sound, video and PDFs are not asked about: this app shows or hands those on itself,
+     * the server has no reader for them, and asking would only put a round trip in front of every
+     * photo.
+     */
+    suspend fun preview(attachment: AttachmentEntity): AttachmentPreview? {
+        val type = attachment.type.lowercase()
+
+        if (NOT_ASKED.any { type.startsWith(it) }) return null
+
+        return previews.of(attachment.accountKey, attachment.blobId)
+    }
 
     /** The file on this phone, downloaded first if it is not there yet. */
     suspend fun file(attachment: AttachmentEntity): File =
@@ -81,6 +100,9 @@ constructor(
     private companion object {
         /** Used when a part arrived with no filename, which happens more often than it should. */
         const val DEFAULT_NAME = "attachment"
+
+        /** The types [preview] does not ask about. */
+        val NOT_ASKED = listOf("image/", "audio/", "video/", "application/pdf")
     }
 }
 

@@ -104,7 +104,56 @@ class SearchPagerTest {
         assertEquals(listOf("6", "7"), page.rows.map { it.id })
     }
 
+    /**
+     * Best match first (#257, pl_mail#1402): sorted by `relevance`, paged by position, and each
+     * row's date is its rank, so the merge keeps the server's order and interleaves accounts by it.
+     */
+    @Test
+    fun `by relevance the query sorts by rank and the rows carry it`() = runTest {
+        val transport = transport()
+
+        val page = pager(transport, byRelevance = true).page(null, emptySet(), 10)
+
+        val query = callArguments(transport, "Email/query")
+        assertEquals(
+            "relevance",
+            query["sort"]!!.jsonArray[0].jsonObject["property"]!!.jsonPrimitive.content,
+        )
+        assertEquals(0, query["position"]!!.jsonPrimitive.content.toInt())
+        assertTrue("before" !in query["filter"]!!.jsonObject, "no date window on a ranked page")
+        assertEquals(listOf("6", "7"), page.rows.map { it.id })
+        assertEquals(
+            listOf(SearchPager.RANK_TOP, SearchPager.RANK_TOP - 1),
+            page.rows.map { it.sortDate },
+        )
+    }
+
+    /** The merge hands back the last row's date; here that names the position to go on from. */
+    @Test
+    fun `by relevance the cursor is the position, and the row it names is left out`() = runTest {
+        val transport = transport()
+
+        val page =
+            pager(transport, byRelevance = true)
+                .page(SearchPager.RANK_TOP - 24, alreadyEmitted = setOf("6"), limit = 10)
+
+        assertEquals(
+            24,
+            callArguments(transport, "Email/query")["position"]!!.jsonPrimitive.content.toInt(),
+        )
+        assertEquals(listOf("7"), page.rows.map { it.id })
+        assertEquals(SearchPager.RANK_TOP - 25, page.rows.single().sortDate)
+    }
+
     // -- helpers -----------------------------------------------------------
+
+    private fun callArguments(transport: RecordingTransport, method: String) =
+        Json.parseToJsonElement(transport.requests.last().body!!.decodeToString())
+            .jsonObject["methodCalls"]!!
+            .jsonArray
+            .map { it.jsonArray }
+            .single { it[0].jsonPrimitive.content == method }[1]
+            .jsonObject
 
     private fun methodNames(body: String): List<String> =
         Json.parseToJsonElement(body).jsonObject["methodCalls"]!!.jsonArray.map {
@@ -113,6 +162,7 @@ class SearchPagerTest {
 
     private fun pager(
         transport: RecordingTransport,
+        byRelevance: Boolean = false,
         onPage: suspend (List<de.plmail.jmap.mail.Email>, Map<String, SearchSnippet>) -> Unit =
             { _, _ ->
             },
@@ -128,6 +178,7 @@ class SearchPagerTest {
                 ),
             filter = filter,
             onPage = onPage,
+            byRelevance = byRelevance,
         )
 
     /** The query answers `[6, 7]`; the get replies in repository order, as the real server does. */

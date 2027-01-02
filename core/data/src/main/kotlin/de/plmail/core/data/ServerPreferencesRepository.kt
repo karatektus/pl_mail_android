@@ -7,6 +7,7 @@ import de.plmail.core.datastore.ServerPreferencesStore
 import de.plmail.jmap.client.JmapClient
 import de.plmail.jmap.methods.JmapMessageList
 import de.plmail.jmap.methods.PreferencesGet
+import de.plmail.jmap.methods.PreferencesSet
 import de.plmail.jmap.methods.UserSettingsGet
 import de.plmail.jmap.protocol.Capability
 import de.plmail.jmap.protocol.RequestBuilder
@@ -57,6 +58,8 @@ constructor(private val clients: AccountClients, private val store: ServerPrefer
                         markReadAfter = read.markReadAfter,
                         forwardQuoteFolded = read.forwardQuoteFolded != false,
                         list = read.messageList.toLook(),
+                        searchSort = read.searchSort,
+                        startMailbox = read.startMailbox,
                         encryption =
                             EncryptionRules(
                                 protectSubject = read.protectSubject != false,
@@ -72,6 +75,25 @@ constructor(private val clients: AccountClients, private val store: ServerPrefer
         } catch (_: Exception) {
             // See the docblock.
         }
+    }
+
+    /**
+     * Where the app opens (#282, pl_mail#1403), as [StartPlace] writes it. Kept here at once so the
+     * next start opens there; false when the server did not take it, and then nothing changed.
+     */
+    suspend fun setStartMailbox(value: String): Boolean {
+        val client = clients.current() ?: return false
+
+        if (!client.session().hasPreferences) return false
+
+        val request = RequestBuilder(using = Capability.USING_PREFERENCES)
+        val set = request.add(PreferencesSet(mapOf("startMailbox" to JsonPrimitive(value))))
+
+        if (client.send(request).result(set).notUpdated.isNotEmpty()) return false
+
+        store.set(current().copy(startMailbox = value))
+
+        return true
     }
 
     /**

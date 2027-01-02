@@ -39,6 +39,12 @@ data class ServerPreferences(
     /** The drawer's folders kept behind "More", by the server's name for each. */
     val foldersBehindMore: Set<String> = emptySet(),
     val list: ServerListLook = ServerListLook(),
+    /** The search order: `relevance`, or anything else for newest first. */
+    val searchSort: String? = null,
+    /**
+     * Where the app opens, in the server's words (`inbox`, `all`, `label:Work`); null is the Inbox.
+     */
+    val startMailbox: String? = null,
     val encryption: EncryptionRules = EncryptionRules(),
 )
 

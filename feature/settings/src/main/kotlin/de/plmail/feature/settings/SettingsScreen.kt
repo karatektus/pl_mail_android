@@ -136,6 +136,10 @@ fun SettingsScreen(
     LaunchedEffect(open) { catalogueModel.refresh() }
     BackHandler(enabled = open.isNotEmpty()) { up() }
 
+    var isChoosingStart by rememberSaveable { mutableStateOf(false) }
+
+    if (isChoosingStart) StartMailboxDialog(onDismiss = { isChoosingStart = false })
+
     val openWeb: ((String) -> Unit)? =
         accounts.webAppBase?.let { base -> { path -> uriHandler.openUri(base + path) } }
 
@@ -149,6 +153,7 @@ fun SettingsScreen(
             encryption = onEncryption,
             diagnostics = onDiagnostics,
             templates = onTemplates,
+            startMailbox = { isChoosingStart = true },
         )
     val actions =
         CatalogueActions(
@@ -282,6 +287,8 @@ internal data class SettingsLinks(
     val encryption: () -> Unit,
     val diagnostics: () -> Unit,
     val templates: (() -> Unit)?,
+    /** "Open on" (#282): a dialog of this screen's own. */
+    val startMailbox: () -> Unit = {},
 )
 
 /**
@@ -304,6 +311,7 @@ internal fun SettingsLinks.editorFor(setting: UserSetting): (() -> Unit)? =
                 "encryptionKeys",
                 "contactKeys" -> encryption
                 "notificationRules" -> notifications
+                "startMailbox" -> startMailbox
                 else -> null
             }
     }

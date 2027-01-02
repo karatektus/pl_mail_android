@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material3.CircularProgressIndicator
@@ -174,6 +175,7 @@ fun MailScreen(
     val uriHandler = LocalUriHandler.current
     val selection by viewModel.selection.collectAsStateWithLifecycle()
     val pinsOffered by viewModel.pinsOffered.collectAsStateWithLifecycle()
+    val mayDeleteForever by viewModel.mayDeleteForever.collectAsStateWithLifecycle()
     val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
     // Empty on every list but Primary -- the ViewModel decides that, so this
     // screen has no rule about where a digest belongs.
@@ -326,6 +328,12 @@ fun MailScreen(
                     // Unpin when every chosen conversation is pinned, pin otherwise;
                     // nothing on a server without pins (#105).
                     pin = if (pinsOffered) !threads.allPinned(selection) else null,
+                    // In the bin and Spam, in place of Delete, which could only
+                    // throw away mail already thrown away (#257).
+                    onDeleteForever =
+                        if (mayDeleteForever && label?.role in DISCARDED_ROLES) {
+                            { viewModel.purge(threads.targetsFor(selection)) }
+                        } else null,
                 )
             }
         },
@@ -1076,8 +1084,19 @@ private fun SelectionBar(
     isSnoozed: Boolean,
     /** True offers Pin, false Unpin, null neither (#105). */
     pin: Boolean? = null,
+    /** Delete forever in place of Delete, asked first (#257); null where it is not offered. */
+    onDeleteForever: (() -> Unit)? = null,
 ) {
     var isMenuOpen by remember { mutableStateOf(false) }
+    var isAskingDeleteForever by remember { mutableStateOf(false) }
+
+    if (isAskingDeleteForever && onDeleteForever != null) {
+        DeleteForeverDialog(
+            count = count,
+            onConfirm = onDeleteForever,
+            onDismiss = { isAskingDeleteForever = false },
+        )
+    }
     var isSnoozeOpen by remember { mutableStateOf(false) }
     var isPickingTime by remember { mutableStateOf(false) }
 
@@ -1121,11 +1140,21 @@ private fun SelectionBar(
                     contentDescription = stringResource(R.string.action_archive),
                 )
             }
-            IconButton(onClick = { onAction(MailAction.Trash) }) {
-                Icon(
-                    imageVector = Icons.Outlined.Delete,
-                    contentDescription = stringResource(R.string.action_trash),
-                )
+            if (onDeleteForever != null) {
+                IconButton(onClick = { isAskingDeleteForever = true }) {
+                    Icon(
+                        imageVector = Icons.Outlined.DeleteForever,
+                        contentDescription = stringResource(R.string.delete_forever),
+                        tint = PlMailTheme.colors.danger,
+                    )
+                }
+            } else {
+                IconButton(onClick = { onAction(MailAction.Trash) }) {
+                    Icon(
+                        imageVector = Icons.Outlined.Delete,
+                        contentDescription = stringResource(R.string.action_trash),
+                    )
+                }
             }
             IconButton(onClick = { onAction(MailAction.MarkRead(seen = true)) }) {
                 Icon(
@@ -1240,6 +1269,9 @@ private fun LazyPagingItems<ThreadEntity>.allPinned(selection: Set<String>): Boo
 private const val TRASH_ROLE = "trash"
 
 private const val JUNK_ROLE = "junk"
+
+/** Where mail already thrown away is: the bin and Spam, where Delete forever is offered. */
+private val DISCARDED_ROLES = setOf(TRASH_ROLE, JUNK_ROLE)
 
 private const val DRAFTS_ROLE = "drafts"
 

@@ -199,6 +199,31 @@ data class Session(
                 UserSettingsCapability((it["serverVersion"] as? JsonPrimitive)?.contentOrNull)
             }
 
+    /**
+     * Whether Delete forever may be offered (#257, pl_mail#1401): the server has `Email/purge` and
+     * the person switched the Delete-now buttons on. False on a server without it.
+     */
+    val mayDeleteForever: Boolean
+        get() =
+            (capabilities[Capability.DISPOSAL]?.get("deleteNow") as? JsonPrimitive)
+                ?.booleanOrNull == true
+
+    /**
+     * Whether the server shows documents and archives for the app: see
+     * [Capability.ATTACHMENT_PREVIEW].
+     */
+    val previewsAttachments: Boolean
+        get() = Capability.ATTACHMENT_PREVIEW in capabilities
+
+    /**
+     * Whether `Email/query` on this account sorts by `relevance` (#257, pl_mail#1402), read from
+     * the mail capability's `emailQuerySortOptions`. False on a server from before it.
+     */
+    fun sortsByRelevance(id: AccountId): Boolean =
+        (account(id)?.accountCapabilities?.get(Capability.MAIL)?.get("emailQuerySortOptions")
+                as? JsonArray)
+            ?.any { (it as? JsonPrimitive)?.contentOrNull == "relevance" } == true
+
     /** Whether the server keeps the person's preferences: see [Capability.PREFERENCES]. */
     val hasPreferences: Boolean
         get() = Capability.PREFERENCES in capabilities

@@ -48,6 +48,13 @@ data class JmapPreferences(
     /** Whether mail only some recipients could get encrypted is not sent at all. */
     val blockPartialEncryption: Boolean? = null,
     val messageList: JmapMessageList? = null,
+    /** The search order, `recent` or `relevance` (pl_mail#1402). */
+    val searchSort: String? = null,
+    /**
+     * Where the app opens (pl_mail#1403): `inbox`, `all`, `starred`, `inbox:<id>` or
+     * `label:<path>`. Null from a server without it.
+     */
+    val startMailbox: String? = null,
 )
 
 /** How the conversation list draws a row, in the server's words. */

@@ -386,4 +386,29 @@
     <string name="move_folder_needed_skip">Déplacer seulement là où il existe</string>
     <string name="label_row_hide">Masquer de la liste</string>
     <string name="label_row_members">Ses libellés</string>
+    <string name="delete_forever">Supprimer définitivement</string>
+    <string name="delete_forever_explains">Il est aussi supprimé de votre serveur de messagerie et ne pourra pas être récupéré.</string>
+    <string name="delete_forever_cancel">Annuler</string>
+    <string name="delete_forever_failed">Impossible de le supprimer définitivement.</string>
+    <string name="preview_close">Fermer</string>
+    <string name="preview_failed">Impossible d’afficher ce fichier.</string>
+    <string name="archive_encrypted">Protégé par mot de passe</string>
+    <string name="archive_truncated">Seules les premières entrées sont listées. Téléchargez l’archive pour le reste.</string>
+    <string name="archive_empty">L’archive est vide.</string>
+    <plurals name="delete_forever_title">
+        <item quantity="one">Supprimer définitivement %1$d conversation ?</item>
+        <item quantity="other">Supprimer définitivement %1$d conversations ?</item>
+    </plurals>
+    <plurals name="deleted_forever">
+        <item quantity="one">%1$d message supprimé définitivement</item>
+        <item quantity="other">%1$d messages supprimés définitivement</item>
+    </plurals>
+    <plurals name="archive_summary">
+        <item quantity="one">%1$d fichier, %2$s décompressé</item>
+        <item quantity="other">%1$d fichiers, %2$s décompressés</item>
+    </plurals>
+    <plurals name="archive_summary_partial">
+        <item quantity="one">Au moins %1$d fichier, %2$s décompressé</item>
+        <item quantity="other">Au moins %1$d fichiers, %2$s décompressés</item>
+    </plurals>
 </resources>
