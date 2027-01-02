@@ -782,9 +782,38 @@ constructor(
      * so a rotation mid-download is not a restart.
      */
     fun openAttachment(attachment: AttachmentEntity) {
+        // A part of a decrypted message is only on this phone: the server holds its ciphertext.
+        if (attachment.uid in _state.value.busyAttachments) return
+        if (DecryptedParts.parse(attachment.uid) != null) return openWith(attachment)
+
+        _state.update { it.copy(busyAttachments = it.busyAttachments + attachment.uid) }
+
+        viewModelScope.launch {
+            val shown = transfers.preview(attachment)
+
+            _state.update { it.copy(busyAttachments = it.busyAttachments - attachment.uid) }
+
+            // What the server can show is shown in the app (#285, #286); the rest goes to
+            // another app, as everything did before.
+            if (shown != null) _preview.value = ShownPreview(attachment, shown)
+            else openWith(attachment)
+        }
+    }
+
+    /** Downloads the attachment and hands it to another app: the way out of the viewer too. */
+    fun openWith(attachment: AttachmentEntity) {
         fetch(attachment, FailedAt.DOWNLOAD) { file ->
             _open.tryEmit(transfers.openable(attachment, file))
         }
+    }
+
+    private val _preview = MutableStateFlow<ShownPreview?>(null)
+
+    /** The attachment shown in the app's viewer, or null. */
+    val preview: StateFlow<ShownPreview?> = _preview.asStateFlow()
+
+    fun closePreview() {
+        _preview.value = null
     }
 
     /** Downloads if needed, then copies to [destination]. See [AttachmentTransfers.copy]. */

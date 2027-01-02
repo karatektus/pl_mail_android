@@ -22,12 +22,14 @@ import de.plmail.core.data.MailAction
 import de.plmail.core.data.MailActions
 import de.plmail.core.data.MailCategory
 import de.plmail.core.data.MailInbox
+import de.plmail.core.data.MailPurge
 import de.plmail.core.data.MailRepository
 import de.plmail.core.data.MailTab
 import de.plmail.core.data.MailView
 import de.plmail.core.data.MessageLoader
 import de.plmail.core.data.Outbox
 import de.plmail.core.data.Pins
+import de.plmail.core.data.PurgeOutcome
 import de.plmail.core.data.RecentMoves
 import de.plmail.core.data.ServerPreferencesRepository
 import de.plmail.core.data.ShownThreads
@@ -133,7 +135,20 @@ constructor(
     unifiedInboxes: UnifiedInboxRepository,
     private val pins: Pins,
     preferences: ServerPreferencesRepository,
+    private val purger: MailPurge,
 ) : ViewModel() {
+
+    /**
+     * Whether Delete forever is offered in the bin and in Spam (#257, pl_mail#1401): the server has
+     * it and the person switched the Delete-now buttons on.
+     */
+    private val _mayDeleteForever = MutableStateFlow(false)
+    val mayDeleteForever: StateFlow<Boolean> = _mayDeleteForever.asStateFlow()
+
+    /** What the last Delete forever came to, for one snackbar; null once shown. */
+    private val _purged = MutableStateFlow<PurgeNotice?>(null)
+    val purged: StateFlow<PurgeNotice?> = _purged.asStateFlow()
+    private var nextPurgeId = 0L
 
     val autoAdvance: StateFlow<AutoAdvance> =
         preferences.prefs
@@ -186,6 +201,7 @@ constructor(
 
     init {
         viewModelScope.launch { _pinsOffered.value = pins.offered() }
+        viewModelScope.launch { _mayDeleteForever.value = purger.offered() }
 
         checkAttention()
     }
@@ -266,6 +282,23 @@ constructor(
      * from the list the moment the local write lands, and a selection referring to conversations
      * that are no longer shown is a checkbox nobody can uncheck.
      */
+    /**
+     * Deletes [targets] for good, once the person has said yes (#257). Sent now rather than queued,
+     * and the rows leave only when the server has answered: see [MailPurge].
+     */
+    fun purge(targets: List<ActionTarget>) {
+        if (targets.isEmpty()) return
+        clearSelection()
+
+        viewModelScope.launch {
+            _purged.value = PurgeNotice(id = nextPurgeId++, outcome = purger.purge(targets))
+        }
+    }
+
+    fun purgeShown(id: Long) {
+        _purged.update { if (it?.id == id) null else it }
+    }
+
     fun apply(action: MailAction, targets: List<ActionTarget>) {
         if (targets.isEmpty()) return
         clearSelection()
@@ -897,3 +930,6 @@ data class FolderQuestion(
     val targets: List<ActionTarget>,
     val accounts: List<String>,
 )
+
+/** One Delete forever's outcome, keyed so two alike are two snackbars. */
+data class PurgeNotice(val id: Long, val outcome: PurgeOutcome)

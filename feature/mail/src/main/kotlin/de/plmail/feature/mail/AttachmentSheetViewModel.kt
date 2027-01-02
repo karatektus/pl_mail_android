@@ -11,6 +11,7 @@ import de.plmail.core.data.MessageLoader
 import de.plmail.core.database.AttachmentEntity
 import de.plmail.feature.mail.reader.AttachmentTransfers
 import de.plmail.feature.mail.reader.OpenableFile
+import de.plmail.feature.mail.reader.ShownPreview
 import de.plmail.feature.mail.reader.canSaveTo
 import de.plmail.jmap.methods.Integration
 import java.io.File
@@ -110,7 +111,35 @@ constructor(
         _state.value = AttachmentSheetState()
     }
 
+    private val _preview = MutableStateFlow<ShownPreview?>(null)
+
+    /** The file shown in the app's viewer (#285, #286), or null. */
+    val preview: StateFlow<ShownPreview?> = _preview.asStateFlow()
+
+    fun closePreview() {
+        _preview.value = null
+    }
+
+    /**
+     * Shows the file in the app where the server can (#285, #286); hands it to another app
+     * otherwise, as [openWith] does.
+     */
     fun openFile(attachment: AttachmentEntity) {
+        if (!begin(attachment)) return
+        val from = shown
+
+        viewModelScope.launch {
+            val preview = transfers.preview(attachment)
+
+            end(attachment, null)
+
+            if (shown != from) return@launch
+            if (preview != null) _preview.value = ShownPreview(attachment, preview)
+            else openWith(attachment)
+        }
+    }
+
+    fun openWith(attachment: AttachmentEntity) {
         val from = shown
 
         work(attachment, AttachmentNotice::OpenFailed) { file ->

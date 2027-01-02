@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import de.plmail.core.data.ActionTarget
 import de.plmail.core.data.MailView
+import de.plmail.core.data.StartPlace
 import de.plmail.core.data.isHome
 import de.plmail.core.designsystem.PlMailTheme
 import kotlinx.coroutines.launch
@@ -83,6 +84,7 @@ fun MailShell(
     val mayCreateLabels by viewModel.mayCreateLabels.collectAsStateWithLifecycle()
     val accountInboxes by viewModel.accountInboxes.collectAsStateWithLifecycle()
     val accountLabels by viewModel.accountLabels.collectAsStateWithLifecycle()
+    val startMailbox by viewModel.startMailbox.collectAsStateWithLifecycle()
 
     // The key rather than the MailView, because a Labelled view carries a Label,
     // and a Label carries its bindings and its counts -- both of which change
@@ -109,18 +111,23 @@ fun MailShell(
     // The unified inboxes the drawer draws, by id (pl_mail#265). Where it draws
     // several, the app opens on the first one's Primary.
     val inboxIds = inboxes.orEmpty().map { it.inbox.id }
-    val home = MailView.home(inboxIds)
+
+    // Where the person chose to open (#282, pl_mail#1403), where the drawer
+    // still has it; the first inbox's Primary otherwise. Also where Back goes.
+    val home = StartPlace.view(startMailbox, labels, inboxIds) ?: MailView.home(inboxIds)
 
     val selected =
-        MailView.restore(
-            selectedKey,
-            // The accounts' own labels too (#108), so one opened under its
-            // account stays that account's list.
-            labels + accountLabels.orEmpty().flatMap { it.labels } + accountInboxes,
-            tabs,
-            tabbed = wantsTabs,
-            inboxes = inboxIds,
-        )
+        if (selectedKey == null) home
+        else
+            MailView.restore(
+                selectedKey,
+                // The accounts' own labels too (#108), so one opened under its
+                // account stays that account's list.
+                labels + accountLabels.orEmpty().flatMap { it.labels } + accountInboxes,
+                tabs,
+                tabbed = wantsTabs,
+                inboxes = inboxIds,
+            )
 
     val isWide =
         currentWindowAdaptiveInfoV2()

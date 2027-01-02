@@ -482,4 +482,10 @@
     <!-- A shared mailbox's labels in the person's own label list (#293). -->
     <string name="accounts_show_labels">Show its labels</string>
     <string name="accounts_show_labels_summary">Its labels join yours in the label list, while it is in one of your inboxes.</string>
+    <string name="start_mailbox_title">Open on</string>
+    <string name="start_mailbox_explains">Where plMail opens, in this app and on the web. If the inbox or label you choose is deleted, it opens on the Inbox.</string>
+    <string name="start_mailbox_inbox">Inbox</string>
+    <string name="start_mailbox_all_mail">All Mail</string>
+    <string name="start_mailbox_starred">Starred</string>
+    <string name="start_mailbox_done">Done</string>
 </resources>

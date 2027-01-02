@@ -37,6 +37,17 @@ class SearchPager(
     private val filter: EmailFilter,
     /** Receives the page and the snippets keyed by email id. */
     private val onPage: suspend (List<Email>, Map<String, SearchSnippet>) -> Unit = { _, _ -> },
+    /**
+     * Best match first rather than newest (#257, pl_mail#1402), for an account whose server sorts
+     * by `relevance`.
+     *
+     * The merge orders rows by [FeedRow.sortDate] and pages each account from a cursor on it, and a
+     * rank is no date. So here the date is the rank: [RANK_TOP] less the result's position, and the
+     * cursor the merge hands back names the position to go on from. Accounts are then interleaved
+     * by rank, each one's best match beside the others' — the server ranks within one account and
+     * says nothing that would compare two.
+     */
+    private val byRelevance: Boolean = false,
 ) : FeedSource {
 
     override suspend fun page(
@@ -44,6 +55,8 @@ class SearchPager(
         alreadyEmitted: Set<String>,
         limit: Int,
     ): FeedPage {
+        if (byRelevance) return rankedPage(atOrBefore, alreadyEmitted, limit)
+
         val request = RequestBuilder()
 
         val query =
@@ -89,6 +102,61 @@ class SearchPager(
         return FeedPage(rows = rows, isExhausted = ids.size < limit + alreadyEmitted.size)
     }
 
+    /**
+     * A page by position, for [byRelevance]. The cursor is inclusive, as for dates, so the page
+     * starts at the row the merge last handed out and leaves it out by id.
+     */
+    private suspend fun rankedPage(
+        atOrBefore: Long?,
+        alreadyEmitted: Set<String>,
+        limit: Int,
+    ): FeedPage {
+        val position =
+            atOrBefore?.let { (RANK_TOP - it).coerceIn(0, Int.MAX_VALUE.toLong()).toInt() } ?: 0
+        val request = RequestBuilder()
+
+        val query =
+            request.add(
+                EmailQuery(
+                    accountId = accountId,
+                    filter = filter,
+                    sort = listOf(Comparator.MOST_RELEVANT),
+                    position = position,
+                    collapseThreads = true,
+                    limit = limit,
+                )
+            )
+
+        val get = request.add(EmailGet.byReference(accountId, query.reference("/ids")))
+
+        val snippets =
+            request.add(SearchSnippetGet.byReference(accountId, query.reference("/ids"), filter))
+
+        val results = client.send(request)
+        val ids = results.result(query).ids
+        val messages = results.result(get).ordered(ids)
+
+        onPage(messages, results.result(snippets).byEmail())
+
+        val rank = ids.withIndex().associate { (index, id) -> id.value to position + index }
+
+        val rows =
+            messages
+                .filter { it.id.value !in alreadyEmitted }
+                .mapNotNull { email ->
+                    val at = rank[email.id.value] ?: return@mapNotNull null
+
+                    FeedRow(
+                        accountKey = accountKey,
+                        id = email.id.value,
+                        threadId = email.threadId?.value ?: email.id.value,
+                        sortDate = RANK_TOP - at,
+                    )
+                }
+
+        return FeedPage(rows = rows, isExhausted = ids.size < limit)
+    }
+
     /** As in [AccountPager]: `before` is strict at one-second granularity, so open the window. */
     private fun windowed(atOrBefore: Long?): EmailFilter {
         val cursor = atOrBefore ?: return filter
@@ -98,7 +166,13 @@ class SearchPager(
         return EmailFilter.And(listOf(filter, before))
     }
 
-    private companion object {
+    internal companion object {
+        /**
+         * The [FeedRow.sortDate] of the best match, for [byRelevance]. Far above any date, so a
+         * ranked row cannot be mistaken for a dated one; a search list holds one kind only.
+         */
+        const val RANK_TOP = 4_000_000_000_000_000L
+
         fun Instant.utc(): String =
             java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'")
                 .withZone(java.time.ZoneOffset.UTC)

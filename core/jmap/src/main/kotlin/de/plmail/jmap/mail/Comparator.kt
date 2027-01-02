@@ -5,8 +5,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /**
- * A sort key. The server accepts exactly these five properties for `Email/query`; anything else is
- * refused rather than ignored.
+ * A sort key. The server refuses one it does not know rather than ignoring it, so [RELEVANCE] is
+ * only sent to an account whose `emailQuerySortOptions` lists it.
  */
 enum class SortProperty(val wire: String) {
     RECEIVED_AT("receivedAt"),
@@ -14,6 +14,9 @@ enum class SortProperty(val wire: String) {
     TO("to"),
     SUBJECT("subject"),
     SIZE("size"),
+
+    /** How well the mail matches the filter's text, best first (pl_mail#1402). */
+    RELEVANCE("relevance"),
 }
 
 data class Comparator(val property: SortProperty, val isAscending: Boolean = false) {
@@ -34,5 +37,8 @@ data class Comparator(val property: SortProperty, val isAscending: Boolean = fal
          * tell someone their search found nothing because the mail was never synced.
          */
         val OLDEST_FIRST = Comparator(SortProperty.RECEIVED_AT, isAscending = true)
+
+        /** Best match first; the server puts newest first among equal matches. */
+        val MOST_RELEVANT = Comparator(SortProperty.RELEVANCE, isAscending = false)
     }
 }

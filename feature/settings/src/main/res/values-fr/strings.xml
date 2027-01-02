@@ -316,4 +316,10 @@
     <string name="settings_on_web_summary">Votre serveur est trop ancien pour les afficher ici</string>
     <string name="accounts_show_labels">Afficher ses libellés</string>
     <string name="accounts_show_labels_summary">Ses libellés rejoignent les vôtres dans la liste, tant qu\'elle est dans une de vos boîtes de réception.</string>
+    <string name="start_mailbox_title">Ouvrir sur</string>
+    <string name="start_mailbox_explains">Où plMail s’ouvre, dans cette appli et sur le web. Si la boîte ou le libellé choisi est supprimé, il s’ouvre sur la boîte de réception.</string>
+    <string name="start_mailbox_inbox">Boîte de réception</string>
+    <string name="start_mailbox_all_mail">Tous les messages</string>
+    <string name="start_mailbox_starred">Suivis</string>
+    <string name="start_mailbox_done">OK</string>
 </resources>

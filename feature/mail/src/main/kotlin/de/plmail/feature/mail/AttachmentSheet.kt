@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.plmail.core.database.AttachmentEntity
 import de.plmail.core.database.ThreadEntity
 import de.plmail.core.designsystem.PlMailTheme
+import de.plmail.feature.mail.reader.AttachmentPreviewDialog
 import de.plmail.feature.mail.reader.Attachments
 import de.plmail.feature.mail.reader.DEFAULT_SAVE_NAME
 import de.plmail.feature.mail.reader.openExternally
@@ -95,6 +96,20 @@ fun AttachmentSheet(
             // Null is backing out of the picker, which is no failure.
             if (destination != null && uid != null) viewModel.save(files, uid, destination)
         }
+
+    val preview by viewModel.preview.collectAsStateWithLifecycle()
+
+    preview?.let { shown ->
+        AttachmentPreviewDialog(
+            shown = shown,
+            onClose = viewModel::closePreview,
+            onOpenWith = { viewModel.openWith(shown.attachment) },
+            onSave = {
+                saving = shown.attachment.uid
+                savePicker.launch(shown.attachment.name ?: DEFAULT_SAVE_NAME)
+            },
+        )
+    }
 
     AttachmentSheet(
         state = state,

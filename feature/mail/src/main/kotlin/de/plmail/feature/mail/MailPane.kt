@@ -145,6 +145,8 @@ fun MailPane(
     val pinQuestion by viewModel.pinQuestion.collectAsStateWithLifecycle()
     val folderQuestion by viewModel.folderQuestion.collectAsStateWithLifecycle()
     val pinsOffered by viewModel.pinsOffered.collectAsStateWithLifecycle()
+    val mayDeleteForever by viewModel.mayDeleteForever.collectAsStateWithLifecycle()
+    val purged by viewModel.purged.collectAsStateWithLifecycle()
     val tabs by viewModel.tabs.collectAsStateWithLifecycle()
     val snackbars = remember { SnackbarHostState() }
     // The row whose attachments are being shown, kept over a rotation: the
@@ -163,6 +165,8 @@ fun MailPane(
             viewModel.revocationSeen(name)
         }
     }
+
+    PurgeSnackbar(notice = purged, snackbars = snackbars, onShown = viewModel::purgeShown)
 
     UndoSnackbar(
         announcement = announcement,
@@ -384,6 +388,20 @@ fun MailPane(
                                             listOf(ActionTarget(account, thread, selectedEmail))
                                         )
                                     },
+                                    onDeleteForever =
+                                        if (
+                                            mayDeleteForever &&
+                                                view.browsedLabel?.role in DISCARDED_ROLES
+                                        ) {
+                                            {
+                                                viewModel.purge(
+                                                    listOf(
+                                                        ActionTarget(account, thread, selectedEmail)
+                                                    )
+                                                )
+                                                leaveConversation()
+                                            }
+                                        } else null,
                                     onOpenLabel = { label ->
                                         // The reader first, or on a phone the list
                                         // changes underneath a pane that is still
@@ -603,3 +621,6 @@ private fun NothingSelected() {
 }
 
 private const val TRASH_ROLE = "trash"
+
+/** The bin and Spam, where Delete forever is offered (#257). */
+private val DISCARDED_ROLES = setOf(TRASH_ROLE, "junk")

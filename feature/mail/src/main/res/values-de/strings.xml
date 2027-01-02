@@ -384,4 +384,29 @@
     <string name="move_folder_needed_skip">Nur verschieben, wo es ihn gibt</string>
     <string name="label_row_hide">In der Liste ausblenden</string>
     <string name="label_row_members">Seine Labels</string>
+    <string name="delete_forever">Endgültig löschen</string>
+    <string name="delete_forever_explains">Es wird auch auf deinem Mailserver gelöscht und lässt sich nicht zurückholen.</string>
+    <string name="delete_forever_cancel">Abbrechen</string>
+    <string name="delete_forever_failed">Konnte nicht endgültig gelöscht werden.</string>
+    <string name="preview_close">Schließen</string>
+    <string name="preview_failed">Diese Datei konnte nicht angezeigt werden.</string>
+    <string name="archive_encrypted">Passwortgeschützt</string>
+    <string name="archive_truncated">Nur die ersten Einträge werden gezeigt. Lade das Archiv für den Rest herunter.</string>
+    <string name="archive_empty">Das Archiv ist leer.</string>
+    <plurals name="delete_forever_title">
+        <item quantity="one">%1$d Konversation endgültig löschen?</item>
+        <item quantity="other">%1$d Konversationen endgültig löschen?</item>
+    </plurals>
+    <plurals name="deleted_forever">
+        <item quantity="one">%1$d Nachricht endgültig gelöscht</item>
+        <item quantity="other">%1$d Nachrichten endgültig gelöscht</item>
+    </plurals>
+    <plurals name="archive_summary">
+        <item quantity="one">%1$d Datei, %2$s entpackt</item>
+        <item quantity="other">%1$d Dateien, %2$s entpackt</item>
+    </plurals>
+    <plurals name="archive_summary_partial">
+        <item quantity="one">Mindestens %1$d Datei, %2$s entpackt</item>
+        <item quantity="other">Mindestens %1$d Dateien, %2$s entpackt</item>
+    </plurals>
 </resources>

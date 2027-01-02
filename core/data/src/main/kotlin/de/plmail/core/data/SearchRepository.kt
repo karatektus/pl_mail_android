@@ -60,6 +60,7 @@ constructor(
     private val credentials: CredentialStore,
     private val clients: AccountClients,
     private val mail: MailRepository,
+    private val preferences: ServerPreferencesRepository,
 ) {
 
     private val _snippets = MutableStateFlow<Map<String, SearchSnippet>>(emptyMap())
@@ -132,6 +133,10 @@ constructor(
 
         val skippedAccounts = mutableListOf<SkippedAccount>()
 
+        // The person's search order (#257): the web's Most relevant, where the
+        // account's server can rank; newest first otherwise, and always before it.
+        val wantsRelevance = preferences.current().searchSort == RELEVANCE
+
         val sources =
             session.mailAccountIds.mapNotNull { accountId ->
                 val accountKey = StoreKey.account(server, accountId.value)
@@ -157,6 +162,9 @@ constructor(
                             accountId = AccountId(accountId.value),
                             client = client,
                             filter = compiled.filter,
+                            byRelevance =
+                                wantsRelevance &&
+                                    session.sortsByRelevance(AccountId(accountId.value)),
                             onPage = { emails, pageSnippets ->
                                 // Cached like any other message, so opening a
                                 // result works offline and the reader has a row
@@ -243,6 +251,9 @@ constructor(
 
     private companion object {
         const val PAGE_SIZE = 25
+
+        /** `searchSort` for best match first; the other value is `recent`. */
+        const val RELEVANCE = "relevance"
     }
 }
 

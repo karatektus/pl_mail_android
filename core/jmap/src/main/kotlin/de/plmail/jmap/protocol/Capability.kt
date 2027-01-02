@@ -158,6 +158,21 @@ object Capability {
      */
     const val POLICIES = "urn:plmail:params:jmap:policies"
 
+    /**
+     * Deleting mail for good (#257, pl_mail#1401): `Email/purge`, and `{ deleteNow }` at the top of
+     * the Session, the person's Delete-now switch. Absent, or with the switch off, the app offers
+     * no Delete forever.
+     */
+    const val DISPOSAL = "urn:plmail:params:jmap:disposal"
+
+    /**
+     * The web's document viewer for an app (#285, #286, pl_mail#1404): `AttachmentPreview/get`,
+     * which answers a document with a page to show in a WebView, an archive with its listing and
+     * anything else with a reason. `{ grantLifetime }` at the top of the Session. Absent, every
+     * attachment is handed to another app as before.
+     */
+    const val ATTACHMENT_PREVIEW = "urn:plmail:params:jmap:attachmentpreview"
+
     /** What a person sets under Settings on the web, one object per person (pl_mail#1030). */
     const val PREFERENCES = "urn:plmail:params:jmap:preferences"
 
@@ -230,6 +245,12 @@ object Capability {
     val USING_AI = listOf(CORE, AI)
 
     val USING_PREFERENCES = listOf(CORE, PREFERENCES)
+
+    /** For `Email/purge`. */
+    val USING_DISPOSAL = listOf(CORE, MAIL, DISPOSAL)
+
+    /** For `AttachmentPreview/get`. */
+    val USING_ATTACHMENT_PREVIEW = listOf(CORE, MAIL, ATTACHMENT_PREVIEW)
 
     val USING_USER_SETTINGS = listOf(CORE, USER_SETTINGS)
 

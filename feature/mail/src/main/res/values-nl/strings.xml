@@ -356,4 +356,29 @@
     <string name="move_folder_needed_skip">Alleen verplaatsen waar hij bestaat</string>
     <string name="label_row_hide">Verbergen in de lijst</string>
     <string name="label_row_members">Labels erin</string>
+    <string name="delete_forever">Definitief verwijderen</string>
+    <string name="delete_forever_explains">Het wordt ook van je mailserver verwijderd en kan niet worden teruggehaald.</string>
+    <string name="delete_forever_cancel">Annuleren</string>
+    <string name="delete_forever_failed">Kon het niet definitief verwijderen.</string>
+    <string name="preview_close">Sluiten</string>
+    <string name="preview_failed">Dit bestand kon niet worden getoond.</string>
+    <string name="archive_encrypted">Met wachtwoord beveiligd</string>
+    <string name="archive_truncated">Alleen de eerste items worden getoond. Download het archief voor de rest.</string>
+    <string name="archive_empty">Het archief is leeg.</string>
+    <plurals name="delete_forever_title">
+        <item quantity="one">%1$d gesprek definitief verwijderen?</item>
+        <item quantity="other">%1$d gesprekken definitief verwijderen?</item>
+    </plurals>
+    <plurals name="deleted_forever">
+        <item quantity="one">%1$d bericht definitief verwijderd</item>
+        <item quantity="other">%1$d berichten definitief verwijderd</item>
+    </plurals>
+    <plurals name="archive_summary">
+        <item quantity="one">%1$d bestand, %2$s uitgepakt</item>
+        <item quantity="other">%1$d bestanden, %2$s uitgepakt</item>
+    </plurals>
+    <plurals name="archive_summary_partial">
+        <item quantity="one">Minstens %1$d bestand, %2$s uitgepakt</item>
+        <item quantity="other">Minstens %1$d bestanden, %2$s uitgepakt</item>
+    </plurals>
 </resources>
