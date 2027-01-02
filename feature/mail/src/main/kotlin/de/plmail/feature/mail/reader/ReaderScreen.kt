@@ -1167,49 +1167,29 @@ private fun Message(
             return@Column
         }
 
-        Row(modifier = Modifier.padding(horizontal = spacing.small)) {
-            if (message.remoteImages == RemoteImages.BLOCKED && profile.hasImagery) {
-                // Named rather than silent. A message with its pictures
-                // suppressed and no explanation looks broken, and the reason
-                // is one the user should get to weigh.
-                TextButton(onClick = onShowImages) {
-                    Text(stringResource(R.string.show_remote_images))
-                }
-
-                // Remembered for the sender, on the web's list too (#57).
-                if (message.canTrustImages) {
-                    TextButton(onClick = onTrustImages) {
-                        Text(stringResource(R.string.always_show_remote_images))
-                    }
-                }
-            }
-
-            // Shown because the sender is on the list: say so, and offer the way
-            // off it. Not for the web's "show every message's images" switch,
-            // which is not this sender's to undo.
-            if (
-                message.remoteImages == RemoteImages.ALLOWED &&
-                    message.imageTrust == ImageTrust.TRUSTED &&
-                    profile.hasImagery
-            ) {
-                TextButton(onClick = onDistrustImages) {
-                    Text(stringResource(R.string.stop_remote_images))
-                }
-            }
-
-            // Offered wherever the rendering was transformed, per the product's
-            // rule that a message may always be seen as it was sent.
-            if (style.isTransformed || message.showOriginal) {
-                TextButton(onClick = onToggleOriginal) {
-                    Text(
-                        stringResource(
-                            if (message.showOriginal) R.string.show_adapted
-                            else R.string.show_original
-                        )
-                    )
-                }
-            }
-        }
+        ReaderActionsRow(
+            pictures =
+                when {
+                    !profile.hasImagery -> null
+                    message.remoteImages == RemoteImages.BLOCKED ->
+                        PicturesState.Blocked(canTrust = message.canTrustImages)
+                    // Shown because the sender is on the list: offer the way off it. Not for the
+                    // web's "show every message's images" switch, which is not this sender's to
+                    // undo.
+                    message.remoteImages == RemoteImages.ALLOWED &&
+                        message.imageTrust == ImageTrust.TRUSTED -> PicturesState.Trusted
+                    else -> null
+                },
+            // Offered wherever the rendering was transformed, per the product's rule that a message
+            // may always be seen as it was sent.
+            original =
+                if (style.isTransformed || message.showOriginal) message.showOriginal else null,
+            onShowImages = onShowImages,
+            onTrustImages = onTrustImages,
+            onDistrustImages = onDistrustImages,
+            onToggleOriginal = onToggleOriginal,
+            modifier = Modifier.padding(horizontal = spacing.small),
+        )
 
         // A translation (#184), not for the user's own drafts and not for an
         // encrypted message, whose text the server does not hand a model.

@@ -8,7 +8,10 @@ import de.plmail.jmap.client.JmapClient
 import de.plmail.jmap.mail.Comparator
 import de.plmail.jmap.methods.EmailGet
 import de.plmail.jmap.methods.EmailQuery
+import de.plmail.jmap.methods.SharedMailboxGet
+import de.plmail.jmap.methods.SharedMailboxShowLabels
 import de.plmail.jmap.protocol.AccountId
+import de.plmail.jmap.protocol.Capability
 import de.plmail.jmap.protocol.RequestBuilder
 import de.plmail.jmap.protocol.SharedMailboxCapability
 import de.plmail.jmap.protocol.SyncWindow
@@ -75,6 +78,8 @@ data class AccountSummary(
     val shared: SharedMailboxCapability? = null,
     /** Whether the person may share it with somebody else, on the web (#226). */
     val shareable: Boolean = false,
+    /** A shared mailbox's "Show its labels" (#293), or null where there is none to show. */
+    val showLabels: Boolean? = null,
 ) {
     /** Where its problem is fixed on the web for this person, or null when not by them (#225). */
     val repairPage: String?
@@ -101,6 +106,8 @@ constructor(
     private val prefs: AccountPrefsStore,
     private val clients: AccountClients,
     credentials: CredentialStore,
+    /** The label rows, which the switch above moves (#293). */
+    private val labelGroups: LabelGroupRefresh = LabelGroupRefresh {},
 ) {
 
     /**
@@ -307,6 +314,39 @@ constructor(
      * The accounts shared with this person (#225), keyed by local uid: whose each is, and what they
      * may do in it. A session read like [serverWindows]; their own accounts are not in the map.
      */
+    /**
+     * Each shared mailbox's "Show its labels" (#293), by local uid; empty on a server without label
+     * groups, where there is no such switch.
+     */
+    suspend fun sharedLabelSwitches(): Map<String, Boolean> {
+        val client = clients.current() ?: return emptyMap()
+        val session = runCatching { client.session() }.getOrNull() ?: return emptyMap()
+        if (session.accountIds.none { session.supportsLabelGroups(it) }) return emptyMap()
+
+        val request = RequestBuilder(using = Capability.USING_SHARED_MAILBOXES)
+        val get = request.add(SharedMailboxGet())
+        val answer =
+            runCatching { client.send(request).result(get) }.getOrNull() ?: return emptyMap()
+        val byId = database.accounts().all().filter { it.isShared }.associateBy { it.accountId }
+
+        return answer.list
+            .mapNotNull { row -> row.showLabels?.let { show -> byId[row.id]?.uid?.to(show) } }
+            .toMap()
+    }
+
+    /** Switches a shared mailbox's labels into or out of the person's rows (#293). */
+    suspend fun setShowLabels(accountKey: String, show: Boolean) {
+        val account = database.accounts().byUid(accountKey) ?: return
+        val client = clients.current() ?: return
+
+        val request = RequestBuilder(using = Capability.USING_SHARED_MAILBOXES)
+        val set = request.add(SharedMailboxShowLabels(account.accountId, show))
+        val answer = client.send(request).result(set)
+
+        answer.notUpdated[account.accountId]?.let { error(it.description ?: it.type) }
+        labelGroups.refresh()
+    }
+
     suspend fun sharedMailboxes(): Map<String, SharedMailboxCapability> {
         val client = clients.current() ?: return emptyMap()
         val session = runCatching { client.session() }.getOrNull() ?: return emptyMap()

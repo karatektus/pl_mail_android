@@ -177,6 +177,7 @@
     <string name="role_archive">Archief</string>
     <string name="role_snoozed">Gesnoozed</string>
     <string name="role_flagged">Met ster</string>
+    <string name="role_all_mail">Alle berichten</string>
     <string name="category_primary">Primair</string>
     <string name="category_social">Sociaal</string>
     <string name="category_promotions">Reclame</string>
@@ -264,6 +265,12 @@
     </plurals>
     <string name="always_show_remote_images">Altijd van deze afzender</string>
     <string name="stop_remote_images">Geen afbeeldingen meer tonen van deze afzender</string>
+    <string name="remote_images">Afbeeldingen</string>
+    <string name="remote_images_blocked">Afbeeldingen zijn geblokkeerd</string>
+    <string name="remote_images_trusted">Afbeeldingen van deze afzender worden getoond</string>
+    <string name="show_remote_images_once">Deze keer tonen</string>
+    <string name="show_original_short">Origineel</string>
+    <string name="show_adapted_short">Aangepast</string>
     <string name="image_trust_failed">Van wie afbeeldingen worden getoond, kon niet worden gewijzigd.</string>
     <string name="sidebar_account_no_labels">Geen eigen labels</string>
     <string name="sidebar_label_shared_a11y">Ook bij een ander account</string>
@@ -342,4 +349,11 @@
     <string name="shared_mailbox_revoked">Je hebt geen toegang meer tot %1$s.</string>
     <string name="action_not_allowed">Je mag mail in %1$s lezen, maar niet ordenen.</string>
     <string name="action_not_allowed_read">Je mag mail in %1$s alleen lezen.</string>
+    <string name="label_in_account">%1$s · %2$s</string>
+    <string name="move_folder_needed_title">Mappen aanmaken?</string>
+    <string name="move_folder_needed_body">Verplaatsen naar “%1$s” vraagt een nieuwe map op de mailserver van %2$s. Andere mailapps zien die ook.</string>
+    <string name="move_folder_needed_create">Mappen aanmaken en verplaatsen</string>
+    <string name="move_folder_needed_skip">Alleen verplaatsen waar hij bestaat</string>
+    <string name="label_row_hide">Verbergen in de lijst</string>
+    <string name="label_row_members">Labels erin</string>
 </resources>

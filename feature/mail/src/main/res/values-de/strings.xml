@@ -184,6 +184,7 @@
     <string name="role_archive">Archiv</string>
     <string name="role_snoozed">Zurückgestellt</string>
     <string name="role_flagged">Markiert</string>
+    <string name="role_all_mail">Alle Nachrichten</string>
 
     <!--
       Gmail's own German words for the same five tabs. Somebody arriving from
@@ -287,6 +288,12 @@
     </plurals>
     <string name="always_show_remote_images">Immer von diesem Absender</string>
     <string name="stop_remote_images">Bilder dieses Absenders nicht mehr anzeigen</string>
+    <string name="remote_images">Bilder</string>
+    <string name="remote_images_blocked">Bilder sind blockiert</string>
+    <string name="remote_images_trusted">Bilder dieses Absenders werden angezeigt</string>
+    <string name="show_remote_images_once">Diesmal anzeigen</string>
+    <string name="show_original_short">Original</string>
+    <string name="show_adapted_short">Angepasst</string>
     <string name="image_trust_failed">Konnte nicht ändern, wessen Bilder angezeigt werden.</string>
     <string name="sidebar_account_no_labels">Keine eigenen Labels</string>
     <string name="sidebar_label_shared_a11y">Auch in einem anderen Konto</string>
@@ -370,4 +377,11 @@
     <string name="shared_mailbox_revoked">Du hast keinen Zugriff mehr auf %1$s.</string>
     <string name="action_not_allowed">Du darfst die Mails in %1$s lesen, aber nicht sortieren.</string>
     <string name="action_not_allowed_read">Du darfst die Mails in %1$s nur lesen.</string>
+    <string name="label_in_account">%1$s · %2$s</string>
+    <string name="move_folder_needed_title">Ordner anlegen?</string>
+    <string name="move_folder_needed_body">Zum Verschieben nach „%1$s“ braucht es einen neuen Ordner auf dem Mailserver von %2$s. Andere Mail-Apps sehen ihn auch.</string>
+    <string name="move_folder_needed_create">Ordner anlegen und verschieben</string>
+    <string name="move_folder_needed_skip">Nur verschieben, wo es ihn gibt</string>
+    <string name="label_row_hide">In der Liste ausblenden</string>
+    <string name="label_row_members">Seine Labels</string>
 </resources>

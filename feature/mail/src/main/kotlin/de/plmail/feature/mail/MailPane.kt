@@ -143,6 +143,7 @@ fun MailPane(
     val labelSheet by viewModel.labelSheet.collectAsStateWithLifecycle()
     val moveSheet by viewModel.moveSheet.collectAsStateWithLifecycle()
     val pinQuestion by viewModel.pinQuestion.collectAsStateWithLifecycle()
+    val folderQuestion by viewModel.folderQuestion.collectAsStateWithLifecycle()
     val pinsOffered by viewModel.pinsOffered.collectAsStateWithLifecycle()
     val tabs by viewModel.tabs.collectAsStateWithLifecycle()
     val snackbars = remember { SnackbarHostState() }
@@ -449,6 +450,32 @@ fun MailPane(
             dismissButton = {
                 TextButton(onClick = viewModel::dismissPinQuestion) {
                     Text(stringResource(R.string.label_cancel))
+                }
+            },
+        )
+    }
+
+    folderQuestion?.let { question ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissFolderQuestion,
+            title = { Text(stringResource(R.string.move_folder_needed_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.move_folder_needed_body,
+                        question.label.path,
+                        question.accounts.joinToString(", "),
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.answerFolderQuestion(makeFolders = true) }) {
+                    Text(stringResource(R.string.move_folder_needed_create))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.answerFolderQuestion(makeFolders = false) }) {
+                    Text(stringResource(R.string.move_folder_needed_skip))
                 }
             },
         )

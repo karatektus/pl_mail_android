@@ -82,6 +82,7 @@ class MailRepository @Inject constructor(private val database: PlMailDatabase) {
                             session.wantsInboxTabs && session.sharedMailbox(id) == null,
                         conversationView = session.conversationView,
                         labelsByAccount = session.labelsByAccount,
+                        labelsApart = session.labelsApart,
                         hasTeam =
                             session.sharedMailbox(id) != null || session.isSharedWithOthers(id),
                     )
@@ -152,10 +153,27 @@ class MailRepository @Inject constructor(private val database: PlMailDatabase) {
         mailboxes: List<Mailbox>,
         state: String? = null,
     ) {
-        val fresh = mailboxes.map { it.toEntity(accountKey) }
-
         database.withTransaction {
             val held = database.mailboxes().forAccount(accountKey)
+            val heldByUid = held.associateBy { it.uid }
+
+            // A Mailbox says nothing of the row it is drawn in (#293): that comes from
+            // LabelGroup/get, which is asked after this. Kept until then, or every folder re-read
+            // would break the rows apart for a moment.
+            val fresh =
+                mailboxes
+                    .map { it.toEntity(accountKey) }
+                    .map { row ->
+                        heldByUid[row.uid]?.let {
+                            row.copy(
+                                groupId = it.groupId,
+                                groupOrder = it.groupOrder,
+                                groupColor = it.groupColor,
+                                groupHidden = it.groupHidden,
+                            )
+                        } ?: row
+                    }
+
             val stale = held.map { it.uid } - fresh.map { it.uid }.toSet()
 
             database.mailboxes().upsert(fresh)

@@ -7,6 +7,7 @@ import androidx.paging.cachedIn
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.plmail.core.data.AccountAttention
 import de.plmail.core.data.AccountsRepository
+import de.plmail.core.data.ActionOutcome
 import de.plmail.core.data.ActionTarget
 import de.plmail.core.data.CategoryArrivals
 import de.plmail.core.data.CategoryDigest
@@ -39,6 +40,7 @@ import de.plmail.core.data.withStarred
 import de.plmail.core.data.within
 import de.plmail.core.database.AccountEntity
 import de.plmail.core.database.ThreadEntity
+import de.plmail.jmap.methods.LabelGroupApply
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -285,8 +287,88 @@ constructor(
                     recentMoves.record(it)
                 }
 
-            announcements.announce(actions.apply(action, targets))
+            val rest = fileInRows(action, targets)
+            if (rest.isNotEmpty()) announcements.announce(actions.apply(action, rest))
         }
+    }
+
+    private val _folderQuestion = MutableStateFlow<FolderQuestion?>(null)
+
+    /** "Create folders and move" or "Move only where it exists", as the web asks it (#293). */
+    val folderQuestion: StateFlow<FolderQuestion?> = _folderQuestion.asStateFlow()
+
+    /**
+     * Label as and Move to a row of the merged list, for the mail whose account has no label of it
+     * yet (#293), and the targets left for the mail actions, which have one.
+     *
+     * Where an account has the label, the change goes the way it always has: at once on screen,
+     * queued when offline, with Undo. Only an account that has none needs the server to make it,
+     * which `LabelGroup/apply` does.
+     */
+    private suspend fun fileInRows(
+        action: MailAction,
+        targets: List<ActionTarget>,
+    ): List<ActionTarget> {
+        val (label, kind, from) =
+            when (action) {
+                is MailAction.SetLabel ->
+                    Triple(
+                        action.label,
+                        if (action.applied) LabelGroupApply.Action.ADD
+                        else LabelGroupApply.Action.REMOVE,
+                        null,
+                    )
+                is MailAction.MoveTo ->
+                    Triple(
+                        action.target ?: return targets,
+                        LabelGroupApply.Action.MOVE,
+                        action.leaving,
+                    )
+                else -> return targets
+            }
+
+        if (label.groupId == null) return targets
+
+        val unbound = targets.filter { target ->
+            label.bindings.none { it.accountKey == target.accountKey }
+        }
+        // Taking off a label the account does not have leaves nothing to do there.
+        if (unbound.isEmpty() || kind == LabelGroupApply.Action.REMOVE)
+            return targets - unbound.toSet()
+
+        val filed = labelRepository.applyRow(label, unbound, kind, from)
+
+        if (filed.folderNeeded.isNotEmpty()) {
+            _folderQuestion.value =
+                FolderQuestion(label, from, filed.folderNeeded, filed.folderAccounts)
+        }
+        filed.failure?.let {
+            announcements.announce(
+                ActionOutcome.Rejected(UndoableAction(action, unbound, emptyList()), it)
+            )
+        }
+
+        return targets - unbound.toSet()
+    }
+
+    /** The answer to [folderQuestion]: make the folders and move, or move only where they exist. */
+    fun answerFolderQuestion(makeFolders: Boolean) {
+        val question = _folderQuestion.value ?: return
+        _folderQuestion.value = null
+
+        viewModelScope.launch {
+            labelRepository.applyRow(
+                question.label,
+                question.targets,
+                LabelGroupApply.Action.MOVE,
+                question.from,
+                makeFolder = makeFolders,
+            )
+        }
+    }
+
+    fun dismissFolderQuestion() {
+        _folderQuestion.value = null
     }
 
     /** "Pin anyway": the pin the question was about, made. */
@@ -804,3 +886,14 @@ private data class PagerKey(
 
 /** "Pin anyway?" (#105): what would be pinned, and how many pins there already are. */
 data class PinQuestion(val targets: List<ActionTarget>, val pinned: Int)
+
+/**
+ * A move to a row that needs a new folder on the mail server of [accounts] (#293): mail apps other
+ * than plMail see it too, so it is asked, as on the web.
+ */
+data class FolderQuestion(
+    val label: Label,
+    val from: Label?,
+    val targets: List<ActionTarget>,
+    val accounts: List<String>,
+)

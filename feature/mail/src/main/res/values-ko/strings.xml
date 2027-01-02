@@ -163,6 +163,7 @@
     <string name="role_archive">보관</string>
     <string name="role_snoozed">다시 알림</string>
     <string name="role_flagged">별표편지함</string>
+    <string name="role_all_mail">전체보관함</string>
     <string name="category_primary">기본</string>
     <string name="category_social">소셜</string>
     <string name="category_promotions">프로모션</string>
@@ -243,6 +244,12 @@
     </plurals>
     <string name="always_show_remote_images">이 발신자는 항상 표시</string>
     <string name="stop_remote_images">이 발신자의 이미지 표시 중지</string>
+    <string name="remote_images">사진</string>
+    <string name="remote_images_blocked">사진이 차단되었습니다</string>
+    <string name="remote_images_trusted">이 보낸 사람의 사진을 표시합니다</string>
+    <string name="show_remote_images_once">이번만 보기</string>
+    <string name="show_original_short">원본</string>
+    <string name="show_adapted_short">조정됨</string>
     <string name="image_trust_failed">이미지를 표시할 발신자를 변경하지 못했습니다.</string>
     <string name="sidebar_account_no_labels">만든 라벨 없음</string>
     <string name="sidebar_label_shared_a11y">다른 계정에도 있음</string>
@@ -321,4 +328,11 @@
     <string name="shared_mailbox_revoked">%1$s에 더 이상 액세스할 수 없습니다.</string>
     <string name="action_not_allowed">%1$s의 메일을 읽을 수 있지만 정리할 수는 없습니다.</string>
     <string name="action_not_allowed_read">%1$s의 메일은 읽기만 할 수 있습니다.</string>
+    <string name="label_in_account">%1$s · %2$s</string>
+    <string name="move_folder_needed_title">폴더를 만들까요?</string>
+    <string name="move_folder_needed_body">“%1$s”(으)로 옮기려면 %2$s의 메일 서버에 새 폴더가 필요합니다. 다른 메일 앱에서도 보입니다.</string>
+    <string name="move_folder_needed_create">폴더 만들고 옮기기</string>
+    <string name="move_folder_needed_skip">있는 곳에만 옮기기</string>
+    <string name="label_row_hide">목록에서 숨기기</string>
+    <string name="label_row_members">포함된 라벨</string>
 </resources>

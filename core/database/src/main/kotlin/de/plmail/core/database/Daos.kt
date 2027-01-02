@@ -156,13 +156,13 @@ interface MailboxDao {
     /**
      * Binding id to collapse key, for one account.
      *
-     * What a thread row's labels are resolved through when it is summarised. `labelId` where the
-     * server sends one and the row's own uid otherwise, matching `MailboxEntity.labelKey()` —
-     * duplicated here as SQL because doing it in Kotlin would mean loading every mailbox row per
-     * page, and this is on the write path of every sync.
+     * What a thread row's labels are resolved through when it is summarised. The row of the merged
+     * label list where the server sends one (#293), else `labelId`, else the row's own uid,
+     * matching `MailboxEntity.labelKey()` — duplicated here as SQL because doing it in Kotlin would
+     * mean loading every mailbox row per page, and this is on the write path of every sync.
      */
     @Query(
-        "SELECT mailboxId, COALESCE(labelId, uid) AS labelKey FROM mailboxes WHERE accountKey = :accountKey"
+        "SELECT mailboxId, COALESCE(groupId, labelId, uid) AS labelKey FROM mailboxes WHERE accountKey = :accountKey"
     )
     suspend fun bindingKeyRows(accountKey: String): List<BindingKey>
 
@@ -174,6 +174,12 @@ interface MailboxDao {
 @Dao
 interface ThreadDao {
     @Query("SELECT * FROM threads WHERE uid = :uid") suspend fun byUid(uid: String): ThreadEntity?
+
+    /**
+     * One account's conversations that carry a label, to re-key them when the rows change (#293).
+     */
+    @Query("SELECT * FROM threads WHERE accountKey = :accountKey AND labelKeys != ''")
+    suspend fun labelledIn(accountKey: String): List<ThreadEntity>
 
     /** Moves every row that showed [path] to [picture]; see `SenderPictures`. */
     @Query(

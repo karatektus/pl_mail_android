@@ -47,6 +47,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +63,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -851,7 +853,7 @@ internal fun ThreadList(
                     // inbox of four messages look truncated rather than short. The
                     // line implies another row is coming and then none does.
                     if (index < threads.itemCount - 1) {
-                        PlMailDivider(startIndent = ROW_TEXT_INSET)
+                        PlMailDivider(startIndent = rowTextInset())
                     }
                 } else {
                     // Not read from disk yet (#194). A row's height, divider
@@ -859,7 +861,7 @@ internal fun ThreadList(
                     // row that replaces it.
                     ThreadRowPlaceholder()
                     if (index < threads.itemCount - 1) {
-                        PlMailDivider(startIndent = ROW_TEXT_INSET)
+                        PlMailDivider(startIndent = rowTextInset())
                     }
                 }
             }
@@ -988,11 +990,20 @@ internal fun hasNothingToShow(
 /**
  * How far the row's text column starts from the edge.
  *
- * The gutter plus the avatar plus the gap between them. Kept as one constant rather than three
- * additions at the call site so the divider cannot drift out of alignment with the text it is
- * separating.
+ * The gutter plus the avatar plus the gap between them, the same three values `ThreadRow` lays out
+ * with, so the divider cannot drift out of alignment with the text it is separating: not when Dense
+ * shrinks the avatar (#281), and not when the avatars are switched off.
  */
-private val ROW_TEXT_INSET = 72.dp
+@Composable
+@ReadOnlyComposable
+private fun rowTextInset(): Dp {
+    val spacing = PlMailTheme.spacing
+    return if (PlMailTheme.list.avatars) {
+        spacing.gutter + PlMailTheme.avatar + spacing.medium
+    } else {
+        spacing.gutter
+    }
+}
 
 /**
  * How far the list scrolls past the compose button.

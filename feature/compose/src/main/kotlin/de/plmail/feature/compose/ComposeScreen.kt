@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FormatBold
 import androidx.compose.material.icons.filled.FormatItalic
+import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.FormatUnderlined
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Schedule
@@ -74,6 +75,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -162,7 +164,11 @@ fun ComposeScreen(
     // it. Writing state back into the editor on every recomposition would move
     // the cursor to the end of the line on every keystroke, which is the classic
     // way a Compose text field becomes unusable.
-    LaunchedEffect(body.annotatedString) { viewModel.setBody(body.toHtml()) }
+    LaunchedEffect(body.annotatedString) {
+        // Enter on an empty last line of a quote leaves it, as on the web (#292).
+        WriterQuotes.leaveOnEmptyLine(body)
+        viewModel.setBody(WriterQuotes.fromEditor(body.toHtml()))
+    }
 
     // The other direction, and only when the ViewModel has put a body into
     // the draft: a reopened draft, shared text. Counted rather than compared,
@@ -172,7 +178,7 @@ fun ComposeScreen(
 
     LaunchedEffect(state.bodyLoads) {
         if (state.bodyLoads != loadedBody) {
-            body.setHtml(state.draft.bodyHtml)
+            body.setHtml(WriterQuotes.toEditor(state.draft.bodyHtml))
             loadedBody = state.bodyLoads
         }
     }
@@ -183,9 +189,9 @@ fun ComposeScreen(
         val edit = state.pendingInsert ?: return@LaunchedEffect
 
         if (body.annotatedString.text.isBlank()) {
-            body.setHtml(edit.html)
+            body.setHtml(WriterQuotes.toEditor(edit.html))
         } else {
-            body.insertHtmlAfterSelection("<p></p>" + edit.html)
+            body.insertHtmlAfterSelection("<p></p>" + WriterQuotes.toEditor(edit.html))
         }
 
         viewModel.inserted(edit.serial)
@@ -507,9 +513,15 @@ fun ComposeScreen(
                     }
 
                 CompositionLocalProvider(LocalImageLoader provides images) {
+                    var bodyLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+                    val quoteBar = PlMailTheme.colors.inkFaint
+                    val bodyPadding = RichTextEditorDefaults.richTextEditorWithoutLabelPadding()
+
                     RichTextEditor(
                         state = body,
                         placeholder = { Text(stringResource(R.string.compose_body_hint)) },
+                        contentPadding = bodyPadding,
+                        onTextLayout = { bodyLayout = it },
                         // Its own defaults draw the Material filled-field container --
                         // a grey block behind the message, which turns "write" into
                         // "fill in". The editor is the page here, so it takes the page.
@@ -524,25 +536,28 @@ fun ComposeScreen(
                                 textColor = PlMailTheme.colors.ink,
                             ),
                         modifier =
-                            Modifier.fillMaxWidth().heightIn(min = 240.dp).onFocusChanged { focus ->
-                                // Set here and cleared only when the header opens --
-                                // never on losing focus. Tapping Bold may take focus off
-                                // the editor, and a bar that hid itself the instant it
-                                // was used would be worse than one drawn over the
-                                // message. Opening the header is the honest signal that
-                                // the user has gone back to the envelope.
-                                if (focus.isFocused) isWritingBody = true
+                            Modifier.fillMaxWidth()
+                                .heightIn(min = 240.dp)
+                                .drawQuoteBars(body, { bodyLayout }, bodyPadding, quoteBar)
+                                .onFocusChanged { focus ->
+                                    // Set here and cleared only when the header opens --
+                                    // never on losing focus. Tapping Bold may take focus off
+                                    // the editor, and a bar that hid itself the instant it
+                                    // was used would be worse than one drawn over the
+                                    // message. Opening the header is the honest signal that
+                                    // the user has gone back to the envelope.
+                                    if (focus.isFocused) isWritingBody = true
 
-                                // Folded when the message itself takes the cursor, and
-                                // on nothing else -- not on the keyboard appearing,
-                                // which also happens when the user taps To. And never
-                                // over an empty To line: there is nothing to summarise
-                                // yet, and hiding the field somebody has still to fill
-                                // in would be the worst moment to save four rows.
-                                if (focus.isFocused && state.draft.hasRecipients) {
-                                    isHeaderExpanded = false
-                                }
-                            },
+                                    // Folded when the message itself takes the cursor, and
+                                    // on nothing else -- not on the keyboard appearing,
+                                    // which also happens when the user taps To. And never
+                                    // over an empty To line: there is nothing to summarise
+                                    // yet, and hiding the field somebody has still to fill
+                                    // in would be the worst moment to save four rows.
+                                    if (focus.isFocused && state.draft.hasRecipients) {
+                                        isHeaderExpanded = false
+                                    }
+                                },
                     )
                 }
 
@@ -927,9 +942,9 @@ internal fun ColumnScope.OverflowMenuItems(
 }
 
 /**
- * Bold, italic, underline and a bullet list.
+ * Bold, italic, underline, a bullet list and a quote.
  *
- * Deliberately four controls rather than a full toolbar. These are the ones people actually reach
+ * Deliberately five controls rather than a full toolbar. These are the ones people actually reach
  * for on a phone, and every additional one is another HTML construct the editor has to serialise
  * correctly into a message that has to render in someone else's client.
  *
@@ -966,6 +981,20 @@ private fun Formatting(
                 Icons.AutoMirrored.Filled.FormatListBulleted,
                 stringResource(R.string.compose_bullets),
             )
+        }
+
+        // Beside the lists, as on the web (#292): the chosen lines, or the one the cursor is in,
+        // set off with a bar; pressed again inside a quote, the bar comes off.
+        IconButton(
+            onClick = {
+                if (WriterQuotes.isQuoted(state)) {
+                    state.removeParagraphStyle(WriterQuotes.QuoteStyle)
+                } else {
+                    state.addParagraphStyle(WriterQuotes.QuoteStyle)
+                }
+            }
+        ) {
+            Icon(Icons.Filled.FormatQuote, stringResource(R.string.compose_quote))
         }
 
         // Beside the formatting, where the caret is: a template goes in there.

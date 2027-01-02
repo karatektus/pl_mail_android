@@ -72,6 +72,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -428,9 +429,10 @@ private fun PhotoGrid(
     val photos = picker.entries.filter { !it.isFolder }
     // A search comes in the service's order of relevance, not by date: headings there gave each
     // photo a row of its own.
+    val today = LocalToday.current
     val days =
-        remember(picker.entries, picker.searched, locale) {
-            if (picker.searched != null) listOf(null to photos) else byDay(photos, locale)
+        remember(picker.entries, picker.searched, locale, today) {
+            if (picker.searched != null) listOf(null to photos) else byDay(photos, locale, today)
         }
 
     LaunchedEffect(grid, picker.nextCursor) {
@@ -879,6 +881,12 @@ private fun Spinner() {
         CircularProgressIndicator()
     }
 }
+
+/**
+ * Today, for the day headings. A local so a screenshot can hold it still: its photos are from a
+ * fixed year, and the year appears in their headings once it is no longer this one.
+ */
+internal val LocalToday = staticCompositionLocalOf<LocalDate> { LocalDate.now() }
 
 /**
  * Photos under the day they are from, in the order the service gave them, as Immich heads them:

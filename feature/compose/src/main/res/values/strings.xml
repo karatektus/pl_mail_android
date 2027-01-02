@@ -60,6 +60,7 @@
     <string name="compose_italic">Italic</string>
     <string name="compose_underline">Underline</string>
     <string name="compose_bullets">Bullet list</string>
+    <string name="compose_quote">Quote</string>
 
     <!-- Names the person so the action is unambiguous with several chips on one line. -->
     <string name="compose_remove_recipient">Remove %1$s</string>

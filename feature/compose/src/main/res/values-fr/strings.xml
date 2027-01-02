@@ -31,6 +31,7 @@
     <string name="compose_italic">Italique</string>
     <string name="compose_underline">Souligné</string>
     <string name="compose_bullets">Liste à puces</string>
+    <string name="compose_quote">Citation</string>
     <string name="compose_remove_recipient">Retirer %1$s</string>
     <string name="compose_remove_attachment">Retirer %1$s</string>
     <string name="compose_quoted_text">Texte cité</string>

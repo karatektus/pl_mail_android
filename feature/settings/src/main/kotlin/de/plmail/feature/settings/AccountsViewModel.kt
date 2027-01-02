@@ -49,11 +49,15 @@ class AccountsViewModel @Inject constructor(private val accounts: AccountsReposi
     /** The accounts this person may share on the web (#226). */
     private val shareable = MutableStateFlow<Set<String>>(emptySet())
 
+    /** Each shared mailbox's "Show its labels" (#293). */
+    private val showLabels = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+
     init {
         viewModelScope.launch { windows.value = accounts.serverWindows() }
         viewModelScope.launch { shareable.value = accounts.shareable() }
         viewModelScope.launch { shared.value = accounts.sharedMailboxes() }
         viewModelScope.launch { oldest.value = accounts.serverOldest() }
+        viewModelScope.launch { showLabels.value = accounts.sharedLabelSwitches() }
     }
 
     val state: StateFlow<AccountsState> =
@@ -61,9 +65,9 @@ class AccountsViewModel @Inject constructor(private val accounts: AccountsReposi
                 accounts.summaries,
                 windows,
                 oldest,
-                combine(shared, shareable, ::Pair),
+                combine(shared, shareable, showLabels, ::Triple),
                 accounts.webAppBase,
-            ) { summaries, server, since, (owners, sharing), base ->
+            ) { summaries, server, since, (owners, sharing, labels), base ->
                 AccountsState(
                     accounts =
                         summaries.map {
@@ -72,6 +76,7 @@ class AccountsViewModel @Inject constructor(private val accounts: AccountsReposi
                                 serverOldestAt = since[it.accountKey],
                                 shared = owners[it.accountKey],
                                 shareable = it.accountKey in sharing,
+                                showLabels = labels[it.accountKey],
                             )
                         },
                     webAppBase = base,
@@ -92,6 +97,17 @@ class AccountsViewModel @Inject constructor(private val accounts: AccountsReposi
      */
     fun move(accountKey: String, by: Int) {
         viewModelScope.launch { accounts.move(accountKey, by) }
+    }
+
+    /** Shown at once, and put back if the server refuses it. */
+    fun setShowLabels(accountKey: String, show: Boolean) {
+        val before = showLabels.value
+        showLabels.value = before + (accountKey to show)
+
+        viewModelScope.launch {
+            runCatching { accounts.setShowLabels(accountKey, show) }
+                .onFailure { showLabels.value = before }
+        }
     }
 
     fun setNotifying(accountKey: String, notifying: Boolean) {

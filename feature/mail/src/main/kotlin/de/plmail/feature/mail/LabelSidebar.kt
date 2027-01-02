@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.AllInbox
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.CalendarMonth
@@ -901,6 +902,7 @@ private fun Label.icon(): ImageVector =
         "archive" -> Icons.Outlined.Archive
         "snoozed" -> Icons.Outlined.Bedtime
         "flagged" -> Icons.Outlined.Star
+        "all" -> Icons.Outlined.AllInbox
         else -> Icons.AutoMirrored.Outlined.Label
     }
 
