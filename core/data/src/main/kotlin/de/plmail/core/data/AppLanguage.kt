@@ -27,7 +27,8 @@ enum class AppLanguage(val tag: String) {
     GERMAN("de"),
     FRENCH("fr"),
     DUTCH("nl"),
-    KOREAN("ko");
+    KOREAN("ko"),
+    RUSSIAN("ru");
 
     companion object {
 

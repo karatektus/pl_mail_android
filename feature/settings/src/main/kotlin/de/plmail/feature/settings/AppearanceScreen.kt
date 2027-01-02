@@ -505,6 +505,7 @@ private fun AppLanguage.label(): Int =
         AppLanguage.FRENCH -> R.string.language_french
         AppLanguage.DUTCH -> R.string.language_dutch
         AppLanguage.KOREAN -> R.string.language_korean
+        AppLanguage.RUSSIAN -> R.string.language_russian
     }
 
 private fun PlMailLayout.label(): Int =

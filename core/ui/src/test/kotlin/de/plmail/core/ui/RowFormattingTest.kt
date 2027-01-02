@@ -80,6 +80,10 @@ class RowFormattingTest {
 
             Locale.setDefault(Locale.forLanguageTag("nl"))
             assertEquals("24 ${Month.JULY.short()}", at(2026, 7, 24).asListDate(zone, today))
+
+            Locale.setDefault(Locale.forLanguageTag("ru"))
+            assertEquals("24 ${Month.JULY.short()}", at(2026, 7, 24).asListDate(zone, today))
+            assertEquals("25.12.2025", at(2025, 12, 25).asListDate(zone, today))
         } finally {
             Locale.setDefault(before)
         }

@@ -77,6 +77,7 @@
     <string name="language_french">Français</string>
     <string name="language_dutch">Nederlands</string>
     <string name="language_korean">한국어</string>
+    <string name="language_russian">Русский</string>
     <string name="appearance_language_body">De taal van plMail op deze telefoon. Dit is een instelling van alleen dit apparaat: hij gaat nooit naar je account en bereikt je browser of je andere apparaten niet.</string>
     <string name="appearance_language_system">Dit is dezelfde instelling als die van Android zelf, onder Instellingen → Apps → plMail → Taal. Als je hem op de ene plek wijzigt, wijzigt hij ook op de andere.</string>
     <string name="appearance_sync">Gelijk aan het web</string>

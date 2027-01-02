@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_title">Подключитесь к своему серверу</string>
+    <string name="onboarding_intro">Введите адрес сервера и войдите так же, как в веб-версии.</string>
+    <string name="onboarding_address_label">Адрес сервера</string>
+    <string name="onboarding_address_hint">nas.local</string>
+    <string name="onboarding_password_label">Пароль приложения</string>
+    <string name="onboarding_password_hint">plmail_…</string>
+    <string name="onboarding_connect">Подключиться</string>
+    <string name="onboarding_browser_hint">Пароль, двухфакторная проверка или единый вход</string>
+    <string name="onboarding_other_ways">Другие способы подключения</string>
+    <string name="onboarding_scan_body">Из Настройки → Пароли приложений в веб-версии</string>
+    <string name="onboarding_password_way">Использовать пароль приложения</string>
+    <string name="onboarding_password_way_body">Вставьте пароль, созданный в веб-версии</string>
+    <string name="onboarding_password_sheet_body">Создайте его в разделе Настройки → Пароли приложений в веб-версии и вставьте сюда.</string>
+    <string name="onboarding_browser">Войти через браузер</string>
+    <string name="onboarding_scan">Сканировать код сопряжения</string>
+    <string name="onboarding_error_no_browser">Ни один браузер на этом телефоне не смог открыть страницу входа. Отсканируйте код или вставьте пароль приложения.</string>
+    <string name="scanner_hint">Наведите камеру на код из Настройки \u2192 Пароли приложений.</string>
+    <string name="scanner_enter_manually">Ввести адрес вручную</string>
+    <string name="scanner_no_camera_permission">Без камеры тоже можно подключиться: введите адрес сервера и пароль приложения.</string>
+    <string name="scanner_requesting_camera">Ждём разрешения на камеру\u2026</string>
+    <string name="onboarding_connecting">Связываемся с сервером…</string>
+    <string name="onboarding_address_scheme">Здесь работают только адреса http:// и https://, а не %1$s://.</string>
+    <string name="onboarding_address_malformed">Это не похоже на адрес сервера.</string>
+    <string name="onboarding_address_credentials">Не пишите имя пользователя и пароль в адрес — пароль приложения вводится в поле ниже.</string>
+    <string name="onboarding_cleartext_warning">Этот адрес не зашифрован. Пароль приложения и почта будут передаваться открытым текстом, поэтому используйте его только в сети, которой доверяете.</string>
+    <string name="onboarding_trust_title">Это ваш сервер?</string>
+    <string name="onboarding_trust_body">%1$s использует сертификат, за который этот телефон не может поручиться, — для сервера, который вы размещаете сами, это нормально. Прежде чем продолжить, проверьте, что этот отпечаток совпадает с отпечатком на сервере.</string>
+    <string name="onboarding_trust_accept">Это мой сервер</string>
+    <string name="onboarding_trust_reject">Отмена</string>
+    <string name="onboarding_confirm_title">Подключено</string>
+    <string name="onboarding_error_unauthenticated">Этот пароль приложения отклонён. Создайте новый в разделе Настройки → Пароли приложений.</string>
+    <string name="onboarding_error_unreachable">Не удалось связаться с %1$s. Проверьте адрес и то, что сервер запущен.</string>
+    <string name="onboarding_error_certificate_changed">Сертификат %1$s изменился с момента последнего подключения. Если вы не меняли его сами, не продолжайте.</string>
+    <string name="onboarding_error_gateway">По адресу %1$s ответила страница входа, а не plMail. Скорее всего, весь сервер закрыт шлюзом единого входа вроде Pangolin или Authentik: пропустите через него пути приложения, как описано в разделе «Behind a reverse proxy» документации plMail.</string>
+    <string name="onboarding_error_malformed">По этому адресу что-то ответило, но это был не plMail.</string>
+    <string name="onboarding_connected_who">Вы вошли как %1$s\nна %2$s</string>
+    <string name="onboarding_connected_continue">Перейти к почте</string>
+    <string name="onboarding_connected_expanded">Список ящиков открыт</string>
+    <string name="onboarding_connected_collapsed">Список ящиков закрыт</string>
+    <plurals name="onboarding_connected_mailboxes">
+        <item quantity="one">%1$d ящик</item>
+        <item quantity="few">%1$d ящика</item>
+        <item quantity="many">%1$d ящиков</item>
+        <item quantity="other">%1$d ящика</item>
+    </plurals>
+</resources>
