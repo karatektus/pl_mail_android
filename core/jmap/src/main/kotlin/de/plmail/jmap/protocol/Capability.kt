@@ -104,6 +104,12 @@ object Capability {
     const val LIST_VIEW = "urn:plmail:params:jmap:listview"
 
     /**
+     * The rows of the merged label list (#293, pl_mail#1347): `LabelGroup/get`, `/changes`, `/set`
+     * and `/apply`. Advertised on every account; every account answers with the same rows.
+     */
+    const val LABEL_GROUPS = "urn:plmail:params:jmap:labelgroups"
+
+    /**
      * plMail's remote images (pl_mail#934, #57): `alwaysShowImages` at the top of the Session, and
      * `TrustedImageSender/get` and `/set`, the web's list of senders whose images load. Per user.
      */
@@ -228,6 +234,9 @@ object Capability {
     val USING_USER_SETTINGS = listOf(CORE, USER_SETTINGS)
 
     val USING_SHARED_MAILBOXES = listOf(CORE, SHARED_MAILBOX)
+
+    /** For the `LabelGroup` methods, which apply to mail as well. */
+    val USING_LABEL_GROUPS = listOf(CORE, MAIL, LABEL_GROUPS)
 
     /** For `UnifiedInbox/get`. Only ever sent to an account that advertises [UNIFIED_INBOXES]. */
     val USING_UNIFIED_INBOXES = listOf(CORE, MAIL, UNIFIED_INBOXES)

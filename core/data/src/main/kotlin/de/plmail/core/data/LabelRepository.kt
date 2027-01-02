@@ -1,11 +1,14 @@
 package de.plmail.core.data
 
 import de.plmail.core.database.PlMailDatabase
+import de.plmail.jmap.methods.LabelGroupApply
+import de.plmail.jmap.methods.LabelGroupSet
 import de.plmail.jmap.methods.MailboxGet
 import de.plmail.jmap.methods.MailboxPatch
 import de.plmail.jmap.methods.MailboxSet
 import de.plmail.jmap.methods.NewMailbox
 import de.plmail.jmap.protocol.AccountId
+import de.plmail.jmap.protocol.Capability
 import de.plmail.jmap.protocol.MailboxId
 import de.plmail.jmap.protocol.RequestBuilder
 import javax.inject.Inject
@@ -34,6 +37,8 @@ constructor(
     private val clients: AccountClients,
     private val mail: MailRepository,
     private val accounts: AccountsRepository,
+    /** The rows of the merged label list, which a made, renamed or deleted label moves (#293). */
+    private val labelGroups: LabelGroupRefresh = LabelGroupRefresh {},
 ) : KnownLabels {
 
     /** Every label the user has, collapsed across accounts and in sidebar order. */
@@ -52,18 +57,71 @@ constructor(
     /**
      * The person's own labels. Those of a mailbox shared with them (#193) are listed under it, by
      * [observeLabelsByAccount]: its Sent and its labels are somebody else's.
+     *
+     * Except where the server puts a shared mailbox's label in a row of the merged list (#293): it
+     * does so while the mailbox is in one of the person's inboxes and its "Show its labels" is on,
+     * and the row then opens that mailbox's mail too, as on the web.
      */
     fun observeOwnLabels(): Flow<List<Label>> =
         combine(database.mailboxes().observeAll(), database.accounts().observeAll()) {
                 mailboxes,
                 accounts ->
                 val shared = accounts.filter { it.isShared }.map { it.uid }.toSet()
+                val apart =
+                    accounts
+                        .takeIf { all -> all.any { it.labelsApart } }
+                        ?.associate { it.uid to it.name }
 
                 mailboxes
-                    .filterNot { it.accountKey in shared }
-                    .asLabels(inEmails = accounts.inEmails())
+                    .filter { it.accountKey !in shared || it.groupId != null }
+                    .asLabels(inEmails = accounts.inEmails(), apart = apart)
             }
             .distinctUntilChanged()
+
+    /**
+     * Each row of the merged label list as its labels, one per account, by row id (#293): what the
+     * row dialog lists, each to be edited on its own.
+     */
+    fun observeRowMembers(): Flow<Map<String, List<Label>>> =
+        combine(database.mailboxes().observeAll(), database.accounts().observeAll()) {
+                mailboxes,
+                accounts ->
+                mailboxes
+                    .filter { it.groupId != null }
+                    .asLabels(
+                        includeHidden = true,
+                        apart = accounts.associate { it.uid to it.name },
+                    )
+                    .groupBy { it.groupId.orEmpty() }
+            }
+            .distinctUntilChanged()
+
+    /**
+     * The person's own colour for a row, null for the labels' own, and whether it is hidden: what
+     * `LabelGroup/set` keeps, for them alone (#293).
+     */
+    suspend fun setRowLook(row: Label, color: String?, hidden: Boolean) {
+        val groupId = row.groupId ?: return
+        val accountKey = row.bindings.firstOrNull()?.accountKey ?: error(NO_ACCOUNT)
+        val account = database.accounts().byUid(accountKey) ?: error(NO_ACCOUNT)
+        val client = clients.forAccount(accountKey) ?: error(NO_ACCOUNT)
+
+        val request = RequestBuilder(using = Capability.USING_LABEL_GROUPS)
+        val handle =
+            request.add(
+                LabelGroupSet(
+                    AccountId(account.accountId),
+                    groupId,
+                    myColor = color,
+                    setsColor = true,
+                    isHidden = hidden,
+                )
+            )
+        val answer = client.send(request).result(handle)
+
+        answer.notUpdated[groupId]?.let { error(it.description ?: it.type) }
+        labelGroups.refresh()
+    }
 
     /** The inbox of each of the person's own accounts, as a list of that account alone. */
     fun observeAccountInboxes(): Flow<List<Label>> =
@@ -102,9 +160,12 @@ constructor(
     suspend fun labelsFor(targets: List<ActionTarget>): List<Label> {
         val accounts = targets.map { it.accountKey }.toSet()
 
+        // A row of the merged list is offered whether or not the account has a label of it yet
+        // (#293): Label as makes one there.
         return database.mailboxes().observeAll().first().asLabels(includeHidden = true).filter {
             label ->
-            !label.isSystem && label.bindings.any { it.accountKey in accounts }
+            !label.isSystem &&
+                (label.bindings.any { it.accountKey in accounts } || label.groupId != null)
         }
     }
 
@@ -368,6 +429,89 @@ constructor(
         all.filter { it.key != label.key && it.path.startsWith(label.path + "/") }
             .sortedByDescending { it.path.count { char -> char == '/' } }
 
+    /**
+     * Label as, the label taken off, or Move to a row, for mail whose account has no label of it
+     * yet (#293): `LabelGroup/apply`, one call per account. The server files each email under its
+     * own account's label with the row's path and makes that label where the account owns its
+     * labels, so the app never picks a Mailbox it does not have.
+     *
+     * Online only, unlike the mail actions: what the server makes is not known until it answers.
+     * For a move, [makeFolder] null asks first. An account that would need a new folder on its mail
+     * server is then left alone and named in [RowFiled.folderNeeded]; ask the person, and call
+     * again for those targets with true or false.
+     */
+    suspend fun applyRow(
+        label: Label,
+        targets: List<ActionTarget>,
+        action: LabelGroupApply.Action,
+        from: Label? = null,
+        makeFolder: Boolean? = null,
+    ): RowFiled {
+        val groupId = label.groupId ?: return RowFiled()
+        val folderNeeded = mutableListOf<ActionTarget>()
+        var failure: String? = null
+
+        targets
+            .groupBy { it.accountKey }
+            .forEach { (accountKey, mine) ->
+                val account = database.accounts().byUid(accountKey) ?: return@forEach
+                val client = clients.forAccount(accountKey) ?: return@forEach
+                val emailIds =
+                    mine
+                        .flatMap { target ->
+                            target.emailId?.let(::listOf)
+                                ?: database.emails().inThread(accountKey, target.threadId).map {
+                                    it.emailId
+                                }
+                        }
+                        .distinct()
+                if (emailIds.isEmpty()) return@forEach
+
+                val request = RequestBuilder(using = Capability.USING_LABEL_GROUPS)
+                val handle =
+                    request.add(
+                        LabelGroupApply(
+                            AccountId(account.accountId),
+                            groupId,
+                            emailIds,
+                            action,
+                            fromMailboxId =
+                                from
+                                    ?.takeIf {
+                                        action == LabelGroupApply.Action.MOVE && !it.isInbox
+                                    }
+                                    ?.bindings
+                                    ?.firstOrNull { it.accountKey == accountKey }
+                                    ?.mailboxId,
+                            makeFolder =
+                                makeFolder.takeIf { action == LabelGroupApply.Action.MOVE },
+                        )
+                    )
+
+                try {
+                    val answer = client.send(request).result(handle)
+                    if (answer.folderNeeded) folderNeeded += mine
+                } catch (cancellation: kotlinx.coroutines.CancellationException) {
+                    throw cancellation
+                } catch (error: Exception) {
+                    failure = error.message ?: "The server did not file the mail."
+                }
+
+                // The label the server may have made, and the rows it joins.
+                runCatching { refresh(accountKey) }
+            }
+
+        return RowFiled(
+            folderNeeded = folderNeeded,
+            folderAccounts =
+                folderNeeded
+                    .map { it.accountKey }
+                    .distinct()
+                    .mapNotNull { database.accounts().byUid(it)?.name },
+            failure = failure,
+        )
+    }
+
     /** Re-reads one account's mailboxes, so the sidebar shows what the server now has. */
     private suspend fun refresh(accountKey: String) {
         val account = database.accounts().byUid(accountKey) ?: return
@@ -378,6 +522,7 @@ constructor(
         val mailboxes = client.send(request).result(handle)
 
         mail.replaceMailboxes(accountKey, mailboxes.list, mailboxes.state)
+        runCatching { labelGroups.refresh() }
     }
 
     private companion object {
@@ -396,4 +541,15 @@ constructor(
 data class LabelSelection(
     val onAll: Set<String> = emptySet(),
     val onSome: Set<String> = emptySet(),
+)
+
+/**
+ * What [LabelRepository.applyRow] left undone: the mail whose account needs a new folder before it
+ * can be moved ([folderNeeded], on accounts named [folderAccounts]), and the server's words where a
+ * call failed.
+ */
+data class RowFiled(
+    val folderNeeded: List<ActionTarget> = emptyList(),
+    val folderAccounts: List<String> = emptyList(),
+    val failure: String? = null,
 )

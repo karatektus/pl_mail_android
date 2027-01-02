@@ -33,6 +33,7 @@ internal fun Label.displayName(): String =
         // The path rather than the leaf name: a list shows several labels at
         // once, and "Invoices" on its own does not say which parent it belongs
         // to when two parents both have one.
+        ?: accountName?.let { stringResource(R.string.label_in_account, path, it) }
         ?: path
 
 /**
@@ -44,7 +45,9 @@ internal fun Label.displayName(): String =
  * Never the raw name for a system role, though, which is what this exists to fix — the app bar over
  * the inbox said "Inbox" in a German build for exactly as long as the sidebar did.
  */
-@Composable internal fun Label.displayTitle(): String = roleName() ?: name
+@Composable
+internal fun Label.displayTitle(): String =
+    roleName() ?: accountName?.let { stringResource(R.string.label_in_account, name, it) } ?: name
 
 /**
  * What an inbox category is called on screen.
@@ -124,6 +127,7 @@ private fun Label.roleName(): String? =
         "archive" -> stringResource(R.string.role_archive)
         "snoozed" -> stringResource(R.string.role_snoozed)
         "flagged" -> stringResource(R.string.role_flagged)
+        "all" -> stringResource(R.string.role_all_mail)
         // A role this version has never heard of is a mailbox whose name the
         // server chose, and drawing that name is strictly better than inventing
         // one — which is also what a label the user made gets.

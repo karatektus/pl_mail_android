@@ -64,6 +64,18 @@ data class Label(
     val account: String? = null,
     /** Under an account: whether the same label is on another account too, to mark it (#108). */
     val isShared: Boolean = false,
+    /**
+     * The row of the merged label list this is (#293), or null for a folder and on a server without
+     * label groups. What Label as and Move to name, through `LabelGroup/apply`.
+     */
+    val groupId: String? = null,
+    /** The row's place in the server's order, or null where it sends none. */
+    val order: Int? = null,
+    /**
+     * The account's name, where the list draws each account's label of a row on its own line (#293,
+     * `labelsApart`), to tell the lines apart.
+     */
+    val accountName: String? = null,
 ) {
     val isSystem: Boolean
         get() = role != null
@@ -123,10 +135,11 @@ internal fun ThreadEntity.isListedAsStarred(binKey: String?): Boolean =
 data class LabelBinding(val accountKey: String, val mailboxId: String)
 
 /**
- * The key a mailbox row collapses onto — plMail's `labelId`, or the row's own uid where a server
- * does not send one.
+ * The key a mailbox row collapses onto: the row of the merged label list it is in (#293), else
+ * plMail's `labelId`, or the row's own uid where a server sends neither. Kept in step with
+ * `MailboxDao.bindingKeyRows`.
  */
-internal fun MailboxEntity.labelKey(): String = labelId ?: uid
+internal fun MailboxEntity.labelKey(): String = groupId ?: labelId ?: uid
 
 /**
  * The feed id a label's list is persisted under.
@@ -216,27 +229,42 @@ fun List<MailboxEntity>.asLabels(
     inEmails: Boolean = false,
     /** Labels hidden on the web too: the label sheet lists them, the sidebar does not (#211). */
     includeHidden: Boolean = false,
+    /**
+     * Account names by key, where each account's label of a row gets a line of its own (#293,
+     * `labelsApart`); null merges them. Folders are merged either way, as on the web.
+     */
+    apart: Map<String, String>? = null,
 ): List<Label> {
     // Built once over *every* row, including the unsubscribed ones, because a
     // visible label may hang under a hidden parent and still needs its path.
     val byUid = associateBy { it.uid }
 
-    return filter { (includeHidden || it.isSubscribed) && it.role !in HIDDEN_ROLES }
-        .groupBy { it.labelKey() }
-        .map { (key, bindings) ->
+    return filter {
+            (includeHidden || (it.isSubscribed && !it.groupHidden)) && it.role !in HIDDEN_ROLES
+        }
+        .groupBy { row ->
+            if (apart != null && row.groupId != null) row.labelKey() + APART + row.accountKey
+            else row.labelKey()
+        }
+        .map { (_, bindings) ->
             // The first binding by account decides the name and the rights.
             // They agree in practice -- one label row on the server, bindings
             // differing only by account -- and choosing deterministically is
             // what stops the sidebar reshuffling when two accounts happen to
             // sync in a different order.
             val primary = bindings.minBy { it.accountKey }
+            val alone = primary.accountKey.takeIf { apart != null && primary.groupId != null }
 
             Label(
-                key = key,
+                key = primary.labelKey(),
+                account = alone,
+                accountName = alone?.let { apart?.get(it) },
                 name = primary.name,
                 path = primary.pathIn(byUid),
                 role = primary.role,
-                color = primary.color,
+                // The row's, where the server draws the rows (#293): the person's own colour
+                // for it wins over the first label's.
+                color = primary.groupColor ?: primary.color,
                 // Summed, because the row is one row: two accounts each holding
                 // four unread in the same label is eight unread to the person
                 // reading it.
@@ -248,6 +276,8 @@ fun List<MailboxEntity>.asLabels(
                     bindings
                         .map { LabelBinding(it.accountKey, it.mailboxId) }
                         .sortedBy { it.accountKey },
+                groupId = primary.groupId,
+                order = bindings.mapNotNull { it.groupOrder }.minOrNull(),
             )
         }
         .sortedWith(
@@ -255,6 +285,8 @@ fun List<MailboxEntity>.asLabels(
                 { label ->
                     ROLE_ORDER.indexOf(label.role).let { if (it < 0) ROLE_ORDER.size else it }
                 },
+                // The server's order for its rows (#293), which is the web's; the rest by path.
+                { it.order ?: Int.MAX_VALUE },
                 { it.path.lowercase() },
             )
         )
@@ -292,17 +324,38 @@ private fun MailboxEntity.pathIn(byUid: Map<String, MailboxEntity>): String {
  * Roles rank here; everything else sorts alphabetically after all of them.
  */
 private val ROLE_ORDER =
-    listOf("inbox", "sent", "drafts", "junk", "trash", "archive", "snoozed", "flagged", "important")
+    listOf(
+        "inbox",
+        "sent",
+        "drafts",
+        "junk",
+        "trash",
+        "archive",
+        ALL_MAIL_ROLE,
+        "snoozed",
+        "flagged",
+        "important",
+    )
 
 /**
- * Roles that say where mail *is* rather than naming a place to browse.
+ * Roles that say where mail *is* rather than naming a place to browse. None at the moment.
  *
- * `all` is an IMAP All Mail container: every message is in it, so a sidebar row for it is a second
- * copy of the entire mailbox under a name that explains nothing.
+ * `all` used to be here, read as an IMAP All Mail container. It is plMail's own All Mail view
+ * (#282): a label no mail carries, listed where the person switched it on on the web, whose list is
+ * everything outside Spam and the bin. `FeedRepository` pages it by that rule.
  */
-private val HIDDEN_ROLES = setOf("all")
+private val HIDDEN_ROLES = emptySet<String>()
+
+/** The role plMail's All Mail view has over JMAP (#282). */
+internal const val ALL_MAIL_ROLE = "all"
+
+/** Spam, which All Mail leaves out with the bin. */
+internal const val ALL_MAIL_JUNK_ROLE = "junk"
 
 private const val MAX_DEPTH = 8
+
+/** Between a row's key and an account's, where the rows are listed apart. No key holds it. */
+private const val APART = "\u0000"
 private const val SEPARATOR = "/"
 
 /**

@@ -14,10 +14,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -118,6 +120,7 @@ fun AccountsScreen(onBack: () -> Unit, viewModel: AccountsViewModel = hiltViewMo
                 isDefault = state.accounts.firstOrNull()?.accountKey == account.accountKey,
                 now = now,
                 onNotifying = { viewModel.setNotifying(account.accountKey, it) },
+                onShowLabels = { viewModel.setShowLabels(account.accountKey, it) },
                 onAddresses = { addressesOf = account.accountKey },
                 openWeb = openWeb,
                 onBack = { openKey = null },
@@ -323,6 +326,7 @@ internal fun AccountPage(
     onAddresses: () -> Unit,
     openWeb: ((String) -> Unit)?,
     onBack: () -> Unit,
+    onShowLabels: (Boolean) -> Unit = {},
 ) {
     val colors = PlMailTheme.colors
 
@@ -366,6 +370,17 @@ internal fun AccountPage(
 
         Group {
             NotifyRow(account, onNotifying)
+            // Whether its labels join the person's own list, as on the web (#293).
+            account.showLabels?.let { shown ->
+                Hairline()
+                SwitchRow(
+                    icon = Icons.AutoMirrored.Outlined.Label,
+                    title = stringResource(R.string.accounts_show_labels),
+                    summary = stringResource(R.string.accounts_show_labels_summary),
+                    checked = shown,
+                    onChange = onShowLabels,
+                )
+            }
             // A shared mailbox's addresses are its managers' to edit (#193).
             if (account.shared?.manage != false) {
                 Hairline()
@@ -474,6 +489,48 @@ private fun Reach(account: AccountSummary, now: Long) {
                 ),
             style = MaterialTheme.typography.bodySmall,
             color = colors.inkMuted,
+        )
+    }
+}
+
+@Composable
+private fun SwitchRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    summary: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    val colors = PlMailTheme.colors
+
+    Row(
+        modifier =
+            Modifier.fillMaxWidth()
+                .heightIn(min = PlMailTheme.spacing.touchTarget + 8.dp)
+                .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+                .padding(horizontal = PlMailTheme.spacing.medium),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(PlMailTheme.spacing.medium),
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = colors.accent)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.bodyLarge, color = colors.ink)
+            Text(
+                text = summary,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.inkMuted,
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            colors =
+                SwitchDefaults.colors(
+                    checkedThumbColor = colors.onAccent,
+                    checkedTrackColor = colors.accent,
+                    uncheckedTrackColor = colors.sunken,
+                    uncheckedBorderColor = colors.line,
+                ),
         )
     }
 }

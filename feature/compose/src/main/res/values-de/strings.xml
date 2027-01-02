@@ -34,6 +34,7 @@
     <string name="compose_italic">Kursiv</string>
     <string name="compose_underline">Unterstrichen</string>
     <string name="compose_bullets">Aufzählung</string>
+    <string name="compose_quote">Zitat</string>
 
     <string name="compose_remove_recipient">%1$s entfernen</string>
     <string name="compose_remove_attachment">%1$s entfernen</string>

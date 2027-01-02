@@ -131,19 +131,25 @@ class AttachFromScreenshotTest {
 
         compose.setContent {
             PlMailTheme(theme = scheme.value) {
-                Surface(modifier = Modifier.width(411.dp).height(760.dp)) {
-                    AttachFromContent(
-                        picker = picker,
-                        onOpenFolder = {},
-                        onUp = {},
-                        onToggle = {},
-                        onLoadMore = {},
-                        onAttach = {},
-                        onShortcut = {},
-                        onQuery = {},
-                        onSearch = {},
-                        onMonth = {},
-                    )
+                // The photos are from November 2026: held in that year, so their headings do
+                // not gain the year when the calendar moves on.
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalToday provides java.time.LocalDate.of(2026, 12, 1)
+                ) {
+                    Surface(modifier = Modifier.width(411.dp).height(760.dp)) {
+                        AttachFromContent(
+                            picker = picker,
+                            onOpenFolder = {},
+                            onUp = {},
+                            onToggle = {},
+                            onLoadMore = {},
+                            onAttach = {},
+                            onShortcut = {},
+                            onQuery = {},
+                            onSearch = {},
+                            onMonth = {},
+                        )
+                    }
                 }
             }
         }

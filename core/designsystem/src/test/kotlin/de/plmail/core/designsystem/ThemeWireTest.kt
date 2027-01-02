@@ -39,8 +39,16 @@ class ThemeWireTest {
         )
         assertEquals(listOf("flat", "boxed"), PlMailLayout.entries.map { it.wire })
         assertEquals(
-            listOf("comfortable", "cosy", "compact"),
+            listOf("comfortable", "cosy", "compact", "dense"),
             PlMailDensity.entries.map { it.wire },
         )
+    }
+
+    /** #281: Dense used to arrive as Comfortable, the loosest step, the opposite of the choice. */
+    @Test
+    fun `dense is read, and a density this build does not know is not the loosest`() {
+        assertEquals(PlMailDensity.DENSE, PlMailDensity.fromWire("dense"))
+        assertEquals(PlMailDensity.COMFORTABLE, PlMailDensity.fromWire(null))
+        assertEquals(PlMailDensity.COSY, PlMailDensity.fromWire("ultra"))
     }
 }

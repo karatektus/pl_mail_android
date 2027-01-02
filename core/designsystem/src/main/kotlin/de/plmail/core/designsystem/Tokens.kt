@@ -202,9 +202,9 @@ private val EmphasisEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 /**
  * How tightly the app packs.
  *
- * The three are plMail's own `Density` — comfortable, cosy, compact — in its order, loosest first,
- * and that is a change from the first version rather than a coincidence. This enum used to be
- * compact / comfortable / spacious, which put the default in the middle and offered a step the
+ * The four are plMail's own `Density` — comfortable, cosy, compact, dense — in its order, loosest
+ * first, and that is a change from the first version rather than a coincidence. This enum used to
+ * be compact / comfortable / spacious, which put the default in the middle and offered a step the
  * server has no name for; a "spacious" the web can never send is a setting that would silently
  * vanish the first time `Appearance` synced. Comfortable is the loosest here for the same reason it
  * is there.
@@ -255,14 +255,44 @@ enum class PlMailDensity(
      * way, and an icon that did not give way would be what set the height instead.
      */
     val sidebarIconSize: Dp,
+    /**
+     * The sender disc in a mail row, when this density sets one; null keeps the size [PlMailAvatar]
+     * works out from the spacing.
+     *
+     * Only Dense sets it (#281). The disc is what holds a dense row up: its text is two lines, but
+     * a 40dp circle would be taller than both, so the row could not get lower than the circle.
+     */
+    internal val avatarSize: Dp? = null,
 ) {
     COMFORTABLE("comfortable", 1f, 76.dp, 48.dp, 24.dp),
     COSY("cosy", 0.85f, 68.dp, 44.dp, 22.dp),
-    COMPACT("compact", 0.72f, 60.dp, 40.dp, 20.dp);
+    COMPACT("compact", 0.72f, 60.dp, 40.dp, 20.dp),
+
+    /**
+     * The web's fourth step (pl_mail#1294), under Compact (#281).
+     *
+     * The web goes down to rows of 28px there, which it only does with a mouse. Here a mail row
+     * keeps the 48dp touch floor every row has, and gets lower than Compact through its padding and
+     * a smaller sender disc. The sidebar stays at Compact's 40dp: that is already the floor argued
+     * on [sidebarRowHeight], and [DensityFloorTest] holds it there.
+     */
+    DENSE("dense", 0.6f, 52.dp, 40.dp, 20.dp, avatarSize = 32.dp);
 
     companion object {
+        /**
+         * The density a wire value names.
+         *
+         * Nothing set is Comfortable, the server's default. A value this build does not know, one a
+         * later server added, is Cosy rather than Comfortable: before Dense existed, somebody who
+         * chose it on the web got the loosest list in the app, which is the opposite of what they
+         * asked for. The middle of the ladder is never more than two steps from any end a new value
+         * could be added at.
+         */
         fun fromWire(value: String?): PlMailDensity =
-            entries.firstOrNull { it.wire == value } ?: COMFORTABLE
+            when (value) {
+                null -> COMFORTABLE
+                else -> entries.firstOrNull { it.wire == value } ?: COSY
+            }
     }
 }
 

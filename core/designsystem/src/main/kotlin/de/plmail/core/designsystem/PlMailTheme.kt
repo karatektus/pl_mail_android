@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 
 /**
@@ -81,6 +82,16 @@ object PlMailTheme {
 
     val list: PlMailListStyle
         @Composable @ReadOnlyComposable get() = LocalPlMailTheme.current.list
+
+    /**
+     * How wide a sender's avatar is at the density in use.
+     *
+     * Its own value rather than a sum at each call site: a list that lines something up with the
+     * text beside the avatar (the divider between rows) must follow it when Dense shrinks it
+     * (#281).
+     */
+    val avatar: Dp
+        @Composable @ReadOnlyComposable get() = LocalPlMailTheme.current.avatar()
 }
 
 /**

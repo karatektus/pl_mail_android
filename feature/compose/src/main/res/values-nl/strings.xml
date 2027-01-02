@@ -30,6 +30,7 @@
     <string name="compose_italic">Cursief</string>
     <string name="compose_underline">Onderstrepen</string>
     <string name="compose_bullets">Lijst met opsommingstekens</string>
+    <string name="compose_quote">Citaat</string>
     <string name="compose_remove_recipient">%1$s verwijderen</string>
     <string name="compose_remove_attachment">%1$s verwijderen</string>
     <string name="compose_quoted_text">Geciteerde tekst</string>

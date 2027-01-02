@@ -175,15 +175,16 @@ class LabelsTest {
 
     /** An All Mail container is every message under a name that explains nothing. */
     @Test
-    fun `the all role is not a place to browse`() {
+    fun `All Mail is listed after the folders, as plMail's own view (#282)`() {
         val labels =
             listOf(
-                    mailbox(nas, "1", "1", name = "Inbox", role = "inbox"),
                     mailbox(nas, "9", "9", name = "All Mail", role = "all"),
+                    mailbox(nas, "2", "2", name = "Bills"),
+                    mailbox(nas, "1", "1", name = "Inbox", role = "inbox"),
                 )
                 .asLabels()
 
-        assertEquals(listOf("Inbox"), labels.map { it.name })
+        assertEquals(listOf("Inbox", "All Mail", "Bills"), labels.map { it.name })
     }
 
     /** Hidden is a preference the user set on the web, not an oddity to route around. */

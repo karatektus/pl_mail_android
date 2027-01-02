@@ -91,6 +91,9 @@ abstract class DataModule {
     @Singleton
     abstract fun unifiedInboxRefresh(real: UnifiedInboxRepository): UnifiedInboxRefresh
 
+    /** The rows of the merged label list, read again after folders change (#293). */
+    @Binds @Singleton abstract fun labelGroupRefresh(real: LabelGroups): LabelGroupRefresh
+
     /** The one method of [TasksRepository] the push path needs (#130). */
     @Binds @Singleton abstract fun tasksPushRefresh(real: TasksRepository): TasksPushRefresh
 

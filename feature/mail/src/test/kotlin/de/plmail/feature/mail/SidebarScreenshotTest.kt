@@ -113,9 +113,9 @@ class SidebarScreenshotTest {
     // A wider display than the suite's phone: `onRoot` captures the screen, so
     // three 280dp drawers on a 411dp one are three drawers squeezed into 137dp
     // each -- which would make this a screenshot of the ellipsis rules.
-    @Config(qualifiers = "w900dp-h891dp-normal-long-notround-any-420dpi")
+    @Config(qualifiers = "w1180dp-h891dp-normal-long-notround-any-420dpi")
     fun sidebarDensities() {
-        capture("sidebar-densities", width = 900.dp) {
+        capture("sidebar-densities", width = 1180.dp) {
             Row {
                 PlMailDensity.entries.forEach { density ->
                     Surface(modifier = Modifier.width(280.dp)) {

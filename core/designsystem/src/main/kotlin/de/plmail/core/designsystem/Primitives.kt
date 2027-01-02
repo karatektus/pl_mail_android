@@ -132,10 +132,7 @@ fun PlMailAvatar(seed: String, label: String, modifier: Modifier = Modifier) {
     val background = palette[avatarIndex(seed, palette.size)]
 
     Box(
-        modifier =
-            modifier
-                .size(theme.spacing.touchTarget - theme.spacing.small)
-                .background(background, CircleShape),
+        modifier = modifier.size(theme.avatar()).background(background, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -147,6 +144,10 @@ fun PlMailAvatar(seed: String, label: String, modifier: Modifier = Modifier) {
         )
     }
 }
+
+/** The avatar's diameter: the density's own where it sets one, else a touch target less a step. */
+internal fun PlMailThemeValues.avatar(): Dp =
+    density.avatarSize ?: (spacing.touchTarget - spacing.small)
 
 /** Which ramp colour an address gets. Extracted so a test can pin the two-negatives case. */
 fun avatarIndex(seed: String, size: Int): Int {

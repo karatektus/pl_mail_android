@@ -50,6 +50,7 @@ dependencies {
     // rather than loaded into the editor -- so its parser is not on the hook
     // for anyone else's mail.
     implementation(libs.richeditor.compose)
+    implementation(libs.jsoup)
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)

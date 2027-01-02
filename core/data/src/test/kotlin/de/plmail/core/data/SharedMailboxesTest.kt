@@ -152,6 +152,96 @@ class SharedMailboxesTest {
         assertEquals(listOf("Sent"), drawer(), "listed under its account instead")
     }
 
+    /**
+     * #293: since every mailbox owns its labels, two accounts' "Invoices" are two labels, and the
+     * server's row is what makes them one line, in its colour and order, opening both.
+     */
+    @Test
+    fun `the server's rows merge each account's label, and a hidden row is left out`() = runTest {
+        store(session(ON_BEHALF))
+        folder(own, "1", "Sent", "sent")
+        folder(own, "5", "Invoices", null)
+        folder(own, "6", "Bank", null)
+        folder(support, "7", "Invoices", null)
+        val labels = LabelRepository(database, clients(), mail(), accounts())
+
+        LabelGroups(database, clients(), credentials())
+            .store(
+                TEST_SERVER,
+                listOf(
+                    row("invoices", "Invoices", "13" to "5", "20" to "7", color = "teal"),
+                    row("bank", "Bank", "13" to "6", hidden = true),
+                ),
+            )
+
+        val drawn = labels.observeOwnLabels().first()
+        assertEquals(listOf("Sent", "Invoices"), drawn.map { it.name })
+
+        val invoices = drawn.last()
+        assertEquals("invoices", invoices.key)
+        assertEquals("teal", invoices.color)
+        assertEquals(setOf(own, support), invoices.bindings.map { it.accountKey }.toSet())
+    }
+
+    @Test
+    fun `listed apart, each account's label of a row has a line with the account's name`() =
+        runTest {
+            store(session(ON_BEHALF))
+            folder(own, "5", "Invoices", null)
+            folder(support, "7", "Invoices", null)
+            val account = database.accounts().byUid(own)!!
+            database.accounts().upsert(listOf(account.copy(labelsApart = true)))
+            val labels = LabelRepository(database, clients(), mail(), accounts())
+
+            LabelGroups(database, clients(), credentials())
+                .store(TEST_SERVER, listOf(row("invoices", "Invoices", "13" to "5", "20" to "7")))
+
+            val drawn = labels.observeOwnLabels().first()
+            assertEquals(2, drawn.size)
+            assertEquals(setOf(own, support), drawn.map { it.account }.toSet())
+            assertTrue(drawn.all { it.accountName != null && it.bindings.size == 1 })
+        }
+
+    /** A conversation's chips and lists name the row once it is one, not the label it had. */
+    @Test
+    fun `a label joining a row re-keys the conversations that carry it`() = runTest {
+        store(session(ON_BEHALF))
+        folder(own, "5", "Invoices", null)
+        database
+            .emails()
+            .upsert(
+                listOf(
+                    de.plmail.core.database.EmailEntity(
+                        uid = StoreKey.objectKey(own, "e1"),
+                        accountKey = own,
+                        emailId = "e1",
+                        threadId = "t1",
+                        mailboxIds = "5",
+                    )
+                )
+            )
+        database
+            .threads()
+            .upsert(
+                listOf(
+                    de.plmail.core.database.ThreadEntity(
+                        uid = StoreKey.objectKey(own, "t1"),
+                        accountKey = own,
+                        threadId = "t1",
+                        labelKeys = StoreKey.objectKey(own, "5"),
+                    )
+                )
+            )
+
+        LabelGroups(database, clients(), credentials())
+            .store(TEST_SERVER, listOf(row("invoices", "Invoices", "13" to "5")))
+
+        assertEquals(
+            "invoices",
+            database.threads().byUid(StoreKey.objectKey(own, "t1"))!!.labelKeys,
+        )
+    }
+
     @Test
     fun `an address of a read-only mailbox is not offered, one's own comes first`() = runTest {
         store(session(ON_BEHALF))
@@ -232,6 +322,25 @@ class SharedMailboxesTest {
                     )
                 )
             )
+
+    private fun row(
+        id: String,
+        name: String,
+        vararg members: Pair<String, String>,
+        color: String? = null,
+        hidden: Boolean = false,
+    ) =
+        de.plmail.jmap.methods.LabelGroup(
+            id = id,
+            name = name,
+            path = name,
+            color = color,
+            isHidden = hidden,
+            mailboxes =
+                members.map { (account, mailbox) ->
+                    de.plmail.jmap.methods.LabelGroupMailbox(account, mailbox)
+                },
+        )
 
     private fun mail() = MailRepository(database)
 

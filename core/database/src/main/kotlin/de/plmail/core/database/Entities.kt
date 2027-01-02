@@ -118,6 +118,11 @@ data class AccountEntity(
      */
     @ColumnInfo(defaultValue = "0") val labelsByAccount: Boolean = false,
     /**
+     * Whether the merged label list draws each account's label of a row on its own line, with the
+     * account's name (#293): the web's "apart". User-level, like [labelsByAccount].
+     */
+    @ColumnInfo(defaultValue = "0") val labelsApart: Boolean = false,
+    /**
      * The colour the user gave this account on the web, as `#rrggbb`, for the light theme (#132).
      *
      * Null where the server does not say, and the app then seeds one from the account key as it did
@@ -197,6 +202,19 @@ data class MailboxEntity(
     val isSubscribed: Boolean = true,
     val mayRename: Boolean = false,
     val mayDelete: Boolean = false,
+    /**
+     * The row of the merged label list this label is drawn in (#293, pl_mail#1347): the
+     * `LabelGroup` id, which is its path folded. Since every mailbox owns its labels, two accounts'
+     * "Invoices" are two labels with two `labelId`s, and this is what makes them one row. Null for
+     * a folder, and on a server without label groups.
+     */
+    val groupId: String? = null,
+    /** The row's place in the web's order. */
+    val groupOrder: Int? = null,
+    /** The row's colour: the person's own for it, else the first label's. */
+    val groupColor: String? = null,
+    /** Hidden from the list by the person, on the web or here. */
+    @ColumnInfo(defaultValue = "0") val groupHidden: Boolean = false,
 )
 
 // (accountKey, threadId) rather than accountKey alone: it is how every list joins a

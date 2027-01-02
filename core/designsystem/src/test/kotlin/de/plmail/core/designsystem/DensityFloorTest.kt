@@ -64,6 +64,18 @@ class DensityFloorTest {
         )
     }
 
+    /**
+     * Dense shrinks the sender disc (#281), and the row still reaches the touch floor: the disc is
+     * not the target, the row around it is, and `ThreadRow` holds that row at
+     * [PlMailSpacing.touchTarget] whatever the density.
+     */
+    @Test
+    fun `the dense sender disc stays a readable circle`() {
+        val disc = PlMailDensity.DENSE.avatarSize
+
+        assertTrue(disc != null && disc >= 28.dp && disc < 40.dp, "dense disc is $disc")
+    }
+
     private companion object {
         val ROW_FLOOR = 40.dp
         val TOUCH_TARGET = 48.dp
